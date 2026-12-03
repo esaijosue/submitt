@@ -907,7 +907,7 @@ export async function agentStepWithGateway({
     },
     historialPasos: (history || []).slice(-6),
     respuestaRecienteUsuario: userResponse || '',
-    elementosDisponibles: Object.values(refs || {}).slice(0, 55).map((r) => ({
+    elementosDisponibles: Object.values(refs || {}).slice(0, 75).map((r) => ({
       ref: r.ref,
       role: r.role,
       name: r.name || undefined,

@@ -11,7 +11,7 @@ import {
   promptAgentUserInput
 } from './feed-renderer.js';
 
-const MAX_AGENT_STEPS = 12;
+const MAX_AGENT_STEPS = 7;
 
 function abortableSleep(ms, signal) {
   return new Promise((resolve) => {
@@ -123,6 +123,8 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       stoppedLocally = true;
     }
   });
+  let lastActionSig = '';
+  let repeatSigCount = 0;
 
   try {
     for (let step = 1; step <= MAX_AGENT_STEPS; step++) {
@@ -249,6 +251,19 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         }
         history.push({ step, thought: decision.thought, note: 'Sin acciones disponibles, reobservando' });
         continue;
+      }
+
+      const actionSig = JSON.stringify(actions);
+      if (actionSig === lastActionSig) {
+        repeatSigCount += 1;
+        if (repeatSigCount >= 2) {
+          await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'agent_repeated_action_loop' });
+          progress.finish(SP_COPY.apply.agentMaxStepsTitle, decision.thought || SP_COPY.apply.agentMaxStepsBody, 'warn');
+          return { status: 'stalled' };
+        }
+      } else {
+        lastActionSig = actionSig;
+        repeatSigCount = 0;
       }
 
       const actRes = await agentActOnTab(tabId, actions, obs.refs);

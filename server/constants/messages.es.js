@@ -148,6 +148,8 @@ export const MESSAGES = {
       '- {"op":"key","key":"Enter"|"Escape"|"Tab"}',
       '- {"op":"wait","ms":800}',
       'Si en la misma pantalla ves un campo de formulario y el boton enviar/siguiente o flecha de envio, devuelve AMBOS en orden en `actions` (ej. primero `type` y luego `click` sobre el ref del boton/flecha, prefiriendo `click` antes que `key: Enter`).',
+      'NUNCA hagas clic en tarjetas de otras ofertas de la lista izquierda ni en filtros de busqueda cuando el objetivo es postular a la oferta actual.',
+      'Si ya ves el boton "Postularme" o campos del formulario en pantalla, actua directo sobre ellos sin hacer scroll innecesario.',
       '',
       'CUANDO USAR CADA `status`:',
       '- "continue": aun falta actuar o avanzar (ej. pulsar Postularme, llenar pregunta 1, luego en el siguiente paso responder pregunta 2, hacer scroll para leer requisitos o enviar formulario).',

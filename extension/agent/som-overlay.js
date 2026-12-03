@@ -101,8 +101,8 @@ function overlapsAnyBox(cx, cy, existingBoxes) {
 }
 
 /**
- * Finds visible interactive/clickable controls (buttons, links like "Postularme", SVG arrows, inputs)
- * that lack an AX box from CDP or weren't matched in viewport.
+ * Finds visible interactive/clickable controls (including styled <span>/<div> CTAs with cursor:pointer
+ * such as Computrabajo's `<span data-apply-ac>Postularme</span>` and SVG arrows) missing from AXTree.
  */
 export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
   const vw = window.innerWidth;
@@ -111,11 +111,9 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
   const extras = [];
   let nextRef = startRef;
 
-  const selector = [
+  const explicitSelector = [
     'button',
     'a[href]',
-    'a[offer-detail-button]',
-    'a[data-apply-ac]',
     'input:not([type="hidden"])',
     'textarea',
     'select',
@@ -131,12 +129,34 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     'svg'
   ].join(', ');
 
-  const candidates = document.querySelectorAll(selector);
+  const candidates = [...document.querySelectorAll(explicitSelector)];
+
+  // Scan styled cursor:pointer span/div buttons (e.g. primary CTAs without semantic <button>/<a>)
+  for (const el of document.querySelectorAll('span, div')) {
+    if (el.closest('header, footer')) continue;
+    const childCount = el.children.length;
+    if (childCount > 3) continue;
+    const txt = cleanText(el.innerText || el.textContent);
+    if (!txt || txt.length > 60) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 20 || rect.height < 20 || rect.width > 420 || rect.height > 96) continue;
+    if (rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw) continue;
+    if (window.getComputedStyle(el).cursor === 'pointer') {
+      candidates.push(el);
+    }
+  }
+
   for (const raw of candidates) {
     if (extras.length >= 45) break;
-    const el = raw.tagName.toLowerCase() === 'svg'
-      ? (raw.closest('button, a, [role="button"], span, div') || raw)
-      : raw;
+    let el = raw;
+    if (raw.tagName.toLowerCase() === 'svg') {
+      el = raw.closest('button, a, [role="button"], span, div') || raw;
+    } else if (raw.tagName.toLowerCase() === 'span' && raw.parentElement) {
+      const parentRect = raw.parentElement.getBoundingClientRect();
+      if (parentRect.width <= 420 && parentRect.height <= 96 && window.getComputedStyle(raw.parentElement).cursor === 'pointer') {
+        el = raw.parentElement;
+      }
+    }
     if (!el || seen.has(el)) continue;
     seen.add(el);
 
@@ -164,16 +184,21 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     const hit = document.elementFromPoint(cx, cy);
     if (!hit || (el !== hit && !el.contains(hit) && !hit.contains(el))) continue;
 
-    const roleName = roleAttr || (tag === 'input' || tag === 'textarea' ? 'textbox' : (tag === 'a' ? 'link' : (tag === 'svg' ? 'icon_button' : tag)));
-    const labelText = cleanText(
+    const hasSvg = tag === 'svg' || Boolean(el.querySelector('svg'));
+    const rawLabel = cleanText(
       el.getAttribute('aria-label') ||
       el.getAttribute('title') ||
       el.getAttribute('placeholder') ||
       el.innerText ||
       el.textContent ||
-      el.value ||
-      'control'
-    ).slice(0, 80);
+      el.value
+    );
+    const roleName = roleAttr || (
+      tag === 'input' || tag === 'textarea' ? 'textbox'
+        : tag === 'a' ? 'link'
+          : (hasSvg && !rawLabel ? 'icon_button' : (style.cursor === 'pointer' ? 'button' : tag))
+    );
+    const labelText = (rawLabel || (hasSvg ? 'Botón icono' : 'control')).slice(0, 80);
 
     extras.push({
       ref: nextRef++,

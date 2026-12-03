@@ -17,7 +17,7 @@ const INTERACTIVE_ROLES = new Set([
 ]);
 
 const TEXT_ROLES = new Set(['heading', 'StaticText', 'alert', 'status', 'dialog']);
-const MAX_REFS = 55;
+const MAX_REFS = 70;
 const MAX_OUTLINE_CHARS = 6800;
 
 function sleep(ms) {
@@ -127,7 +127,7 @@ export async function observeTab(tabId, sendToTabSafe) {
       const value = axText(node.value);
       const placeholder = String(axProp(node, 'placeholder') || '').trim();
       const disabled = Boolean(axProp(node, 'disabled'));
-      const isChromeLandmark = role === 'banner' || role === 'contentinfo';
+      const isChromeLandmark = role === 'banner' || role === 'contentinfo' || role === 'navigation';
       const skipNoise = inHeaderOrFooter || isChromeLandmark;
 
       if (INTERACTIVE_ROLES.has(role) && !disabled && !skipNoise && node.backendDOMNodeId) {
@@ -242,11 +242,11 @@ export async function observeTab(tabId, sendToTabSafe) {
 
     let imageBase64 = '';
     try {
-      await sleep(70);
-      const shot = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 74 });
+      await sleep(50);
+      const shot = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 70 });
       imageBase64 = shot?.data || '';
     } catch {
-      const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 72 }).catch(() => '');
+      const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 70 }).catch(() => '');
       imageBase64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
     } finally {
       await sendToTabSafe(tabId, { type: MSG_TYPES.clearSom }).catch(() => {});
@@ -455,15 +455,15 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
     }
   });
 
-  // Settle window for SPA navigation / async submission
+  // Fast DOM/URL settle window (max 850ms) so sequential steps stay snappy
   let afterSnap = beforeSnap;
   const start = Date.now();
-  while (Date.now() - start < 1600) {
-    await sleep(220);
+  while (Date.now() - start < 850) {
+    await sleep(140);
     afterSnap = await sendToTabSafe(tabId, { type: MSG_TYPES.getPageSnapshot }).catch(() => afterSnap);
     const ad = afterSnap?.digest;
     if (ad && (ad.fullUrl !== beforeDigest.fullUrl || ad.textDigest !== beforeDigest.textDigest)) {
-      await sleep(250);
+      await sleep(160);
       afterSnap = await sendToTabSafe(tabId, { type: MSG_TYPES.getPageSnapshot }).catch(() => afterSnap);
       break;
     }
