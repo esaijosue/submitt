@@ -581,11 +581,11 @@ input:focus, textarea:focus {
 .dropzone-icon { width: 20px; height: 20px; color: var(--accent); margin-bottom: 4px; }
 .dropzone-spinner { margin-bottom: 6px; }
 .settings-heading { font-size: 14px; font-weight: 600; }
-.cv-mini-row { gap: 10px; }
-.cv-mini-meta { min-width: 0; }
+.cv-mini-card { gap: 10px; }
+.cv-mini-meta { min-width: 0; width: 100%; }
 .cv-mini-title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cv-mini-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cv-mini-actions { gap: 6px; flex-shrink: 0; }
+.cv-mini-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.cv-mini-actions { gap: 6px; flex-wrap: wrap; }
 .save-btn-offset { margin-top: 2px; }
 .empty-title { font-size: 20px; margin-bottom: 6px; }
 .empty-sub { margin-bottom: 16px; }

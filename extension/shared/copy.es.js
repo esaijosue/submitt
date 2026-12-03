@@ -123,7 +123,7 @@ export const SP_COPY = {
     syncPortalBtn: 'Importar datos del portal',
     syncPortalRunning: 'Sincronizando perfil del portal…',
     syncPortalDone: 'Perfil actualizado con los datos del portal.',
-    syncPortalNeedPage: 'Abre tu currículum/perfil dentro de Computrabajo o Bumeran en esta ventana y vuelve a pulsar Importar.',
+    syncPortalNeedPage: 'Abre tu perfil en Computrabajo o Bumeran en esta pestaña y vuelve a pulsar Sincronizar portal.',
     agentAskTitle: 'Falta un dato para responder',
     agentAskContinueBtn: 'Continuar',
     agentBlockedTitle: 'Intervención manual requerida',

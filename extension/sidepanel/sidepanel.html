@@ -104,18 +104,17 @@
         <button id="closeSettingsBtn" class="btn btn-ghost btn-sm">Volver</button>
       </div>
 
-      <section class="card cv-mini-card">
-        <div class="row between cv-mini-row">
-          <div class="cv-mini-meta">
-            <div id="spCvFileName" class="cv-mini-title">CV cargado</div>
-            <div id="spCvSummary" class="muted small cv-mini-sub"></div>
-          </div>
-          <div class="row cv-mini-actions">
-            <button id="spViewPdfBtn" class="btn btn-secondary btn-sm hidden">Ver PDF</button>
-            <button id="syncPortalSettingsBtn" type="button" class="btn btn-ghost btn-sm">Sincronizar portal</button>
-            <button id="reuploadCvBtn" class="btn btn-ghost btn-sm">Cambiar</button>
-          </div>
+      <section class="card cv-mini-card stack">
+        <div class="cv-mini-meta">
+          <div id="spCvFileName" class="cv-mini-title">CV cargado</div>
+          <div id="spCvSummary" class="muted small cv-mini-sub"></div>
         </div>
+        <div class="row cv-mini-actions">
+          <button id="spViewPdfBtn" class="btn btn-secondary btn-sm hidden">Ver PDF</button>
+          <button id="syncPortalSettingsBtn" type="button" class="btn btn-ghost btn-sm">Sincronizar portal</button>
+          <button id="reuploadCvBtn" class="btn btn-ghost btn-sm">Cambiar</button>
+        </div>
+        <p id="syncPortalSettingsMsg" class="status-banner hidden"></p>
       </section>
 
       <section class="card stack">

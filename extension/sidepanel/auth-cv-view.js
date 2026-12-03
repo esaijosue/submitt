@@ -235,7 +235,7 @@ export function createSessionController({ onRefreshTabState }) {
     }
 
     els.syncPortalOnboardingBtn?.addEventListener('click', () => handlePortalProfileSync(els.cvStatus));
-    els.syncPortalSettingsBtn?.addEventListener('click', () => handlePortalProfileSync(els.prefsMsg));
+    els.syncPortalSettingsBtn?.addEventListener('click', () => handlePortalProfileSync(els.syncPortalSettingsMsg));
 
     els.spLogoutBtn.addEventListener('click', performLogout);
     els.offlineLogoutBtn?.addEventListener('click', performLogout);

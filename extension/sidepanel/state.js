@@ -64,6 +64,7 @@ export const els = {
   reuploadCvBtn: document.getElementById('reuploadCvBtn'),
   syncPortalOnboardingBtn: document.getElementById('syncPortalOnboardingBtn'),
   syncPortalSettingsBtn: document.getElementById('syncPortalSettingsBtn'),
+  syncPortalSettingsMsg: document.getElementById('syncPortalSettingsMsg'),
   spCvFileName: document.getElementById('spCvFileName'),
   spCvSummary: document.getElementById('spCvSummary'),
   spViewPdfBtn: document.getElementById('spViewPdfBtn'),
