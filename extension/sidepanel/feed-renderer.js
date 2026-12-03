@@ -85,19 +85,19 @@ export function renderApprovalCard({
     : '';
 
   const fieldsHtml = answers.length
-    ? answers.map((a, idx) => `
+    ? answers.map((a, idx) => {
+      const valStr = String(a.value ?? '');
+      const controlHtml = valStr.length > 52
+        ? `<textarea rows="3" class="qa-input ${a.needsUserInput ? 'qa-missing' : ''}" data-field-id="${escapeHtml(a.fieldId)}" placeholder="${escapeHtml(SP_COPY.apply.confirmPlaceholder)}">${escapeHtml(valStr)}</textarea>`
+        : `<input type="text" class="qa-input ${a.needsUserInput ? 'qa-missing' : ''}" data-field-id="${escapeHtml(a.fieldId)}" value="${escapeHtml(valStr)}" placeholder="${escapeHtml(SP_COPY.apply.confirmPlaceholder)}" />`;
+      return `
       <div class="qa-item">
         <div class="qa-label">${escapeHtml(a.label || SP_COPY.apply.defaultQuestionLabel(idx + 1))}</div>
-        <input
-          type="text"
-          class="qa-input ${a.needsUserInput ? 'qa-missing' : ''}"
-          data-field-id="${escapeHtml(a.fieldId)}"
-          value="${escapeHtml(a.value ?? '')}"
-          placeholder="${escapeHtml(SP_COPY.apply.confirmPlaceholder)}"
-        />
+        ${controlHtml}
         <div class="qa-reason">${escapeHtml(a.reason || '')}</div>
       </div>
-    `).join('')
+    `;
+    }).join('')
     : `<p class="muted small">${SP_COPY.apply.noExtraQuestions}</p>`;
 
   card.innerHTML = `

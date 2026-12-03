@@ -350,8 +350,18 @@ export function buildSalaryTip(prefs, fields) {
   return MESSAGES.llm.heuristic.salaryTipApprox(gross, netApprox);
 }
 
+const UNREADABLE_LABEL_RE = /^pregunta(\s*\d+)?$/i;
+
+function isUnreadableFieldLabel(label) {
+  const clean = String(label || '').trim();
+  return !clean || clean.length < 3 || UNREADABLE_LABEL_RE.test(clean);
+}
+
 function classifyFieldAnswer(field, profile, prefs, job) {
   const hCopy = MESSAGES.llm.heuristic;
+  if (isUnreadableFieldLabel(field.label)) {
+    return { value: null, needsUserInput: true, reason: hCopy.unreadableQuestionReason };
+  }
   const label = `${field.label || ''} ${field.placeholder || ''}`.toLowerCase();
 
   if (/(sueldo|salario|pretensi[oó]n|remuneraci[oó]n|expectativa)/.test(label)) {
@@ -480,10 +490,20 @@ function normalizePrepareResult(raw, fields, profile = {}, prefs = {}, job = {})
   const answers = Array.isArray(data.answers)
     ? data.answers.map((a) => {
         const targetField = fieldMap.get(a.fieldId);
+        const resolvedLabel = a.label || targetField?.label || '';
+        if (isUnreadableFieldLabel(resolvedLabel)) {
+          return {
+            fieldId: String(a.fieldId || ''),
+            label: resolvedLabel,
+            value: null,
+            needsUserInput: true,
+            reason: MESSAGES.llm.heuristic.unreadableQuestionReason
+          };
+        }
         const normalizedValue = sanitizeNumericFieldValue(targetField, a.value ?? null);
         return {
           fieldId: String(a.fieldId || ''),
-          label: a.label || targetField?.label || '',
+          label: resolvedLabel,
           value: normalizedValue,
           needsUserInput: Boolean(a.needsUserInput || normalizedValue === null || normalizedValue === ''),
           reason: String(a.reason || '')

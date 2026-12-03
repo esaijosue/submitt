@@ -273,16 +273,22 @@ export const computrabajoModule = {
       const visibleInput = [...applyBox.querySelectorAll('textarea, input[type="text"], input:not([type])')]
         .find((inp) => isElementVisible(inp) && !isDisabledByAncestor(inp));
       if (visibleInput) {
-        const inputWrap = visibleInput.closest('form, div[class*="box"], div[class*="input"], div') || applyBox;
-        const chatSubmit = [...inputWrap.querySelectorAll('button, a, [role="button"], span[class]')]
-          .find((btn) => {
-            if (!isElementVisible(btn) || isDisabledByAncestor(btn)) return false;
-            if (btn.matches('[back-show-detail-container-click], [close-popup-apply], .i_close')) return false;
-            return !btn.contains(visibleInput);
-          });
-        if (chatSubmit) {
-          chatSubmit.click();
-          return { submitted: true };
+        let cur = visibleInput.parentElement;
+        while (cur && cur !== applyBox.parentElement) {
+          const chatSubmit = [...cur.querySelectorAll('button, a, [role="button"], span[class*="btn"], span[class*="send"], svg')]
+            .map((node) => (node.tagName.toLowerCase() === 'svg' ? (node.closest('button, a, [role="button"], span, div') || node) : node))
+            .find((btn) => {
+              if (!isElementVisible(btn) || isDisabledByAncestor(btn)) return false;
+              if (btn.matches('[back-show-detail-container-click], [close-popup-apply], .i_close')) return false;
+              if (btn.contains(visibleInput) || visibleInput.contains(btn)) return false;
+              const rect = btn.getBoundingClientRect();
+              return rect.width > 16 && rect.height > 16 && rect.width <= 180;
+            });
+          if (chatSubmit) {
+            chatSubmit.click();
+            return { submitted: true };
+          }
+          cur = cur.parentElement;
         }
       }
     }

@@ -94,6 +94,7 @@ export const MESSAGES = {
       affirmativeOptionReason: 'Opción afirmativa según tu perfil',
       selectExactOptionReason: 'Selecciona la opción exacta que aplica a tu caso',
       summaryDraftReason: 'Redactado desde tu resumen profesional',
+      unreadableQuestionReason: 'No se pudo leer el enunciado exacto; complétalo manualmente.',
       yearsExperienceText: (years) => `${years} años de experiencia`,
       practicalExperienceText: 'experiencia práctica',
       salaryTipApprox: (gross, netApprox) =>

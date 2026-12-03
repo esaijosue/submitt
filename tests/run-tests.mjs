@@ -258,7 +258,8 @@ try {
       fields: [
         { id: 'f1', type: 'number', label: 'Pretensión salarial mensual', required: true },
         { id: 'f2', type: 'text', label: '¿Tienes licencia de conducir A-I?', required: true },
-        { id: 'f3', type: 'textarea', label: 'Resume tu experiencia en logística', required: true }
+        { id: 'f3', type: 'textarea', label: 'Resume tu experiencia en logística', required: true },
+        { id: 'f4', type: 'text', label: 'Pregunta', required: true }
       ]
     })
   });
@@ -273,10 +274,13 @@ try {
   const f1 = prep.data.result.answers.find((a) => a.fieldId === 'f1');
   const f2 = prep.data.result.answers.find((a) => a.fieldId === 'f2');
   const f3 = prep.data.result.answers.find((a) => a.fieldId === 'f3');
+  const f4 = prep.data.result.answers.find((a) => a.fieldId === 'f4');
   assert.equal(f1.value, '3500');
   assert.equal(f2.value, null);
   assert.equal(f2.needsUserInput, true);
   assert.ok(f3.value.length > 20);
+  assert.equal(f4.value, null);
+  assert.equal(f4.needsUserInput, true);
 
   // Consumo idempotente al registrar postulación aplicada + bloqueo de doble reembolso
   const logRes = await req('/api/apply/log', {

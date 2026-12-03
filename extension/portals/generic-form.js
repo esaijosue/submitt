@@ -7,19 +7,56 @@ function getOptionLabel(el) {
 }
 
 const GENERIC_PLACEHOLDER_RE = /^(escribe|ingresa|introduce|completa|digita)?\s*(tu\s*)?(respuesta|texto|comentario|aquí|aqui)(\s*aquí|\s*aqui)?$/i;
-const INTRO_HEADING_RE = /^(preguntas de selecci[oó]n|ya casi estamos|responde las preguntas|es importante para la empresa)/i;
+const INTRO_HEADING_RE = /^(preguntas de selecci[oó]n|ya casi estamos|responde las preguntas|es importante para la empresa|postularme|enviar)/i;
 
-function findFieldLabel(el) {
+function findVisualQuestionLabel(el, scopeRoot) {
+  const scope = (scopeRoot && scopeRoot !== document.body)
+    ? scopeRoot
+    : (el.closest('[data-offers-grid-apply-container], [form-apply-kq], #form-preguntas, [role="dialog"], form, main') || document.body);
+  const elRect = el.getBoundingClientRect();
+  const candidates = [];
+
+  for (const node of queryAllDeep('legend, label, h1, h2, h3, h4, h5, p, strong, span, div', scope)) {
+    if (!isElementVisible(node) || node.contains(el) || el.contains(node)) continue;
+    if (node.closest('button, a, [role="button"], select, header, nav')) continue;
+    if (node.querySelector('input, textarea, select')) continue;
+
+    const txt = cleanText(node.textContent);
+    if (txt.length < 4 || txt.length > 240) continue;
+    if (INTRO_HEADING_RE.test(txt) || GENERIC_PLACEHOLDER_RE.test(txt)) continue;
+
+    // Preferir nodo hoja (evitar contenedor padre duplicando el mismo texto)
+    const childMatchesSame = [...node.children].some((ch) => cleanText(ch.textContent) === txt);
+    if (childMatchesSame) continue;
+
+    const rect = node.getBoundingClientRect();
+    const isAbove = rect.bottom <= elRect.top + 20 && rect.height <= 140;
+    const isLeftSameRow = Math.abs(rect.top - elRect.top) <= 32 && rect.right <= elRect.left + 16;
+    if (!isAbove && !isLeftSameRow) continue;
+
+    const dist = isAbove ? Math.max(0, elRect.top - rect.bottom) : Math.max(0, elRect.left - rect.right);
+    const score = dist - (txt.includes('?') ? 220 : 0);
+    candidates.push({ txt, score });
+  }
+
+  candidates.sort((a, b) => a.score - b.score);
+  return candidates[0]?.txt || '';
+}
+
+function findFieldLabel(el, scopeRoot = null) {
   if (el.id) {
     const explicit = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-    if (explicit) return cleanText(explicit.textContent);
+    if (explicit) {
+      const txt = cleanText(explicit.textContent);
+      if (txt && !GENERIC_PLACEHOLDER_RE.test(txt)) return txt;
+    }
   }
   const parentLabel = el.closest('label');
   if (parentLabel) {
     const clone = parentLabel.cloneNode(true);
     clone.querySelectorAll('input, select, textarea').forEach((n) => n.remove());
     const txt = cleanText(clone.textContent);
-    if (txt) return txt;
+    if (txt && !GENERIC_PLACEHOLDER_RE.test(txt)) return txt;
   }
   const aria = cleanText(el.getAttribute('aria-label') || '');
   if (aria && !GENERIC_PLACEHOLDER_RE.test(aria)) return aria;
@@ -27,30 +64,23 @@ function findFieldLabel(el) {
   const labelledBy = el.getAttribute('aria-labelledby');
   if (labelledBy) {
     const ref = document.getElementById(labelledBy);
-    if (ref) return cleanText(ref.textContent);
+    const txt = cleanText(ref?.textContent || '');
+    if (txt && !INTRO_HEADING_RE.test(txt) && !GENERIC_PLACEHOLDER_RE.test(txt)) return txt;
   }
 
-  const stepScope = el.closest('[data-step], [div-kq], [form-apply-kq], [data-offers-grid-apply-container], [role="dialog"], .question, .form-group, .field');
-  if (stepScope) {
-    const candidates = [...stepScope.querySelectorAll('legend, label, h1, h2, h3, h4, p, strong, span')].filter((node) => {
-      if (!isElementVisible(node) || node.contains(el) || el.contains(node)) return false;
-      const txt = cleanText(node.textContent);
-      return txt.length >= 4 && txt.length <= 240 && !INTRO_HEADING_RE.test(txt) && !GENERIC_PLACEHOLDER_RE.test(txt);
-    });
-    const questionMatch = candidates.find((n) => n.textContent.includes('?')) || candidates[candidates.length - 1];
-    if (questionMatch) return cleanText(questionMatch.textContent);
+  const tightQuestionRow = el.closest('[div-kq], [data-step], .question');
+  if (tightQuestionRow) {
+    const rowLabel = findVisualQuestionLabel(el, tightQuestionRow);
+    if (rowLabel) return rowLabel;
   }
 
-  const container = el.closest('.question, .form-group, .field, [class*="question"], [class*="pregunta"], [class*="field"], fieldset, li, div');
-  if (container) {
-    const heading = container.querySelector('legend, label, p, h3, h4, span[class*="title"], span[class*="label"]');
-    if (heading && !heading.contains(el)) {
-      const txt = cleanText(heading.textContent);
-      if (txt && txt.length < 220 && !INTRO_HEADING_RE.test(txt)) return txt;
-    }
-  }
+  const visualLabel = findVisualQuestionLabel(el, scopeRoot);
+  if (visualLabel) return visualLabel;
+
   const rawPh = cleanText(el.getAttribute('placeholder') || '');
-  return (rawPh && !GENERIC_PLACEHOLDER_RE.test(rawPh) ? rawPh : cleanText(el.name || SP_COPY.portals.defaultFieldLabel));
+  if (rawPh && !GENERIC_PLACEHOLDER_RE.test(rawPh)) return rawPh;
+  const rawName = cleanText(el.name || '');
+  return rawName || SP_COPY.portals.defaultFieldLabel;
 }
 
 function findScopeRoot(preferredContainerSelectors = []) {
@@ -102,7 +132,9 @@ export function extractSemanticFormFields(
         : [el];
       const fieldset = el.closest('fieldset, [div-kq], [data-step], .question, [class*="question"], [class*="pregunta"], div');
       const legend = fieldset?.querySelector('legend, p, h3, h4, span.title, label:first-child');
-      const groupLabel = legend ? cleanText(legend.textContent) : findFieldLabel(el);
+      const groupLabel = (legend && !INTRO_HEADING_RE.test(cleanText(legend.textContent)))
+        ? cleanText(legend.textContent)
+        : findFieldLabel(el, root);
       const options = radios.map((r) => ({ value: r.value, label: getOptionLabel(r) }));
 
       const fieldId = `submitt_rg_${counter++}`;
@@ -121,7 +153,7 @@ export function extractSemanticFormFields(
     const field = {
       id: fieldId,
       type,
-      label: findFieldLabel(el),
+      label: findFieldLabel(el, root),
       placeholder: cleanText(el.getAttribute('placeholder') || ''),
       required: Boolean(el.required || el.getAttribute('aria-required') === 'true'),
       currentValue: el.value || '',
