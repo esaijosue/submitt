@@ -16,7 +16,7 @@ const { createAppServer } = await import('../server/server.js');
 const { timingSafeEqualHex } = await import('../server/auth/jwt.js');
 const { makePasswordHash, verifyPassword } = await import('../server/auth/password.js');
 const { buildPrepareCacheKey } = await import('../server/routes/apply.routes.js');
-const { sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult } = await import('../server/llm-gateway.js');
+const { sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult, normalizeAgentStepResult } = await import('../server/llm-gateway.js');
 const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults } = await import('../server/db/defaults.js');
 const { escapeHtml, extractMaxOfferedSalaryPen, evaluateJobLocalFilters } = await import('../extension/shared/dom-utils.js');
 
@@ -470,6 +470,77 @@ try {
   assert.equal(visOk.status, 200);
   assert.ok(visOk.data.reservationId);
   assert.ok(Array.isArray(visOk.data.result.fillActions));
+
+  // Bucle agéntico /api/agent/step: normalización estricta + reutilización de reserva
+  const normAgent = normalizeAgentStepResult(
+    {
+      status: 'continue',
+      job: { title: 'Jefe de HSE', company: 'Minera Sur', matchScore: 91 },
+      thought: 'Escribo pretensión salarial 5500 y pulso Postularme.',
+      actions: [
+        { op: 'type', ref: 8, text: 'S/ 5,500 brutos' },
+        { op: 'click', ref: 9 },
+        { op: 'click', ref: 999 }
+      ]
+    },
+    {
+      8: { ref: 8, role: 'textbox', name: 'Ingresa tu sueldo bruto pretendido' },
+      9: { ref: 9, role: 'button', name: 'Postularme' }
+    },
+    { skills: ['HSE'] },
+    { title: 'Jefe de HSE' }
+  );
+  assert.equal(normAgent.status, 'continue');
+  assert.equal(normAgent.actions.length, 2);
+  assert.equal(normAgent.actions[0].text, '5500');
+  assert.equal(normAgent.actions[1].ref, 9);
+
+  const agentMissing = await req('/api/agent/step', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({ observation: {} })
+  });
+  assert.equal(agentMissing.status, 400);
+
+  const agentStep1 = await req('/api/agent/step', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      jobUrl: 'https://www.bumeran.com.pe/empleos/otro-aviso-1001.html',
+      observation: {
+        url: 'https://www.bumeran.com.pe/empleos/otro-aviso-1001.html',
+        title: 'Supervisor HSE',
+        imageBase64: tinyJpegBase64,
+        outlineText: 'heading "Supervisor HSE"\n[8] button "Postularme"',
+        refs: { 8: { ref: 8, role: 'button', name: 'Postularme' } },
+        digest: { url: 'https://www.bumeran.com.pe/empleos/otro-aviso-1001.html', heading: 'Supervisor HSE' }
+      }
+    })
+  });
+  assert.equal(agentStep1.status, 200);
+  assert.ok(agentStep1.data.reservationId);
+  assert.equal(agentStep1.data.result.status, 'continue');
+  assert.equal(agentStep1.data.result.actions[0].ref, 8);
+
+  const agentStep2 = await req('/api/agent/step', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      reservationId: agentStep1.data.reservationId,
+      jobUrl: 'https://www.bumeran.com.pe/empleos/otro-aviso-1001.html',
+      observation: {
+        url: 'https://www.bumeran.com.pe/empleos/otro-aviso-1001.html',
+        title: 'Supervisor HSE',
+        imageBase64: tinyJpegBase64,
+        outlineText: 'heading "Supervisor HSE"\n[9] button "Enviar"',
+        refs: { 9: { ref: 9, role: 'button', name: 'Enviar' } },
+        digest: { url: 'https://www.bumeran.com.pe/empleos/otro-aviso-1001.html', heading: 'Supervisor HSE' }
+      }
+    })
+  });
+  assert.equal(agentStep2.status, 200);
+  assert.equal(agentStep2.data.reservationId, agentStep1.data.reservationId);
+  assert.equal(agentStep2.data.creditsBalance, agentStep1.data.creditsBalance);
 
   const overview = await req('/api/admin/overview', {
     headers: { Authorization: `Bearer ${adminToken}` }

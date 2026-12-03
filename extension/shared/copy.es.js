@@ -103,7 +103,20 @@ export const SP_COPY = {
     visionObservingBody: 'Leyendo preguntas y controles mediante visión real del navegador…',
     visionVerifyTitle: 'Confirmando cambio en el portal',
     visionActionBtn: 'Navegar con Visión',
-    visionQuestionFallback: 'Pregunta detectada visualmente'
+    visionQuestionFallback: 'Pregunta detectada visualmente',
+    agentBtn: 'Postular con Agente',
+    agentBatchBtn: 'Ejecutar lote con Agente',
+    agentRunningTitle: (step, max) => `Agente en curso · Paso ${step}/${max}`,
+    agentStartingBody: 'Observando pantalla y estructura de accesibilidad…',
+    agentAskTitle: 'El agente necesita tu confirmación',
+    agentAskContinueBtn: 'Continuar agente',
+    agentBlockedTitle: 'Intervención manual requerida',
+    agentResumeBtn: 'Ya lo resolví · Reanudar',
+    agentStoppedTitle: 'Agente detenido',
+    agentStoppedBody: 'Detuviste el proceso. Si no se envió la postulación, el crédito reservado se devuelve automáticamente.',
+    agentSkipTitle: 'Oferta omitida por el agente',
+    agentMaxStepsTitle: 'Límite de pasos alcanzado',
+    agentMaxStepsBody: 'La página cambió demasiadas veces sin confirmación final. Verifica manualmente o reintenta.'
   },
   batch: {
     filteredTitle: 'Cola filtrada',

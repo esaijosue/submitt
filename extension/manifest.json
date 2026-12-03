@@ -47,8 +47,7 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "portals/*.js",
-        "portals/*.css",
+        "agent/*",
         "shared/*.js"
       ],
       "matches": [

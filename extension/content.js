@@ -3,20 +3,17 @@
   window.__submittContentInitialized = true;
 
   let depsPromise = null;
-  let cachedPortalConfig = {};
 
   function getDeps() {
     if (!depsPromise) {
       depsPromise = Promise.all([
         import(chrome.runtime.getURL('shared/constants.js')),
         import(chrome.runtime.getURL('shared/copy.es.js')),
-        import(chrome.runtime.getURL('portals/registry.js')),
-        import(chrome.runtime.getURL('portals/vision-som.js'))
-      ]).then(([constants, copy, registry, visionSom]) => ({
+        import(chrome.runtime.getURL('agent/som-overlay.js'))
+      ]).then(([constants, copy, somOverlay]) => ({
         ...constants,
         ...copy,
-        resolvePortalModule: registry.resolvePortalModule,
-        visionSom
+        somOverlay
       }));
     }
     return depsPromise;
@@ -31,29 +28,14 @@
     return currentUrl.protocol === apiUrl.protocol && currentUrl.port === apiUrl.port;
   }
 
-  async function waitForDomSettlement(fn, timeoutMs = 1500) {
-    const start = Date.now();
-    let last = fn();
-    if (last) return last;
-    while (Date.now() - start < timeoutMs) {
-      await new Promise((r) => setTimeout(r, 180));
-      last = fn();
-      if (last) return last;
-    }
-    return last;
-  }
-
-  // Registro síncrono de mensajes para evitar carreras al inyectar script
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     (async () => {
       const {
         BRIDGE_EVENTS,
         MSG_TYPES,
-        PAGE_STATES,
         SP_COPY,
         WEB_STORAGE_KEYS,
-        resolvePortalModule,
-        visionSom
+        somOverlay
       } = await getDeps();
 
       if (msg.type === MSG_TYPES.webRefreshProfile) {
@@ -64,6 +46,7 @@
 
       if (msg.type === MSG_TYPES.webClearAuth) {
         window.localStorage.removeItem(WEB_STORAGE_KEYS.token);
+        window.location.reload();
         sendResponse({ ok: true });
         return;
       }
@@ -75,203 +58,35 @@
         return;
       }
 
-      const mod = resolvePortalModule(window.location.hostname);
-      if (!mod) {
-        sendResponse({ ok: false, portal: null, pageState: 'UNSUPPORTED' });
+      if (msg.type === MSG_TYPES.getPageSnapshot) {
+        sendResponse({
+          ok: true,
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+          digest: somOverlay.getLightweightDigest()
+        });
         return;
       }
 
-      const config = msg.portalConfig || cachedPortalConfig || {};
-      if (msg.portalConfig) cachedPortalConfig = msg.portalConfig;
-
-      if (msg.type === MSG_TYPES.pingPortal) {
-        const pageState = mod.detectPageState(config);
-        const isJobVisible = [
-          PAGE_STATES.SPLIT_VIEW,
-          PAGE_STATES.JOB_DETAIL,
-          PAGE_STATES.APPLY_FORM,
-          PAGE_STATES.APPLIED_CONFIRMATION
-        ].includes(pageState);
-        const detail = isJobVisible ? mod.extractJobDetail(config) : null;
-        const fields = pageState === PAGE_STATES.APPLY_FORM ? mod.extractFormFields(config) : [];
-        const searchCount = (pageState === PAGE_STATES.SEARCH_LIST || pageState === PAGE_STATES.SPLIT_VIEW)
-          ? mod.extractSearchList(config).length
-          : 0;
-        const nextPageUrl = mod.getNextPageUrl ? mod.getNextPageUrl(config) : null;
-        sendResponse({ ok: true, portal: mod.id, portalLabel: mod.label, pageState, detail, fields, searchCount, nextPageUrl });
+      if (msg.type === MSG_TYPES.paintSom) {
+        const baseBoxes = Array.isArray(msg.boxes) ? msg.boxes : [];
+        const extras = msg.scanExtras
+          ? somOverlay.scanExtraClickableIcons(baseBoxes, msg.nextRef || (baseBoxes.length + 1))
+          : [];
+        somOverlay.paintSomBoxes([...baseBoxes, ...extras]);
+        sendResponse({ ok: true, extras });
         return;
       }
 
-      if (msg.type === MSG_TYPES.extractSearchList) {
-        const nextPageUrl = mod.getNextPageUrl ? mod.getNextPageUrl(config) : null;
-        sendResponse({ ok: true, portal: mod.id, items: mod.extractSearchList(config), nextPageUrl });
-        return;
-      }
-
-      if (msg.type === MSG_TYPES.selectJobInList) {
-        const prevTitle = mod.extractJobDetail(config).title;
-        const selected = mod.selectJobInList ? mod.selectJobInList(msg.jobUrl) : false;
-        if (selected) {
-          await waitForDomSettlement(() => {
-            if (mod.isLoadingDetail?.()) return false;
-            const cur = mod.extractJobDetail(config);
-            return cur.title && cur.title !== prevTitle;
-          }, 1800);
-        }
-        const pageState = mod.detectPageState(config);
-        const detail = mod.extractJobDetail(config);
-        sendResponse({ ok: selected, pageState, detail });
-        return;
-      }
-
-      if (msg.type === MSG_TYPES.extractJobAndForm) {
-        const pageState = mod.detectPageState(config);
-        const detail = mod.extractJobDetail(config);
-        const fields = mod.extractFormFields(config);
-        sendResponse({ ok: true, portal: mod.id, pageState, detail, fields });
-        return;
-      }
-
-      if (msg.type === MSG_TYPES.clickApply) {
-        const res = mod.clickApply(config);
-        if (res.clicked) {
-          await waitForDomSettlement(() => {
-            const st = mod.detectPageState(config);
-            return [
-              PAGE_STATES.APPLY_FORM,
-              PAGE_STATES.APPLIED_CONFIRMATION,
-              PAGE_STATES.LOGIN_REQUIRED,
-              PAGE_STATES.CAPTCHA
-            ].includes(st);
-          }, 2200);
-        }
-        const pageState = mod.detectPageState(config);
-        const fields = mod.extractFormFields(config);
-        sendResponse({ ok: res.clicked, ...res, pageState, fields });
-        return;
-      }
-
-      if (msg.type === MSG_TYPES.fillForm) {
-        const filledIds = mod.fillFormFields(msg.answers || []);
-        sendResponse({ ok: true, filledIds });
-        return;
-      }
-
-      if (msg.type === MSG_TYPES.submitForm) {
-        const prevSig = mod.extractFormFields(config).map((f) => f.label).join('|');
-        const res = mod.submitForm(config);
-        if (res.submitted) {
-          await waitForDomSettlement(() => {
-            const st = mod.detectPageState(config);
-            if ([PAGE_STATES.APPLIED_CONFIRMATION, PAGE_STATES.LOGIN_REQUIRED, PAGE_STATES.CAPTCHA].includes(st)) {
-              return true;
-            }
-            if (st === PAGE_STATES.APPLY_FORM) {
-              const curSig = mod.extractFormFields(config).map((f) => f.label).join('|');
-              return Boolean(curSig && curSig !== prevSig);
-            }
-            return st === PAGE_STATES.SPLIT_VIEW || st === PAGE_STATES.JOB_DETAIL;
-          }, 1800);
-        }
-        const pageState = mod.detectPageState(config);
-        const fields = pageState === PAGE_STATES.APPLY_FORM ? mod.extractFormFields(config) : [];
-        sendResponse({ ok: res.submitted, ...res, pageState, fields });
-        return;
-      }
-
-      if (msg.type === MSG_TYPES.mountSom) {
-        const mounted = visionSom.mountSomOverlay();
-        sendResponse({ ok: true, ...mounted });
-        return;
-      }
-
-      if (msg.type === MSG_TYPES.unmountSom) {
-        visionSom.unmountSomOverlay(Boolean(msg.clearRefs));
+      if (msg.type === MSG_TYPES.clearSom) {
+        somOverlay.clearSomOverlay();
         sendResponse({ ok: true });
         return;
       }
 
-      if (msg.type === MSG_TYPES.executeSom) {
-        const res = visionSom.executeSomActions({
-          fillActions: msg.fillActions || [],
-          clickIdx: msg.clickIdx ?? null
-        });
-        visionSom.unmountSomOverlay(true);
-        if (res.clicked) {
-          await waitForDomSettlement(() => {
-            const st = mod.detectPageState(config);
-            if ([PAGE_STATES.APPLIED_CONFIRMATION, PAGE_STATES.LOGIN_REQUIRED, PAGE_STATES.CAPTCHA].includes(st)) {
-              return true;
-            }
-            const cur = visionSom.captureSomPageDigest();
-            return cur.url !== res.beforeDigest.url || cur.bodySnippet !== res.beforeDigest.bodySnippet;
-          }, 2200);
-        }
-        const afterDigest = visionSom.captureSomPageDigest();
-        const pageState = mod.detectPageState(config);
-        const detail = mod.extractJobDetail(config);
-        const fields = pageState === PAGE_STATES.APPLY_FORM ? mod.extractFormFields(config) : [];
-        sendResponse({
-          ok: res.filled.length > 0 || res.clicked,
-          ...res,
-          evidence: {
-            urlChanged: afterDigest.url !== res.beforeDigest.url,
-            contentChanged: afterDigest.bodySnippet !== res.beforeDigest.bodySnippet
-          },
-          afterDigest,
-          pageState,
-          detail,
-          fields
-        });
-        return;
-      }
-
-      if (msg.type === MSG_TYPES.resolveActionTargets) {
-        let clickElement = null;
-        if (msg.clickType === 'submit') {
-          clickElement = mod.findSubmitTarget ? mod.findSubmitTarget(config) : null;
-        } else if (msg.clickType === 'apply') {
-          clickElement = mod.findApplyTarget ? mod.findApplyTarget(config) : null;
-        }
-        const resolved = await visionSom.resolveCdpTargets({
-          answers: msg.answers || [],
-          somClickIdx: msg.somClickIdx ?? null,
-          clickElement
-        });
-        sendResponse({ ok: true, ...resolved });
-        return;
-      }
-
-      if (msg.type === MSG_TYPES.waitSettleEvidence) {
-        visionSom.unmountSomOverlay(true);
-        const beforeDigest = msg.beforeDigest || visionSom.captureSomPageDigest();
-        if (msg.clicked) {
-          await waitForDomSettlement(() => {
-            const st = mod.detectPageState(config);
-            if ([PAGE_STATES.APPLIED_CONFIRMATION, PAGE_STATES.LOGIN_REQUIRED, PAGE_STATES.CAPTCHA].includes(st)) {
-              return true;
-            }
-            const cur = visionSom.captureSomPageDigest();
-            return cur.url !== beforeDigest.url || cur.bodySnippet !== beforeDigest.bodySnippet;
-          }, 2200);
-        }
-        const afterDigest = visionSom.captureSomPageDigest();
-        const pageState = mod.detectPageState(config);
-        const detail = mod.extractJobDetail(config);
-        const fields = pageState === PAGE_STATES.APPLY_FORM ? mod.extractFormFields(config) : [];
-        sendResponse({
-          ok: true,
-          clicked: Boolean(msg.clicked),
-          submitted: Boolean(msg.clicked),
-          evidence: {
-            urlChanged: afterDigest.url !== beforeDigest.url,
-            contentChanged: afterDigest.bodySnippet !== beforeDigest.bodySnippet
-          },
-          afterDigest,
-          pageState,
-          detail,
-          fields
-        });
+      if (msg.type === MSG_TYPES.scanOfferLinks) {
+        const res = somOverlay.scanVisibleOfferLinks();
+        sendResponse({ ok: true, ...res });
         return;
       }
 
@@ -292,8 +107,7 @@
       MSG_TYPES,
       STORAGE_KEYS,
       WEB_ROUTES,
-      WEB_STORAGE_KEYS,
-      resolvePortalModule
+      WEB_STORAGE_KEYS
     } = await getDeps();
 
     const storedCfg = await chrome.storage.local.get([STORAGE_KEYS.apiBase]);
@@ -364,28 +178,25 @@
       return;
     }
 
-    const activeMod = resolvePortalModule(window.location.hostname);
-    if (activeMod && document.body) {
-      let lastSignature = '';
+    if (document.body) {
+      let lastSig = '';
       let notifyTimer = null;
       const emitChange = () => {
         clearTimeout(notifyTimer);
         notifyTimer = setTimeout(() => {
-          const detail = activeMod.extractJobDetail(cachedPortalConfig);
-          const sig = `${detail.title}|${detail.company}|${detail.alreadyApplied}`;
-          if (sig !== lastSignature) {
-            lastSignature = sig;
+          const h1 = (document.querySelector('h1')?.textContent || '').trim().slice(0, 80);
+          const sig = `${window.location.href}|${h1}`;
+          if (sig !== lastSig) {
+            lastSig = sig;
             chrome.runtime.sendMessage({ type: MSG_TYPES.portalDomChanged }).catch(() => {});
           }
-        }, 350);
+        }, 450);
       };
       const observer = new MutationObserver(emitChange);
       observer.observe(document.body, { childList: true, subtree: true });
-      document.addEventListener('click', emitChange, true);
       window.addEventListener('pagehide', () => {
         clearTimeout(notifyTimer);
         observer.disconnect();
-        document.removeEventListener('click', emitChange, true);
       }, { once: true });
     }
   })();

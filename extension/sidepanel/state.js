@@ -106,30 +106,27 @@ export function showView(name) {
   els.toggleSettingsBtn.classList.toggle('hidden', !loggedIn);
 }
 
-export async function sendTabCommand(tabId, portal, payload) {
+export async function sendTabCommand(tabId, payload) {
   return chrome.runtime.sendMessage({
     type: MSG_TYPES.tabCommand,
     tabId,
-    portal,
     payload
   });
 }
 
-export async function captureTabSom(tabId) {
+export async function agentObserveTab(tabId) {
   return chrome.runtime.sendMessage({
-    type: MSG_TYPES.captureTabSom,
+    type: MSG_TYPES.agentObserve,
     tabId
   });
 }
 
-export async function executeCdpActions(tabId, portal, { answers = [], somClickIdx = null, clickType = null } = {}) {
+export async function agentActOnTab(tabId, actions, refs) {
   return chrome.runtime.sendMessage({
-    type: MSG_TYPES.cdpExecuteActions,
+    type: MSG_TYPES.agentAct,
     tabId,
-    portal,
-    answers,
-    somClickIdx,
-    clickType
+    actions,
+    refs
   });
 }
 

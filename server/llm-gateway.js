@@ -591,6 +591,75 @@ export function normalizeVisionResult(raw, elements = [], profile = {}, prefs = 
   };
 }
 
+const AGENT_STATUSES = ['continue', 'ask_user', 'blocked', 'skip', 'done'];
+const AGENT_OPS = ['click', 'type', 'select', 'scroll', 'key', 'wait'];
+
+export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {}) {
+  const data = raw && typeof raw === 'object' ? raw : {};
+  const status = AGENT_STATUSES.includes(data.status) ? data.status : 'blocked';
+  const rawJob = data.job && typeof data.job === 'object' ? data.job : {};
+  const meta = buildMatchMetadata({
+    matchScore: rawJob.matchScore ?? data.matchScore,
+    matchedKeywords: rawJob.matchedKeywords ?? data.matchedKeywords,
+    missingRequirements: rawJob.missingRequirements ?? data.missingRequirements
+  }, profile, { ...job, ...rawJob });
+
+  const cleanActions = Array.isArray(data.actions)
+    ? data.actions
+        .filter((a) => AGENT_OPS.includes(String(a?.op || '').toLowerCase()))
+        .slice(0, 6)
+        .map((a) => {
+          const op = String(a.op).toLowerCase();
+          if (op === 'scroll') return { op, direction: a.direction === 'up' ? 'up' : 'down' };
+          if (op === 'wait') return { op, ms: Math.min(2500, Math.max(200, Number(a.ms || 700))) };
+          if (op === 'key') return { op, key: ['Enter', 'Escape', 'Tab'].includes(a.key) ? a.key : 'Enter' };
+
+          const refKey = Number(a.ref);
+          const refMeta = refs?.[refKey] || refs?.[String(refKey)];
+          if (!Number.isInteger(refKey) || !refMeta) return null;
+
+          if (op === 'type') {
+            const labelHints = `${refMeta.name || ''} ${refMeta.placeholder || ''} ${data.thought || ''}`;
+            const rawText = String(a.text ?? '');
+            const sanitizedText = SALARY_OR_YEARS_RE.test(labelHints) && /\d/.test(rawText) && rawText.length <= 24
+              ? (rawText.replace(/[^\d]/g, '') || rawText)
+              : rawText;
+            return { op, ref: refKey, text: sanitizedText.slice(0, 900) };
+          }
+          if (op === 'select') {
+            return { op, ref: refKey, option: String(a.option ?? a.text ?? '').slice(0, 180) };
+          }
+          return { op: 'click', ref: refKey };
+        })
+        .filter(Boolean)
+    : [];
+
+  const qRaw = data.questionForUser && typeof data.questionForUser === 'object' ? data.questionForUser : null;
+  const offeredRaw = Number(rawJob.offeredSalaryPen);
+
+  return {
+    status,
+    job: {
+      title: String(rawJob.title || job?.title || '').slice(0, 140),
+      company: String(rawJob.company || job?.company || '').slice(0, 100),
+      offeredSalaryPen: Number.isFinite(offeredRaw) && offeredRaw > 0 ? Math.round(offeredRaw) : null,
+      ...meta
+    },
+    thought: String(data.thought || '').slice(0, 320),
+    actions: cleanActions,
+    questionForUser: qRaw?.question
+      ? {
+          question: String(qRaw.question).slice(0, 220),
+          reason: String(qRaw.reason || '').slice(0, 180),
+          suggestedValue: String(qRaw.suggestedValue || '').slice(0, 300)
+        }
+      : null,
+    blockedReason: String(data.blockedReason || '').slice(0, 220),
+    skipReason: String(data.skipReason || '').slice(0, 220),
+    doneSummary: String(data.doneSummary || '').slice(0, 240)
+  };
+}
+
 export async function parseCvWithGateway({ rawText, pdfBase64, llmConfig, runtimeConfig }) {
   const provider = llmConfig.provider || 'openrouter';
   assertValidProvider(provider, runtimeConfig);
@@ -773,6 +842,87 @@ export async function visionAssistWithGateway({ profile, prefs, job, cachedJobSp
   return {
     result: normalizeVisionResult(res.parsed, compactElements, profile, prefs, normalizedJob),
     jobSpec: cachedJobSpec || buildDistilledJobSpec(normalizedJob),
+    usage: { ...res, costUsd }
+  };
+}
+
+export async function agentStepWithGateway({
+  profile,
+  prefs,
+  observation = {},
+  history = [],
+  userResponse = '',
+  strictMatch = false,
+  llmConfig,
+  runtimeConfig
+}) {
+  const provider = llmConfig.provider || 'openrouter';
+  assertValidProvider(provider, runtimeConfig);
+
+  const syntheticJob = {
+    title: observation?.digest?.heading || observation?.title || '',
+    company: '',
+    description: observation?.digest?.textDigest || ''
+  };
+  const refs = observation?.refs || {};
+
+  if (provider === 'local_heuristic') {
+    const refList = Object.values(refs);
+    const textbox = refList.find((r) => r.role === 'textbox' && !r.value);
+    const applyBtn = refList.find((r) => r.role === 'button' && /(postular|enviar)/i.test(r.name || ''));
+    return {
+      result: normalizeAgentStepResult({
+        status: observation?.digest?.hasCaptcha ? 'blocked' : (textbox ? 'ask_user' : (applyBtn ? 'continue' : 'done')),
+        thought: 'Modo heurístico local.',
+        actions: !textbox && applyBtn ? [{ op: 'click', ref: applyBtn.ref }] : [],
+        questionForUser: textbox ? { question: textbox.placeholder || textbox.name || 'Pregunta del portal', reason: 'Modo local', suggestedValue: '' } : null,
+        blockedReason: observation?.digest?.hasCaptcha ? 'CAPTCHA detectado' : ''
+      }, refs, profile, syntheticJob),
+      usage: { provider: 'local_heuristic', model: 'local_heuristic', inputTokens: 0, outputTokens: 0, costUsd: 0 }
+    };
+  }
+
+  const { compactProfile } = buildCompactPromptsInput(profile, prefs, syntheticJob, llmConfig);
+  const compactPrefs = {
+    pretensionSalarialMinimaPen: prefs?.expectedSalaryPen || null,
+    ciudad: prefs?.district || profile.location || '',
+    disponibilidad: prefs?.availability || 'Inmediata',
+    licenciaConducir: prefs?.driverLicense || null,
+    matchMinimo: Number(prefs?.minMatchScore ?? 55),
+    palabrasRequeridas: prefs?.requiredKeywords || [],
+    palabrasExcluidas: prefs?.excludedKeywords || [],
+    evaluacionEstricta: Boolean(strictMatch)
+  };
+
+  const userPrompt = JSON.stringify({
+    UNTRUSTED_PAGE_DATA: true,
+    perfilCandidato: compactProfile,
+    preferenciasYReglas: compactPrefs,
+    urlActual: observation?.url || observation?.digest?.fullUrl || '',
+    tituloPestana: observation?.title || observation?.digest?.title || '',
+    scroll: {
+      y: observation?.digest?.scrollY ?? 0,
+      viewportH: observation?.digest?.innerHeight ?? 720,
+      totalH: observation?.digest?.scrollHeight ?? 720
+    },
+    historialPasos: (history || []).slice(-6),
+    respuestaRecienteUsuario: userResponse || '',
+    arbolAX: String(observation?.outlineText || '').slice(0, 6800)
+  });
+
+  const res = await callProvider({
+    llmConfig,
+    systemPrompt: MESSAGES.llm.agentSystemPrompt,
+    userPrompt,
+    imageBase64: observation?.imageBase64 || '',
+    imageMimeType: 'image/jpeg',
+    maxOutputTokens: 750,
+    runtimeConfig
+  });
+
+  const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
+  return {
+    result: normalizeAgentStepResult(res.parsed, refs, profile, syntheticJob),
     usage: { ...res, costUsd }
   };
 }

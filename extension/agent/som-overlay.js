@@ -1,0 +1,224 @@
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const SOM_SVG_ID = 'submitt-som-svg';
+const SOM_CSS_ID = 'submitt-som-css';
+
+function cleanText(text) {
+  return String(text || '')
+    .replace(/[\uE000-\uF8FF\u200B\uFEFF\u202F]/g, '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isVisible(el) {
+  if (!el) return false;
+  const st = window.getComputedStyle(el);
+  if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') return false;
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
+function isDisabled(el) {
+  let node = el;
+  while (node && node.nodeType === 1) {
+    if (node.inert || node.disabled === true || node.getAttribute?.('aria-disabled') === 'true') return true;
+    const parent = node.parentNode;
+    node = parent instanceof ShadowRoot ? parent.host : parent;
+  }
+  return false;
+}
+
+function ensureOverlayCss() {
+  if (document.getElementById(SOM_CSS_ID)) return;
+  const link = document.createElement('link');
+  link.id = SOM_CSS_ID;
+  link.rel = 'stylesheet';
+  link.href = chrome.runtime.getURL('agent/som-overlay.css');
+  (document.head || document.documentElement).appendChild(link);
+}
+
+export function clearSomOverlay() {
+  document.getElementById(SOM_SVG_ID)?.remove();
+}
+
+export function paintSomBoxes(boxes = []) {
+  clearSomOverlay();
+  ensureOverlayCss();
+
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.id = SOM_SVG_ID;
+  svg.setAttribute('class', 'submitt-som-svg');
+  svg.setAttribute('viewBox', `0 0 ${window.innerWidth} ${window.innerHeight}`);
+
+  for (const item of boxes) {
+    const idx = Number(item.ref);
+    const rx = Math.max(0, Math.round(item.x - item.w / 2));
+    const ry = Math.max(0, Math.round(item.y - item.h / 2));
+    const rw = Math.max(12, Math.round(item.w));
+    const rh = Math.max(12, Math.round(item.h));
+
+    const rect = document.createElementNS(SVG_NS, 'rect');
+    rect.setAttribute('class', 'submitt-som-rect');
+    rect.setAttribute('x', String(rx));
+    rect.setAttribute('y', String(ry));
+    rect.setAttribute('width', String(rw));
+    rect.setAttribute('height', String(rh));
+    rect.setAttribute('rx', '4');
+
+    const pillW = idx >= 10 ? 22 : 18;
+    const pillH = 16;
+    const pillX = rx;
+    const pillY = Math.max(0, ry - 2);
+
+    const pill = document.createElementNS(SVG_NS, 'rect');
+    pill.setAttribute('class', 'submitt-som-pill');
+    pill.setAttribute('x', String(pillX));
+    pill.setAttribute('y', String(pillY));
+    pill.setAttribute('width', String(pillW));
+    pill.setAttribute('height', String(pillH));
+    pill.setAttribute('rx', '4');
+
+    const label = document.createElementNS(SVG_NS, 'text');
+    label.setAttribute('class', 'submitt-som-text');
+    label.setAttribute('x', String(pillX + pillW / 2));
+    label.setAttribute('y', String(pillY + pillH / 2));
+    label.textContent = String(idx);
+
+    svg.appendChild(rect);
+    svg.appendChild(pill);
+    svg.appendChild(label);
+  }
+
+  document.documentElement.appendChild(svg);
+  return { count: boxes.length };
+}
+
+function overlapsAnyBox(cx, cy, existingBoxes) {
+  return existingBoxes.some((b) =>
+    Math.abs(cx - b.x) <= Math.max(14, b.w / 2) &&
+    Math.abs(cy - b.y) <= Math.max(14, b.h / 2)
+  );
+}
+
+/**
+ * Finds visible icon-only clickable controls (e.g. SVG arrows/submit icons) that lack accessible AX names.
+ */
+export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const seen = new Set();
+  const extras = [];
+  let nextRef = startRef;
+
+  const candidates = document.querySelectorAll('svg, [role="button"], button, [onclick], [tabindex="0"]');
+  for (const raw of candidates) {
+    if (extras.length >= 16) break;
+    const el = raw.tagName.toLowerCase() === 'svg'
+      ? (raw.closest('button, a, [role="button"], span, div') || raw)
+      : raw;
+    if (!el || seen.has(el)) continue;
+    seen.add(el);
+
+    if (!isVisible(el) || isDisabled(el)) continue;
+    if (el.closest('header, nav, footer')) continue;
+
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 16 || rect.height < 16 || rect.width > 220 || rect.height > 120) continue;
+    if (rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw) continue;
+
+    const style = window.getComputedStyle(el);
+    const hasInteractiveTag = ['BUTTON', 'A'].includes(el.tagName) || el.getAttribute('role') === 'button' || style.cursor === 'pointer';
+    if (!hasInteractiveTag) continue;
+
+    const cx = Math.round(rect.left + rect.width / 2);
+    const cy = Math.round(rect.top + rect.height / 2);
+    if (overlapsAnyBox(cx, cy, existingBoxes) || overlapsAnyBox(cx, cy, extras)) continue;
+
+    const hit = document.elementFromPoint(cx, cy);
+    if (!hit || (el !== hit && !el.contains(hit) && !hit.contains(el))) continue;
+
+    extras.push({
+      ref: nextRef++,
+      x: cx,
+      y: cy,
+      w: Math.round(rect.width),
+      h: Math.round(rect.height),
+      role: el.getAttribute('role') || (el.tagName === 'SVG' ? 'icon_button' : el.tagName.toLowerCase()),
+      name: cleanText(el.getAttribute('aria-label') || el.getAttribute('title') || el.innerText || el.textContent || 'icon-button').slice(0, 60),
+      backendDOMNodeId: null
+    });
+  }
+  return extras;
+}
+
+export function getLightweightDigest() {
+  const bodyText = cleanText(document.body?.innerText || '');
+  const hasCaptcha = Boolean(
+    document.querySelector('.cf-turnstile, iframe[src*="challenges.cloudflare.com"], iframe[src*="recaptcha"], #cf-wrapper')
+  );
+  return {
+    url: window.location.href.split('#')[0],
+    fullUrl: window.location.href,
+    title: cleanText(document.title).slice(0, 140),
+    heading: cleanText(document.querySelector('h1')?.textContent || '').slice(0, 140),
+    textLength: bodyText.length,
+    textDigest: bodyText.slice(0, 1400),
+    scrollY: Math.round(window.scrollY),
+    innerHeight: Math.round(window.innerHeight),
+    scrollHeight: Math.round(document.documentElement?.scrollHeight || document.body?.scrollHeight || 0),
+    hasCaptcha
+  };
+}
+
+/**
+ * Portal-agnostic discovery of repeating job listing links + pagination on search pages.
+ */
+export function scanVisibleOfferLinks() {
+  const seenUrls = new Set();
+  const items = [];
+  const currentUrl = window.location.href.split('#')[0];
+
+  const links = [...document.querySelectorAll('main a[href], article a[href], [role="main"] a[href], #listado-avisos a[href], body a[href]')];
+  for (const a of links) {
+    if (a.closest('header, nav, footer')) continue;
+    if (!isVisible(a)) continue;
+
+    const rawHref = a.href || '';
+    if (!rawHref.startsWith('http')) continue;
+    const cleanUrl = rawHref.split('#')[0];
+    if (!cleanUrl || cleanUrl === currentUrl || seenUrls.has(cleanUrl)) continue;
+
+    const path = new URL(cleanUrl).pathname.toLowerCase();
+    const looksLikeOffer =
+      /oferta|empleo|trabajo|job|vacante|position/i.test(path) ||
+      Boolean(a.closest('article, [class*="offer"], [class*="job"], [data-id]'));
+    if (!looksLikeOffer) continue;
+    if (/login|registro|empresas\/|salarios|blog|ayuda|faq|terminos|privacidad/i.test(path)) continue;
+
+    const titleText = cleanText(a.querySelector('h1, h2, h3, strong')?.textContent || a.textContent);
+    if (titleText.length < 8 || titleText.length > 150) continue;
+
+    const card = a.closest('article, li, [class*="card"], [class*="offer"], div');
+    const cardText = cleanText(card?.innerText || titleText).slice(0, 320);
+    if (/ya te postulaste|aviso postulado|postulaci[oó]n enviada|ya postulado/i.test(cardText)) continue;
+
+    seenUrls.add(cleanUrl);
+    items.push({
+      url: cleanUrl,
+      title: titleText,
+      snippet: cardText
+    });
+    if (items.length >= 25) break;
+  }
+
+  let nextPageUrl = document.querySelector('link[rel="next"], a[rel="next"], a[aria-label*="Siguiente" i]')?.href || null;
+  if (!nextPageUrl) {
+    const nextEl = document.querySelector('[data-path][title="Siguiente"], a.b_next');
+    const dataPath = nextEl?.getAttribute?.('data-path');
+    if (dataPath) {
+      nextPageUrl = new URL(dataPath, window.location.origin).href;
+    }
+  }
+
+  return { items, nextPageUrl };
+}

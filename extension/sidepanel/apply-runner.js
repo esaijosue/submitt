@@ -1,27 +1,17 @@
-import { ENDPOINTS, LIMITS, MSG_TYPES, PAGE_STATES, TIMINGS } from '../shared/constants.js';
+import { ENDPOINTS, LIMITS, MSG_TYPES, TIMINGS } from '../shared/constants.js';
 import { SP_COPY } from '../shared/copy.es.js';
 import { apiFetch } from '../shared/api.js';
 import { escapeHtml, evaluateJobLocalFilters } from '../shared/dom-utils.js';
-import { captureTabSom, els, executeCdpActions, sendTabCommand, state } from './state.js';
+import { agentActOnTab, agentObserveTab, els, sendTabCommand, state } from './state.js';
 import {
   appendFeedCard,
   appendNextPageCard,
-  clearPendingApprovalCards,
-  renderApprovalCard,
-  syncOrSubmitAnswers
+  createAgentProgressCard,
+  promptAgentBlocked,
+  promptAgentUserInput
 } from './feed-renderer.js';
 
-const UNREADABLE_LABEL_RE = /^(pregunta(\s*\d+)?|(escribe|ingresa|introduce|completa|digita)(\s+tu)?(\s+respuesta|\s+este\s+dato|\s+texto)?(\s+aqu[ií])?)$/i;
-
-function needsVisualPerception({ fields = [], pageState, forceVision = false }) {
-  if (forceVision) return true;
-  if (fields.length === 0 && pageState !== PAGE_STATES.JOB_DETAIL && pageState !== PAGE_STATES.SPLIT_VIEW) return true;
-  return fields.some((f) => {
-    const lbl = String(f?.label || '').trim();
-    const ph = String(f?.placeholder || '').trim();
-    return !lbl || lbl.length < 3 || UNREADABLE_LABEL_RE.test(lbl) || (ph && lbl.toLowerCase() === ph.toLowerCase());
-  });
-}
+const MAX_AGENT_STEPS = 12;
 
 function abortableSleep(ms, signal) {
   return new Promise((resolve) => {
@@ -68,54 +58,26 @@ async function navigateTabAndWait(tabId, url, signal) {
   await chrome.tabs.update(tabId, { url });
   await navComplete;
   if (!signal?.aborted) {
-    await abortableSleep(450, signal);
+    await abortableSleep(500, signal);
   }
 }
 
-const sentTelemetryKeys = new Set();
-
-async function reportPortalTelemetry(portal, issue, url) {
-  const key = `${portal}|${issue}|${String(url || '').slice(0, 140)}`;
-  if (sentTelemetryKeys.has(key)) return;
-  sentTelemetryKeys.add(key);
+async function refundUnusedReservation({ reservationId, portal, jobUrl, issue }) {
+  if (!reservationId) return;
   try {
-    await apiFetch(state.apiBase, null, ENDPOINTS.portalsTelemetry, {
+    const res = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyRefund, {
       method: 'POST',
-      body: JSON.stringify({ portal, issue, url })
+      body: JSON.stringify({ reservationId, portal, jobUrl, issue })
     });
-  } catch {
-    // Telemetría en segundo plano no debe bloquear al usuario
-  }
-}
-
-async function handleReportOrRefund({ reservationId, portal, jobUrl, issue, card = null }) {
-  if (reservationId) {
-    try {
-      const res = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyRefund, {
-        method: 'POST',
-        body: JSON.stringify({ reservationId, portal, jobUrl, issue })
-      });
-      if (res.creditsBalance !== undefined) {
-        els.creditsPill.textContent = SP_COPY.common.creditsSuffix(res.creditsBalance);
-      }
-      if (card) {
-        card.className = 'step-card ok';
-        card.innerHTML = `<div class="step-head"><span>${SP_COPY.apply.refundedTitle}</span></div><p class="small">${SP_COPY.apply.refundedBody}</p>`;
-      }
-      return true;
-    } catch {
-      // Si ya estaba procesado, al menos registra telemetría
+    if (res.creditsBalance !== undefined) {
+      els.creditsPill.textContent = SP_COPY.common.creditsSuffix(res.creditsBalance);
     }
+  } catch {
+    // Crédito ya consumido o reembolsado previamente
   }
-  await reportPortalTelemetry(portal, issue, jobUrl);
-  if (card) {
-    card.className = 'step-card';
-    card.innerHTML = `<div class="step-head"><span>${SP_COPY.apply.actionFailedTitle}</span></div><p class="small">${SP_COPY.apply.reportedOnlyBody}</p>`;
-  }
-  return false;
 }
 
-async function logApplication(portal, detail, matchScore, answers, status, usage, reservationId = null) {
+async function logApplication(portal, detail, matchScore, status, usage, reservationId = null) {
   const res = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyLog, {
     method: 'POST',
     body: JSON.stringify({
@@ -124,7 +86,7 @@ async function logApplication(portal, detail, matchScore, answers, status, usage
       jobTitle: detail.title,
       companyName: detail.company,
       matchScore,
-      answers,
+      answers: [],
       status,
       usage,
       reservationId
@@ -135,340 +97,197 @@ async function logApplication(portal, detail, matchScore, answers, status, usage
   }
 }
 
-export async function processSingleJobTab(
-  tabId,
-  portal,
-  { autoSubmit = false, onApprovalResolved = null, depth = 0, parentReservationId = null, applyBatchFilters = false, forceVision = false } = {}
-) {
-  if (depth === 0 && !forceVision) {
-    clearPendingApprovalCards();
-  }
-  const ping = await sendTabCommand(tabId, portal, { type: MSG_TYPES.extractJobAndForm });
-  if (!ping.ok) throw new Error(ping.error || SP_COPY.apply.readError);
-
-  if (ping.pageState === PAGE_STATES.CAPTCHA) {
-    appendFeedCard({
-      title: SP_COPY.apply.captchaTitle,
-      bodyHtml: `<p class="small">${SP_COPY.apply.captchaBody}</p>`,
-      tone: 'warn'
-    });
-    return { status: 'captcha' };
-  }
-
-  if (ping.pageState === PAGE_STATES.LOGIN_REQUIRED) {
-    appendFeedCard({
-      title: SP_COPY.apply.loginRequiredTitle,
-      bodyHtml: `<p class="small">${SP_COPY.apply.loginRequiredBody}</p>`,
-      tone: 'warn'
-    });
-    return { status: 'login_required' };
-  }
-
-  if (ping.pageState === PAGE_STATES.JOB_CLOSED) {
-    appendFeedCard({
-      title: SP_COPY.apply.jobClosedTitle,
-      bodyHtml: `<p class="small">${escapeHtml(ping.detail?.title || SP_COPY.apply.jobClosedBody)}</p>`,
-      tone: 'warn'
-    });
-    return { status: 'closed' };
-  }
-
-  let fields = ping.fields || [];
-  let effectivePageState = ping.pageState;
-  const detail = ping.detail;
-
-  if (detail?.alreadyApplied) {
-    appendFeedCard({
-      title: SP_COPY.apply.alreadyAppliedTitle,
-      bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
-      tone: 'warn'
-    });
-    return { status: 'duplicate' };
-  }
-
-  let lowSalaryWarning = null;
-  if (depth === 0 && !forceVision && detail) {
-    const localCheck = evaluateJobLocalFilters(`${detail.title || ''} ${detail.description || ''}`, state.preferences);
-    if (localCheck.skip) {
-      if (applyBatchFilters) {
-        const skipTitle = localCheck.reason === 'low_salary'
-          ? SP_COPY.apply.lowSalarySkipTitle(localCheck.offeredPen)
-          : SP_COPY.apply.excludedSkipTitle;
-        appendFeedCard({ title: skipTitle, bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`, tone: 'warn' });
-        return { status: `skipped_${localCheck.reason}` };
-      }
-      if (localCheck.reason === 'low_salary') {
-        lowSalaryWarning = SP_COPY.apply.lowSalaryWarn(localCheck.offeredPen, localCheck.targetSalary);
-      }
-    }
-  }
-
-  let triggerVision = forceVision;
-  if (!triggerVision && fields.length === 0 && (ping.pageState === PAGE_STATES.JOB_DETAIL || ping.pageState === PAGE_STATES.SPLIT_VIEW)) {
-    const clickRes = await executeCdpActions(tabId, portal, { clickType: 'apply' });
-    if (!clickRes?.ok) {
-      await reportPortalTelemetry(portal, clickRes.reason || 'click_apply_failed', detail?.url);
-      triggerVision = true;
-    } else {
-      if (clickRes.pageState === PAGE_STATES.CAPTCHA) {
-        appendFeedCard({
-          title: SP_COPY.apply.captchaTitle,
-          bodyHtml: `<p class="small">${SP_COPY.apply.captchaBody}</p>`,
-          tone: 'warn'
-        });
-        return { status: 'captcha' };
-      }
-      if (clickRes.pageState === PAGE_STATES.LOGIN_REQUIRED) {
-        appendFeedCard({
-          title: SP_COPY.apply.loginRequiredTitle,
-          bodyHtml: `<p class="small">${SP_COPY.apply.loginRequiredBody}</p>`,
-          tone: 'warn'
-        });
-        return { status: 'login_required' };
-      }
-      fields = clickRes.fields || [];
-      effectivePageState = clickRes.pageState;
-      if (clickRes.pageState === PAGE_STATES.APPLIED_CONFIRMATION) {
-        await logApplication(portal, detail, 100, [], 'applied', { inputTokens: 0, outputTokens: 0, costUsd: 0 });
-        appendFeedCard({
-          title: SP_COPY.apply.sentTitle,
-          bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
-          tone: 'ok'
-        });
-        return { status: 'applied' };
-      }
-    }
-  }
-
-  let activeReservationId = parentReservationId || null;
-  let matchScore = 70;
-  let matchedKeywords = [];
-  let missingRequirements = [];
-  let salaryTip = null;
-  let answers = [];
-  let somClickIdx = null;
-  let usage = { inputTokens: 0, outputTokens: 0, costUsd: 0 };
-
-  if (triggerVision || needsVisualPerception({ fields, pageState: effectivePageState })) {
-    const obsCard = appendFeedCard({
-      title: SP_COPY.apply.visionObservingTitle,
-      bodyHtml: `<p class="small">${SP_COPY.apply.visionObservingBody}</p>`,
-      transient: true
-    });
-    try {
-      const cap = await captureTabSom(tabId);
-      if (!cap?.ok || !cap.imageBase64) {
-        throw new Error(cap?.error || SP_COPY.apply.readError);
-      }
-      const vis = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyVisionStep, {
-        method: 'POST',
-        body: JSON.stringify({
-          job: detail,
-          elements: cap.elements,
-          digest: cap.digest,
-          imageBase64: cap.imageBase64,
-          reservationId: activeReservationId
-        })
-      });
-      activeReservationId = vis.reservationId || activeReservationId;
-      usage = vis.usage || usage;
-      if (vis.creditsBalance !== undefined) {
-        els.creditsPill.textContent = SP_COPY.common.creditsSuffix(vis.creditsBalance);
-      }
-      if (vis.alreadyApplied || vis.result?.pageAction === 'already_applied') {
-        appendFeedCard({
-          title: SP_COPY.apply.alreadyAppliedBeforeTitle,
-          bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
-          tone: 'warn'
-        });
-        return { status: 'duplicate' };
-      }
-      if (vis.result?.pageAction === 'closed') {
-        appendFeedCard({
-          title: SP_COPY.apply.jobClosedTitle,
-          bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
-          tone: 'warn'
-        });
-        return { status: 'closed' };
-      }
-
-      const vRes = vis.result || {};
-      if ((vRes.pageAction === 'click_apply' || vRes.pageAction === 'click_next') &&
-          (!vRes.fillActions || vRes.fillActions.length === 0) &&
-          vRes.clickIdx !== null && depth < 6) {
-        await executeCdpActions(tabId, portal, { somClickIdx: vRes.clickIdx });
-        return processSingleJobTab(tabId, portal, {
-          autoSubmit,
-          onApprovalResolved,
-          depth: depth + 1,
-          parentReservationId: activeReservationId,
-          applyBatchFilters
-        });
-      }
-
-      matchScore = vRes.matchScore ?? 70;
-      matchedKeywords = vRes.matchedKeywords || [];
-      missingRequirements = vRes.missingRequirements || [];
-      somClickIdx = vRes.clickIdx ?? null;
-      answers = (vRes.fillActions || []).map((a) => ({
-        fieldId: `som_${a.idx}`,
-        somIdx: a.idx,
-        label: a.question || vRes.questionSummary || SP_COPY.apply.visionQuestionFallback,
-        value: a.value,
-        needsUserInput: Boolean(a.needsUserInput),
-        reason: a.reason || vRes.notes || ''
-      }));
-    } finally {
-      obsCard.remove();
-    }
-  } else {
-    const prep = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyPrepare, {
-      method: 'POST',
-      body: JSON.stringify({ job: detail, fields, reservationId: activeReservationId })
-    });
-    activeReservationId = prep.reservationId || activeReservationId;
-    usage = prep.usage || usage;
-
-    if (prep.creditsBalance !== undefined) {
-      els.creditsPill.textContent = SP_COPY.common.creditsSuffix(prep.creditsBalance);
-    }
-
-    if (prep.alreadyApplied) {
-      appendFeedCard({
-        title: SP_COPY.apply.alreadyAppliedBeforeTitle,
-        bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
-        tone: 'warn'
-      });
-      return { status: 'duplicate' };
-    }
-
-    ({
-      matchScore,
-      matchedKeywords = [],
-      missingRequirements = [],
-      salaryTip = null,
-      answers = []
-    } = prep.result);
-  }
-
-  els.matchBadge.textContent = `${matchScore}%`;
-  els.matchBadge.classList.remove('hidden');
-
-  const minMatch = Number(state.preferences?.minMatchScore ?? 55);
-  if (autoSubmit && matchScore < minMatch) {
-    await logApplication(portal, detail, matchScore, answers, 'skipped', usage);
-    appendFeedCard({
-      title: SP_COPY.apply.skippedLowMatchTitle(matchScore),
-      bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
-      tone: 'warn'
-    });
-    return { status: 'skipped_low_match' };
-  }
-
-  if (answers.length > 0) {
-    await syncOrSubmitAnswers({ tabId, portal, answers, submit: false });
-  }
-
-  const hasMissing = answers.some((a) => a.needsUserInput || a.value === null || a.value === '');
-
-  if (autoSubmit && !hasMissing) {
-    const subRes = await syncOrSubmitAnswers({ tabId, portal, answers, somClickIdx, submit: true });
-    if (subRes.pageState === PAGE_STATES.LOGIN_REQUIRED) {
-      await handleReportOrRefund({
-        reservationId: activeReservationId,
-        portal,
-        jobUrl: detail?.url,
-        issue: 'login_required_after_submit'
-      });
-      appendFeedCard({
-        title: SP_COPY.apply.loginRequiredTitle,
-        bodyHtml: `<p class="small">${SP_COPY.apply.loginRequiredBody}</p>`,
-        tone: 'warn'
-      });
-      return { status: 'login_required' };
-    }
-    if (subRes.ok && subRes.pageState === PAGE_STATES.APPLY_FORM && depth < 6) {
-      return processSingleJobTab(tabId, portal, {
-        autoSubmit,
-        onApprovalResolved,
-        depth: depth + 1,
-        parentReservationId: activeReservationId,
-        applyBatchFilters
-      });
-    }
-    const movedForward = subRes.ok && (
-      subRes.pageState === PAGE_STATES.APPLIED_CONFIRMATION ||
-      subRes.evidence?.urlChanged ||
-      subRes.evidence?.contentChanged
-    );
-    if (movedForward) {
-      await logApplication(portal, detail, matchScore, answers, 'applied', usage, activeReservationId);
-      appendFeedCard({
-        title: SP_COPY.apply.sentWithScoreTitle(matchScore),
-        bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
-        tone: 'ok'
-      });
-      return { status: 'applied' };
-    }
-
-    const card = appendFeedCard({ title: SP_COPY.apply.actionFailedTitle, bodyHtml: '', tone: 'warn' });
-    await handleReportOrRefund({
-      reservationId: activeReservationId,
-      portal,
-      jobUrl: detail?.url,
-      issue: subRes.reason || 'auto_submit_failed',
-      card
-    });
-    return { status: 'error_refunded' };
-  }
-
-  const cardEl = renderApprovalCard({
-    tabId,
-    portal,
-    detail,
-    matchScore,
-    matchedKeywords,
-    missingRequirements,
-    lowSalaryWarning,
-    salaryTip,
-    answers,
-    somClickIdx,
-    usage,
-    reservationId: activeReservationId,
-    onLogApplication: logApplication,
-    onReportOrRefund: handleReportOrRefund,
-    onNextStepForm: depth < 6
-      ? () => processSingleJobTab(tabId, portal, {
-        autoSubmit,
-        onApprovalResolved,
-        depth: depth + 1,
-        parentReservationId: activeReservationId,
-        applyBatchFilters
-      })
-      : null,
-    onRetryWithVision: () => processSingleJobTab(tabId, portal, {
-      autoSubmit,
-      onApprovalResolved,
-      depth,
-      parentReservationId: activeReservationId,
-      applyBatchFilters,
-      forceVision: true
-    }),
-    onResolved: onApprovalResolved
-  });
-  return { status: hasMissing ? 'needs_input' : 'awaiting_confirm', cardEl };
+function accumulateUsage(total, stepUsage) {
+  if (!stepUsage) return total;
+  return {
+    provider: stepUsage.provider || total.provider,
+    model: stepUsage.model || total.model,
+    inputTokens: total.inputTokens + Number(stepUsage.inputTokens || 0),
+    outputTokens: total.outputTokens + Number(stepUsage.outputTokens || 0),
+    costUsd: Number((total.costUsd + Number(stepUsage.costUsd || 0)).toFixed(6))
+  };
 }
 
-export async function runBatchFromSearchList(tabId, portal, isSplitView) {
+export async function processSingleJobTab(tabId, portal, { strictMatch = false, signal = null } = {}) {
+  let stoppedLocally = false;
+  let reservationId = null;
+  let jobUrl = '';
+  let usageTotal = { provider: '', model: '', inputTokens: 0, outputTokens: 0, costUsd: 0 };
+  let lastJobMeta = { title: '', company: '', matchScore: 0, url: '' };
+  const history = [];
+  let userResponse = '';
+  let stallCount = 0;
+
+  const progress = createAgentProgressCard({
+    onStop: () => {
+      stoppedLocally = true;
+    }
+  });
+
+  try {
+    for (let step = 1; step <= MAX_AGENT_STEPS; step++) {
+      if (stoppedLocally || signal?.aborted || state.abortBatch) {
+        await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'stopped_by_user' });
+        progress.finish(SP_COPY.apply.agentStoppedTitle, SP_COPY.apply.agentStoppedBody, 'warn');
+        return { status: 'stopped' };
+      }
+
+      progress.setProgress(SP_COPY.apply.agentRunningTitle(step, MAX_AGENT_STEPS), SP_COPY.apply.agentStartingBody);
+      const obs = await agentObserveTab(tabId);
+      if (!obs?.ok) {
+        throw new Error(obs?.error || SP_COPY.apply.readError);
+      }
+      jobUrl = jobUrl || obs.digest?.url || '';
+      lastJobMeta.url = jobUrl;
+
+      const stepPayload = await apiFetch(state.apiBase, state.token, ENDPOINTS.agentStep, {
+        method: 'POST',
+        body: JSON.stringify({
+          reservationId,
+          jobUrl,
+          strictMatch,
+          history,
+          userResponse,
+          observation: {
+            url: obs.digest?.fullUrl || jobUrl,
+            title: obs.digest?.title || '',
+            outlineText: obs.outlineText,
+            refs: obs.refs,
+            imageBase64: obs.imageBase64,
+            digest: obs.digest
+          }
+        })
+      });
+      userResponse = '';
+      reservationId = stepPayload.reservationId || reservationId;
+      usageTotal = accumulateUsage(usageTotal, stepPayload.usage);
+
+      if (stepPayload.creditsBalance !== undefined) {
+        els.creditsPill.textContent = SP_COPY.common.creditsSuffix(stepPayload.creditsBalance);
+      }
+
+      const decision = stepPayload.result || {};
+      if (decision.job) {
+        lastJobMeta = {
+          url: jobUrl,
+          title: decision.job.title || lastJobMeta.title || obs.digest?.heading || obs.digest?.title || '',
+          company: decision.job.company || lastJobMeta.company || '',
+          matchScore: decision.job.matchScore ?? lastJobMeta.matchScore
+        };
+        if (lastJobMeta.title) els.contextTitle.textContent = lastJobMeta.title;
+        if (lastJobMeta.company) els.contextSub.textContent = lastJobMeta.company;
+        if (Number.isFinite(lastJobMeta.matchScore) && lastJobMeta.matchScore > 0) {
+          els.matchBadge.textContent = `${lastJobMeta.matchScore}%`;
+          els.matchBadge.classList.remove('hidden');
+        }
+      }
+
+      if (decision.thought) {
+        progress.setProgress(SP_COPY.apply.agentRunningTitle(step, MAX_AGENT_STEPS), decision.thought);
+      }
+
+      if (stepPayload.alreadyApplied || decision.status === 'skip') {
+        await refundUnusedReservation({
+          reservationId,
+          portal,
+          jobUrl,
+          issue: decision.skipReason || 'agent_skipped'
+        });
+        if (decision.job?.matchScore && !stepPayload.alreadyApplied) {
+          await logApplication(portal, lastJobMeta, lastJobMeta.matchScore, 'skipped', usageTotal).catch(() => {});
+        }
+        const title = stepPayload.alreadyApplied ? SP_COPY.apply.alreadyAppliedBeforeTitle : SP_COPY.apply.agentSkipTitle;
+        progress.finish(title, decision.skipReason || lastJobMeta.title, 'warn');
+        return { status: 'skipped' };
+      }
+
+      if (decision.status === 'done') {
+        await logApplication(portal, lastJobMeta, lastJobMeta.matchScore || 75, 'applied', usageTotal, reservationId);
+        const title = lastJobMeta.matchScore
+          ? SP_COPY.apply.sentWithScoreTitle(lastJobMeta.matchScore)
+          : SP_COPY.apply.sentTitle;
+        progress.finish(title, decision.doneSummary || lastJobMeta.title, 'ok');
+        return { status: 'applied' };
+      }
+
+      if (decision.status === 'blocked') {
+        const res = await promptAgentBlocked({ reason: decision.blockedReason || SP_COPY.apply.loginRequiredBody });
+        if (res === 'cancel' || stoppedLocally || signal?.aborted || state.abortBatch) {
+          await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'blocked_cancelled' });
+          progress.finish(SP_COPY.apply.agentStoppedTitle, decision.blockedReason || SP_COPY.apply.agentStoppedBody, 'warn');
+          return { status: 'blocked' };
+        }
+        history.push({ step, thought: decision.thought, userAction: 'Resolvio bloqueo manualmente' });
+        continue;
+      }
+
+      if (decision.status === 'ask_user' && decision.questionForUser) {
+        const reply = await promptAgentUserInput(decision.questionForUser);
+        if (reply.action === 'skip' || stoppedLocally || signal?.aborted || state.abortBatch) {
+          await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'user_skipped_question' });
+          progress.finish(SP_COPY.apply.agentSkipTitle, lastJobMeta.title || SP_COPY.apply.agentStoppedBody, 'warn');
+          return { status: 'skipped' };
+        }
+        userResponse = reply.value;
+        history.push({
+          step,
+          questionAsked: decision.questionForUser.question,
+          userReply: reply.value
+        });
+        continue;
+      }
+
+      const actions = Array.isArray(decision.actions) ? decision.actions : [];
+      if (!actions.length) {
+        stallCount += 1;
+        if (stallCount >= 2) {
+          await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'agent_no_actions_stall' });
+          progress.finish(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
+          return { status: 'stalled' };
+        }
+        history.push({ step, thought: decision.thought, note: 'Sin acciones disponibles, reobservando' });
+        continue;
+      }
+
+      const actRes = await agentActOnTab(tabId, actions, obs.refs);
+      const changed = actRes?.evidence?.urlChanged || actRes?.evidence?.contentChanged || actions.some((a) => a.op === 'type' || a.op === 'select');
+      stallCount = changed ? 0 : stallCount + 1;
+
+      history.push({
+        step,
+        thought: decision.thought,
+        actions,
+        receipts: (actRes?.receipts || []).map((r) => ({ op: r.op, ref: r.ref, ok: r.ok, readBack: r.readBack })),
+        urlChanged: Boolean(actRes?.evidence?.urlChanged),
+        contentChanged: Boolean(actRes?.evidence?.contentChanged)
+      });
+
+      if (stallCount >= 3) {
+        await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'agent_stalled_no_change' });
+        progress.finish(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
+        return { status: 'stalled' };
+      }
+    }
+
+    await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'agent_max_steps' });
+    progress.finish(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
+    return { status: 'max_steps' };
+  } catch (err) {
+    await refundUnusedReservation({ reservationId, portal, jobUrl, issue: err?.message || 'agent_error' });
+    progress.finish(SP_COPY.apply.actionFailedTitle, err?.message || SP_COPY.apply.readError, 'error');
+    throw err;
+  }
+}
+
+export async function runBatchFromSearchList(tabId, portal) {
   state.abortBatch = false;
   state.batchAbortController = new AbortController();
   const signal = state.batchAbortController.signal;
   els.stopRunBtn.classList.remove('hidden');
 
   try {
-    const listRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.extractSearchList });
-    const items = listRes.items || [];
-    const autoSend = Boolean(els.batchAutoSendCheck.checked);
+    const listRes = await sendTabCommand(tabId, { type: MSG_TYPES.scanOfferLinks });
+    const items = listRes?.items || [];
 
     let skippedKeywords = 0;
     let skippedSalary = 0;
@@ -487,67 +306,24 @@ export async function runBatchFromSearchList(tabId, portal, isSplitView) {
     const limit = Math.min(filtered.length, LIMITS.maxBatchJobs);
     appendFeedCard({
       title: SP_COPY.batch.filteredTitle,
-      bodyHtml: `<p class="small">${SP_COPY.batch.filteredBody(filtered.length, items.length, summaryParts.join(', '))}</p>`
+      bodyHtml: `<p class="small">${escapeHtml(SP_COPY.batch.filteredBody(filtered.length, items.length, summaryParts.join(', ')))}</p>`
     });
 
     for (let i = 0; i < limit; i++) {
-      if (state.abortBatch) {
+      if (state.abortBatch || signal.aborted) {
         appendFeedCard({ title: SP_COPY.batch.stoppedTitle, bodyHtml: `<p class="small">${SP_COPY.batch.stoppedBody}</p>`, tone: 'warn' });
         break;
       }
 
       const jobItem = filtered[i];
       els.batchTitle.textContent = SP_COPY.batch.evaluating(i + 1, limit);
+      await navigateTabAndWait(tabId, jobItem.url, signal);
+      if (state.abortBatch || signal.aborted) break;
 
-      let navigated = false;
-      if (isSplitView) {
-        const selRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.selectJobInList, jobUrl: jobItem.url });
-        navigated = Boolean(selRes.ok);
-      }
-      if (!navigated) {
-        await navigateTabAndWait(tabId, jobItem.url, signal);
-      }
-      if (state.abortBatch) break;
-
-      let resolveCard = null;
-      const cardWait = new Promise((resolve) => { resolveCard = resolve; });
-      state.batchResolveWaiter = resolveCard;
-
-      const out = await processSingleJobTab(tabId, portal, {
-        autoSubmit: autoSend,
-        applyBatchFilters: true,
-        onApprovalResolved: (action) => resolveCard?.(action)
-      });
-
-      if (out.status === 'captcha') {
-        appendFeedCard({
-          title: SP_COPY.batch.pausedTitle,
-          bodyHtml: `<p class="small">${SP_COPY.batch.pausedCaptchaBody}</p>`,
-          tone: 'warn'
-        });
+      const out = await processSingleJobTab(tabId, portal, { strictMatch: true, signal });
+      if (out.status === 'blocked' || out.status === 'stopped') {
         break;
       }
-
-      if (out.status === 'login_required') {
-        appendFeedCard({
-          title: SP_COPY.batch.pausedTitle,
-          bodyHtml: `<p class="small">${SP_COPY.batch.pausedLoginBody}</p>`,
-          tone: 'warn'
-        });
-        break;
-      }
-
-      if (out.status === 'needs_input' || out.status === 'awaiting_confirm') {
-        els.batchTitle.textContent = SP_COPY.batch.waitingConfirm(i + 1, limit);
-        const decision = await cardWait;
-        if (decision === 'abort' || state.abortBatch) {
-          out.cardEl?.remove();
-          appendFeedCard({ title: SP_COPY.batch.stoppedTitle, bodyHtml: `<p class="small">${SP_COPY.batch.stoppedBody}</p>`, tone: 'warn' });
-          break;
-        }
-      }
-
-      state.batchResolveWaiter = null;
 
       if (i < limit - 1 && !state.abortBatch) {
         const waitMs = TIMINGS.batchCooldownBaseMs + Math.floor(Math.random() * TIMINGS.batchCooldownJitterMs);
@@ -556,16 +332,15 @@ export async function runBatchFromSearchList(tabId, portal, isSplitView) {
       }
     }
 
-    if (!state.abortBatch && listRes.nextPageUrl) {
+    if (!state.abortBatch && listRes?.nextPageUrl) {
       appendNextPageCard({
         onContinue: async () => {
           await navigateTabAndWait(tabId, listRes.nextPageUrl, undefined);
-          await runBatchFromSearchList(tabId, portal, isSplitView);
+          await runBatchFromSearchList(tabId, portal);
         }
       });
     }
   } finally {
-    state.batchResolveWaiter = null;
     state.batchAbortController = null;
     els.stopRunBtn.classList.add('hidden');
   }

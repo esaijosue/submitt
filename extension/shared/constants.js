@@ -30,6 +30,7 @@ export const ENDPOINTS = {
   profileCv: '/api/profile/cv',
   applyPrepare: '/api/apply/prepare',
   applyVisionStep: '/api/apply/vision-step',
+  agentStep: '/api/agent/step',
   applyLog: '/api/apply/log',
   applyRefund: '/api/apply/refund',
   portalConfigs: '/api/portals/config',
@@ -54,20 +55,12 @@ export const MSG_TYPES = {
   getPortalConfigs: 'GET_PORTAL_CONFIGS',
   tabCommand: 'TAB_COMMAND',
   portalDomChanged: 'PORTAL_DOM_CHANGED',
-  pingPortal: 'PING_PORTAL',
-  extractSearchList: 'EXTRACT_SEARCH_LIST',
-  selectJobInList: 'SELECT_JOB_IN_LIST',
-  extractJobAndForm: 'EXTRACT_JOB_AND_FORM',
-  clickApply: 'CLICK_APPLY',
-  fillForm: 'FILL_FORM',
-  submitForm: 'SUBMIT_FORM',
-  mountSom: 'MOUNT_SOM',
-  unmountSom: 'UNMOUNT_SOM',
-  executeSom: 'EXECUTE_SOM',
-  captureTabSom: 'CAPTURE_TAB_SOM',
-  resolveActionTargets: 'RESOLVE_ACTION_TARGETS',
-  waitSettleEvidence: 'WAIT_SETTLE_EVIDENCE',
-  cdpExecuteActions: 'CDP_EXECUTE_ACTIONS'
+  getPageSnapshot: 'GET_PAGE_SNAPSHOT',
+  scanOfferLinks: 'SCAN_OFFER_LINKS',
+  paintSom: 'PAINT_SOM',
+  clearSom: 'CLEAR_SOM',
+  agentObserve: 'AGENT_OBSERVE',
+  agentAct: 'AGENT_ACT'
 };
 
 export const BRIDGE_EVENTS = {

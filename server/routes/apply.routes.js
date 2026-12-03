@@ -4,7 +4,7 @@ import { httpError } from '../http/errors.js';
 import { readJsonBody, sendJson } from '../http/response.js';
 import { newId } from '../auth/password.js';
 import { getAuthUser } from '../auth/jwt.js';
-import { prepareApplicationWithGateway, visionAssistWithGateway } from '../llm-gateway.js';
+import { agentStepWithGateway, prepareApplicationWithGateway, visionAssistWithGateway } from '../llm-gateway.js';
 
 const inFlightPrepares = new Map();
 
@@ -231,6 +231,63 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
           digest: body.digest || null,
           imageBase64,
           extraInstruction: body.extraInstruction || '',
+          llmConfig: settings.llm,
+          runtimeConfig: config
+        })
+    });
+
+    sendJson(req, res, 200, payload, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/agent/step') {
+    const user = await getAuthUser(req, repo, config.jwtSecret);
+    if (!user) throw httpError.unauthorized();
+
+    const profileEntry = await repo.getProfile(user.id);
+    if (!profileEntry?.structured) {
+      throw httpError.badRequest(MESSAGES.apply.uploadCvFirst);
+    }
+
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const observation = body.observation && typeof body.observation === 'object' ? body.observation : {};
+    const imageBase64 = typeof observation.imageBase64 === 'string' ? observation.imageBase64.trim() : '';
+    if (!imageBase64 && !observation.outlineText) {
+      throw httpError.badRequest(MESSAGES.apply.missingScreenshot);
+    }
+
+    const jobUrl = String(body.jobUrl || observation.url || observation.digest?.url || '').split('#')[0].trim();
+    if (jobUrl && !body.reservationId) {
+      const alreadyApplied = await repo.findAppliedByUrl(user.id, jobUrl);
+      if (alreadyApplied) {
+        sendJson(req, res, 200, {
+          alreadyApplied: true,
+          result: {
+            status: 'skip',
+            job: { title: alreadyApplied.jobTitle, company: alreadyApplied.companyName, matchScore: alreadyApplied.matchScore, matchedKeywords: [], missingRequirements: [] },
+            thought: MESSAGES.apply.alreadyAppliedBefore,
+            actions: [],
+            skipReason: MESSAGES.apply.alreadyAppliedBefore
+          },
+          creditsBalance: user.creditsBalance
+        }, config);
+        return true;
+      }
+    }
+
+    const payload = await runWithReservedCredit({
+      repo,
+      user,
+      jobUrl,
+      incomingReservationId: body.reservationId,
+      execute: ({ settings }) =>
+        agentStepWithGateway({
+          profile: profileEntry.structured,
+          prefs: profileEntry.preferences,
+          observation,
+          history: Array.isArray(body.history) ? body.history.slice(-6) : [],
+          userResponse: String(body.userResponse || '').slice(0, 500),
+          strictMatch: Boolean(body.strictMatch),
           llmConfig: settings.llm,
           runtimeConfig: config
         })
