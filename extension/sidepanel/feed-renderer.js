@@ -28,32 +28,25 @@ export function appendFeedCard({ title, bodyHtml, tone = 'neutral', transient = 
   return card;
 }
 
-export function createAgentProgressCard({ onStop, onTogglePause, maxSteps = 7 }) {
+export function createAgentProgressCard() {
   clearPendingApprovalCards();
   const card = document.createElement('div');
   card.className = 'step-card';
   card.dataset.activeApproval = '1';
   card.innerHTML = `
     <div class="step-head">
-      <span class="agent-step-title">${escapeHtml(SP_COPY.apply.agentRunningTitle(1, maxSteps))}</span>
-      <div class="row">
-        <button type="button" class="btn btn-ghost btn-sm agent-pause-btn">${SP_COPY.apply.agentPauseBtn}</button>
-        <button type="button" class="btn btn-ghost btn-sm agent-stop-btn">${SP_COPY.apply.agentCancelBtn}</button>
-      </div>
+      <span class="agent-step-title">${escapeHtml(SP_COPY.apply.agentRunningTitle)}</span>
     </div>
     <p class="small agent-step-body">${escapeHtml(SP_COPY.apply.agentStartingBody)}</p>
   `;
   const titleEl = card.querySelector('.agent-step-title');
   const bodyEl = card.querySelector('.agent-step-body');
-  const pauseBtn = card.querySelector('.agent-pause-btn');
-  const stopBtn = card.querySelector('.agent-stop-btn');
   let paused = false;
-  let lastRunningTitle = SP_COPY.apply.agentRunningTitle(1, maxSteps);
+  let lastRunningTitle = SP_COPY.apply.agentRunningTitle;
   let lastRunningBody = SP_COPY.apply.agentStartingBody;
 
-  const setPausedUi = (nextPaused, notify = true) => {
+  const setPausedUi = (nextPaused) => {
     paused = Boolean(nextPaused);
-    pauseBtn.textContent = paused ? SP_COPY.apply.agentResumeShortBtn : SP_COPY.apply.agentPauseBtn;
     card.className = paused ? 'step-card warn' : 'step-card';
     if (paused) {
       titleEl.textContent = SP_COPY.apply.agentPausedTitle;
@@ -62,18 +55,7 @@ export function createAgentProgressCard({ onStop, onTogglePause, maxSteps = 7 })
       titleEl.textContent = lastRunningTitle;
       bodyEl.textContent = lastRunningBody;
     }
-    if (notify) onTogglePause?.(paused);
   };
-
-  pauseBtn.addEventListener('click', () => {
-    setPausedUi(!paused, true);
-  });
-
-  stopBtn.addEventListener('click', () => {
-    stopBtn.disabled = true;
-    pauseBtn.disabled = true;
-    onStop?.();
-  });
 
   els.feedContainer.prepend(card);
   while (els.feedContainer.children.length > LIMITS.maxFeedCards) {
@@ -82,8 +64,11 @@ export function createAgentProgressCard({ onStop, onTogglePause, maxSteps = 7 })
 
   return {
     card,
+    setHidden(hidden) {
+      card.classList.toggle('hidden', Boolean(hidden));
+    },
     setPausedUi(nextPaused) {
-      setPausedUi(nextPaused, false);
+      setPausedUi(nextPaused);
     },
     setProgress(title, text) {
       lastRunningTitle = title;
@@ -94,8 +79,6 @@ export function createAgentProgressCard({ onStop, onTogglePause, maxSteps = 7 })
     },
     finish(title, text, tone = 'ok') {
       delete card.dataset.activeApproval;
-      pauseBtn.remove();
-      stopBtn.remove();
       card.className = `step-card ${tone}`;
       titleEl.textContent = title;
       bodyEl.textContent = text;

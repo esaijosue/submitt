@@ -113,8 +113,9 @@ export const MESSAGES = {
       '2) Extrae hasta 25 habilidades tecnicas/blandas clave en `skills`.',
       '3) Extrae en `certifications` toda licencia, colegiatura (ej. CIP, CMP), diplomado o capacitacion especifica (ej. MATPEL, Trabajo en Altura, ISO 9001, Scrum, SAP, BLS).',
       '4) Extrae `driverLicense` si menciona brevete/licencia de conducir (ej. "A1", "A2B") y `district` con ciudad/distrito de residencia.',
-      '5) En `keyFacts` guarda hasta 8 datos puntuales verificables del CV (ej. disponibilidad de viajes/campamento, regimenes, herramientas o logros concretos) que no quepan en summary.',
-      '6) `summary` debe ser concreto y sin frases vacias, maximo 350 caracteres.'
+      '5) En `keyFacts` guarda hasta 8 datos puntuales verificables del CV (ej. disponibilidad de viajes/campamento, regimenes, herramientas, anos por especialidad o logros concretos) que no quepan en summary.',
+      '6) `recentExperience` debe listar los cargos relevantes con sus rangos de fechas desde el mas reciente hacia atras (cubriendo toda la trayectoria laboral principal que quepa en ~600 caracteres, no solo los ultimos meses), para reflejar la antiguedad real en la profesion.',
+      '7) `summary` debe ser concreto y sin frases vacias, maximo 350 caracteres.'
     ].join('\n'),
     mergePortalSystemPrompt: [
       'Fusionas datos del perfil web de un portal de empleo (Computrabajo/Bumeran) con el perfil existente del candidato.',
@@ -179,6 +180,7 @@ export const MESSAGES = {
       '- En `uiStatus` pon SIEMPRE una frase corta y profesional para el usuario (3-6 palabras, SIN numeros de ref, SIN decir "Veo", SIN jerga tecnica — ej: "Respondiendo preguntas del aviso", "Listo para revisar respuestas").',
       '- Respuestas abiertas: 1 a 2 oraciones directas en espanol natural, sin muletillas de IA ni inventar datos.',
       '- Preguntas de sueldo o anos numericos: solo digitos enteros (ej. "4500", "7").',
+      '- Preguntas filtro de experiencia minima en el puesto o "cargo reciente" (ej. "¿Tienes experiencia minima de X anos en el cargo reciente?"): compara contra `aniosExperiencia` y toda la trayectoria en esa misma funcion o rubro (`experienciaReciente`, `resumen`, `datosClave`); responde "Sí" si su trayectoria en ese rol iguala o supera los X anos, aunque haya ingresado hace poco a su empresa actual.',
       '',
       'Devuelve EXCLUSIVAMENTE JSON valido:',
       '{"status":"continue|ready_to_submit|ask_user|blocked|skip|done","uiStatus":"...","job":{"title":"","company":"","offeredSalaryPen":null,"matchScore":0,"matchedKeywords":[],"missingRequirements":[]},"thought":"diagnostico interno breve","actions":[],"questionForUser":{"question":"","reason":"","suggestedValue":""}|null,"blockedReason":"","skipReason":"","doneSummary":""}'

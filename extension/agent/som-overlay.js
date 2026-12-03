@@ -366,6 +366,43 @@ function normalizeOfferUrl(rawUrl) {
   return raw.slice(0, hashIdx).slice(0, 600);
 }
 
+function extractSelectedOfferHeading() {
+  const isSearchSummary = (txt) => (
+    !txt
+    || /^\d+\s+(ofertas?|empleos?|vacantes?|avisos?|resultados?)\b/i.test(txt)
+    || /^(empleos?|ofertas)\s+de\b/i.test(txt)
+    || /^preguntas de selecci[oó]n$/i.test(txt)
+  );
+
+  const hashId = (window.location.hash || '').replace(/^#/, '').trim();
+  if (/^[0-9a-f]{16,}$/i.test(hashId)) {
+    const hashCardTitle = document.querySelector(`[data-id="${hashId}"] h2, [id="${hashId}"] h2`);
+    const txt = cleanText(hashCardTitle?.textContent || '').slice(0, 140);
+    if (!isSearchSummary(txt)) return txt;
+  }
+
+  const detailSelectors = [
+    '.box_detail h1',
+    '.box_detail h2',
+    '.box_detail .title_offer',
+    '[data-offers-grid-detail-container] h1',
+    '[data-offers-grid-detail-container] h2',
+    '[class*="offer-detail"] h1',
+    '[class*="OfferDetail"] h1',
+    '[class*="detalle"] h1',
+    'article.box_offer.sel h2',
+    '.box_offer.sel a.js-o-link',
+    'main h1',
+    'h1'
+  ];
+  for (const sel of detailSelectors) {
+    const el = document.querySelector(sel);
+    const txt = cleanText(el?.textContent || '').slice(0, 140);
+    if (!isSearchSummary(txt)) return txt;
+  }
+  return '';
+}
+
 export function getLightweightDigest() {
   let bodyText = cleanText(document.body?.innerText || '');
   for (const iframe of document.querySelectorAll('iframe')) {
@@ -383,7 +420,7 @@ export function getLightweightDigest() {
     url: normalizeOfferUrl(window.location.href),
     fullUrl: window.location.href,
     title: cleanText(document.title).slice(0, 140),
-    heading: cleanText(document.querySelector('h1')?.textContent || '').slice(0, 140),
+    heading: extractSelectedOfferHeading(),
     textLength: bodyText.length,
     textHash: `${fnv1aHash(bodyText)}:${bodyText.length}`,
     textDigest: `${bodyText.slice(0, 700)}\n...\n${bodyText.slice(-1200)}`.slice(0, 1950),

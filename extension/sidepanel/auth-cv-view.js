@@ -27,10 +27,6 @@ function hydratePrefsUI() {
   els.spCvSummary.textContent = state.profile?.headline || (skills ? SP_COPY.cv.skillsSummary(skills) : SP_COPY.cv.profileReady);
   els.spViewPdfBtn.classList.remove('hidden');
   els.spViewPdfBtn.textContent = pdfLabel;
-
-  els.workspaceCvStrip.classList.toggle('hidden', !state.profile);
-  els.workspaceCvName.textContent = state.cvFileName || SP_COPY.cv.loadedLabel;
-  els.workspaceViewPdfBtn.textContent = pdfLabel;
 }
 
 function setCvUploadingState(loading, message = '', tone = 'loading') {
@@ -184,7 +180,6 @@ export function createSessionController({ onRefreshTabState }) {
     };
 
     els.spViewPdfBtn.addEventListener('click', openCvViewerInWeb);
-    els.workspaceViewPdfBtn.addEventListener('click', openCvViewerInWeb);
 
     els.toggleSettingsBtn.addEventListener('click', () => {
       const inSettings = !els.settingsView.classList.contains('hidden');

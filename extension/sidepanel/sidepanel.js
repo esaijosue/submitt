@@ -1,4 +1,4 @@
-import { LIMITS, MSG_TYPES, PORTALS } from '../shared/constants.js';
+import { MSG_TYPES, PORTALS } from '../shared/constants.js';
 import { SP_COPY } from '../shared/copy.es.js';
 import { ApiError } from '../shared/api.js';
 import { escapeHtml } from '../shared/dom-utils.js';
@@ -36,7 +36,8 @@ async function refreshActiveTabState() {
 
   const url = state.activeTab?.url || '';
   const isHttpTab = /^https?:\/\//i.test(url);
-  if (!isHttpTab) {
+  const portalMeta = isHttpTab ? detectPortalMetaFromUrl(url) : null;
+  if (!portalMeta) {
     state.tabInfo = null;
     els.portalBadge.classList.add('hidden');
     els.portalPill.classList.remove('hidden');
@@ -45,26 +46,15 @@ async function refreshActiveTabState() {
     els.noPortalState.classList.remove('hidden');
     els.jobCard.classList.add('hidden');
     els.batchCard.classList.add('hidden');
+    els.applyCurrentBtn.classList.add('hidden');
     return;
   }
 
-  const portalMeta = detectPortalMetaFromUrl(url);
   els.noPortalState.classList.add('hidden');
-  if (portalMeta) {
-    els.portalPill.classList.add('hidden');
-    els.portalLogoImg.src = portalMeta.iconPath;
-    els.portalLogoImg.alt = portalMeta.label;
-    els.portalBadge.classList.remove('hidden');
-  } else {
-    els.portalBadge.classList.add('hidden');
-    els.portalPill.classList.remove('hidden');
-    try {
-      els.portalPill.textContent = new URL(url).hostname.replace(/^www\./, '');
-    } catch {
-      els.portalPill.textContent = SP_COPY.common.noPortal;
-    }
-    els.portalPill.className = 'pill pill-neutral';
-  }
+  els.portalPill.classList.add('hidden');
+  els.portalLogoImg.src = portalMeta.iconPath;
+  els.portalLogoImg.alt = portalMeta.label;
+  els.portalBadge.classList.remove('hidden');
 
   try {
     const [snap, offerScan] = await Promise.all([
@@ -76,23 +66,27 @@ async function refreshActiveTabState() {
     const digest = snap?.digest || {};
     const searchCount = offerScan?.items?.length || 0;
     state.tabInfo = {
-      portalId: portalMeta?.id || 'web',
+      portalId: portalMeta.id,
       digest,
       searchCount
     };
 
-    const heading = digest.heading || digest.title || SP_COPY.tabState.readyTitle;
-    showContextBanner(SP_COPY.tabState.selectedJobLabel, heading, digest.url || '');
-    els.applyCurrentBtn.textContent = SP_COPY.apply.agentBtn;
-    els.applyCurrentBtn.classList.remove('hidden');
+    const heading = digest.heading || '';
+    if (heading) {
+      showContextBanner(SP_COPY.tabState.selectedJobLabel, heading, digest.url || '');
+      els.applyCurrentBtn.textContent = SP_COPY.apply.agentBtn;
+      els.applyCurrentBtn.classList.remove('hidden');
+    } else {
+      showContextBanner(SP_COPY.tabState.readyLabel, SP_COPY.tabState.readyTitle, digest.url || '');
+      els.applyCurrentBtn.classList.add('hidden');
+    }
     els.matchBadge.classList.add('hidden');
 
     if (searchCount > 1) {
       els.batchCard.classList.remove('hidden');
       if (!state.isRunning) {
-        const batchLimit = Math.min(searchCount, LIMITS.maxBatchJobs);
         els.batchTitle.textContent = SP_COPY.tabState.batchCountTitle(searchCount);
-        els.runListBtn.textContent = SP_COPY.apply.agentBatchBtn + ` (${batchLimit})`;
+        els.runListBtn.textContent = SP_COPY.apply.agentBatchBtn;
       }
     } else {
       els.batchCard.classList.add('hidden');

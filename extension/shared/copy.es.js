@@ -55,7 +55,7 @@ export const SP_COPY = {
     defaultJobTitle: 'Oferta laboral',
     fillFormBtn: 'Llenar formulario',
     applyBtn: 'Postular a este aviso',
-    batchCountTitle: (count) => `${count} ofertas en esta página`,
+    batchCountTitle: (count) => `${count} ofertas disponibles`,
     batchSingleBtn: 'Postular a 1 oferta',
     batchMultiBtn: (limit) => `Postular a las ${limit} ofertas`,
     readyLabel: 'Listo',
@@ -105,9 +105,10 @@ export const SP_COPY = {
     visionActionBtn: 'Reintentar con lectura visual',
     visionQuestionFallback: 'Pregunta detectada en pantalla',
     agentBtn: 'Postular a este aviso',
-    agentBatchBtn: 'Postular a la lista',
-    agentRunningTitle: (step, max) => `Postulando · Paso ${step}/${max}`,
+    agentBatchBtn: 'Postular a las ofertas',
+    agentRunningTitle: 'Postulando...',
     agentStartingBody: 'Preparando formulario de postulación…',
+    agentSubmittingBody: 'Enviando postulación…',
     statusLabelFromActions: (actions = []) => {
       if (!Array.isArray(actions) || !actions.length) return 'Analizando el formulario…';
       if (actions.some((a) => a.op === 'type' || a.op === 'select')) return 'Completando preguntas…';

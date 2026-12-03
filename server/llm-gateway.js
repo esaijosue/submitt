@@ -715,7 +715,7 @@ export async function mergeProfileWithPortalGateway({ existingProfile = {}, exis
     llmConfig,
     systemPrompt: MESSAGES.llm.mergePortalSystemPrompt,
     userPrompt: MESSAGES.llm.mergePortalPrompt(existingProfile, portalName, cleanText),
-    maxOutputTokens: 900,
+    maxOutputTokens: 1800,
     runtimeConfig
   });
   const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
@@ -747,7 +747,7 @@ export async function parseCvWithGateway({ rawText, pdfBase64, llmConfig, runtim
     systemPrompt: MESSAGES.llm.cvSystemPrompt,
     userPrompt,
     pdfBase64,
-    maxOutputTokens: 1200,
+    maxOutputTokens: 2800,
     runtimeConfig
   });
   const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
@@ -1004,7 +1004,7 @@ export async function agentStepWithGateway({
     userPrompt,
     imageBase64: observation?.imageBase64 || '',
     imageMimeType: 'image/jpeg',
-    maxOutputTokens: 750,
+    maxOutputTokens: 1100,
     runtimeConfig
   });
 

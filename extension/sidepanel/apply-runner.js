@@ -140,17 +140,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
     if (!isPaused) resumeWaiter?.();
   };
 
-  const progress = createAgentProgressCard({
-    maxSteps: MAX_AGENT_STEPS,
-    onStop: () => {
-      stoppedLocally = true;
-      localAbortCtrl.abort();
-      resumeWaiter?.();
-    },
-    onTogglePause: (pausedState) => {
-      syncPauseUi(pausedState);
-    }
-  });
+  const progress = createAgentProgressCard();
 
   state.activeRunController = {
     togglePause() {
@@ -196,7 +186,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         return { status: 'stopped' };
       }
 
-      progress.setProgress(SP_COPY.apply.agentRunningTitle(step, MAX_AGENT_STEPS), SP_COPY.apply.agentStartingBody);
+      progress.setProgress(SP_COPY.apply.agentRunningTitle, SP_COPY.apply.agentStartingBody);
       const obs = await agentObserveTab(tabId);
       if (!obs?.ok) {
         throw new Error(obs?.error || SP_COPY.apply.readError);
@@ -266,7 +256,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       }
 
       const cleanUiLabel = decision.uiStatus || SP_COPY.apply.statusLabelFromActions(decision.actions);
-      progress.setProgress(SP_COPY.apply.agentRunningTitle(step, MAX_AGENT_STEPS), cleanUiLabel);
+      progress.setProgress(SP_COPY.apply.agentRunningTitle, cleanUiLabel);
 
       if (stepPayload.alreadyApplied || decision.status === 'skip') {
         await refundUnusedReservation({
@@ -293,7 +283,9 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       }
 
       if (decision.status === 'blocked') {
+        progress.setHidden(true);
         const res = await promptAgentBlocked({ reason: decision.blockedReason || SP_COPY.apply.loginRequiredBody });
+        progress.setHidden(false);
         if (res === 'cancel' || stoppedLocally || signal?.aborted || state.abortBatch) {
           await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'blocked_cancelled' });
           progress.finish(SP_COPY.apply.agentStoppedTitle, decision.blockedReason || SP_COPY.apply.agentStoppedBody, 'warn');
@@ -304,16 +296,18 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       }
 
       if (decision.status === 'ready_to_submit') {
-        progress.setProgress(SP_COPY.apply.confirmSubmitTitle, SP_COPY.apply.confirmSubmitBody);
+        progress.setHidden(true);
         const choice = await promptConfirmSubmit({
           title: lastJobMeta.title,
           summary: SP_COPY.apply.confirmSubmitBody
         });
+        progress.setHidden(false);
         if (choice === 'cancel' || isAborted()) {
           await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'user_cancelled_confirm' });
           progress.finish(SP_COPY.apply.agentStoppedTitle, SP_COPY.apply.agentStoppedBody, 'warn');
           return { status: 'stopped' };
         }
+        progress.setProgress(SP_COPY.apply.agentRunningTitle, SP_COPY.apply.agentSubmittingBody);
         userConfirmedSubmit = true;
         const pendingSubmitActions = Array.isArray(decision.actions) ? decision.actions : [];
         if (pendingSubmitActions.length) {
@@ -326,7 +320,9 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       }
 
       if (decision.status === 'ask_user' && decision.questionForUser) {
+        progress.setHidden(true);
         const reply = await promptAgentUserInput(decision.questionForUser);
+        progress.setHidden(false);
         if (reply.action === 'skip' || stoppedLocally || signal?.aborted || state.abortBatch) {
           await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'user_skipped_question' });
           progress.finish(SP_COPY.apply.agentSkipTitle, lastJobMeta.title || SP_COPY.apply.agentStoppedBody, 'warn');

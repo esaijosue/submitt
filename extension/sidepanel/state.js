@@ -67,9 +67,6 @@ export const els = {
   spCvFileName: document.getElementById('spCvFileName'),
   spCvSummary: document.getElementById('spCvSummary'),
   spViewPdfBtn: document.getElementById('spViewPdfBtn'),
-  workspaceCvStrip: document.getElementById('workspaceCvStrip'),
-  workspaceCvName: document.getElementById('workspaceCvName'),
-  workspaceViewPdfBtn: document.getElementById('workspaceViewPdfBtn'),
   prefsMsg: document.getElementById('prefsMsg'),
   profileSummaryTag: document.getElementById('profileSummaryTag'),
   spLogoutBtn: document.getElementById('spLogoutBtn'),
@@ -146,6 +143,5 @@ export function resetSessionState() {
   state.tabInfo = null;
   els.creditsPill.classList.add('hidden');
   els.creditsPill.textContent = '0';
-  els.workspaceCvStrip?.classList.add('hidden');
   els.feedContainer.innerHTML = '';
 }
