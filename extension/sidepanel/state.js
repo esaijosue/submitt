@@ -48,6 +48,9 @@ export const els = {
   contextSub: document.getElementById('contextSub'),
   matchBadge: document.getElementById('matchBadge'),
   applyCurrentBtn: document.getElementById('applyCurrentBtn'),
+  runControlsRow: document.getElementById('runControlsRow'),
+  pauseRunBtn: document.getElementById('pauseRunBtn'),
+  cancelRunBtn: document.getElementById('cancelRunBtn'),
   runListBtn: document.getElementById('runListBtn'),
   stopRunBtn: document.getElementById('stopRunBtn'),
 
@@ -87,7 +90,8 @@ export const state = {
   refreshSeq: 0,
   sessionSeq: 0,
   batchResolveWaiter: null,
-  batchAbortController: null
+  batchAbortController: null,
+  activeRunController: null
 };
 
 export function showView(name) {

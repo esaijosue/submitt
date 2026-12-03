@@ -143,9 +143,18 @@ initSidepanelTheme();
 sessionCtrl.bindAuthAndProfileEvents();
 
 els.refreshTabBtn.addEventListener('click', refreshActiveTabState);
+els.pauseRunBtn.addEventListener('click', () => {
+  state.activeRunController?.togglePause();
+});
+els.cancelRunBtn.addEventListener('click', () => {
+  state.abortBatch = true;
+  state.batchAbortController?.abort();
+  state.activeRunController?.stop();
+});
 els.stopRunBtn.addEventListener('click', () => {
   state.abortBatch = true;
   state.batchAbortController?.abort();
+  state.activeRunController?.stop();
 });
 els.applyCurrentBtn.addEventListener('click', () => runAction('single'));
 els.runListBtn.addEventListener('click', () => runAction('batch'));

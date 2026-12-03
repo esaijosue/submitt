@@ -9,6 +9,7 @@ const MODEL_RATES_USD_PER_1M = {
   'deepseek/deepseek-v4.1-flash': { input: 0.09, output: 0.20 },
   'deepseek/deepseek-v4.1-flash:floor': { input: 0.05, output: 0.18 },
   'anthropic/claude-3-5-haiku': { input: 0.80, output: 4.00 },
+  'gemini-3.5-flash': { input: 0.30, output: 2.50 },
   'gemini-3.5-flash-lite': { input: 0.30, output: 2.50 },
   'gemini-2.5-flash-lite': { input: 0.10, output: 0.40 },
   'gemini-2.5-flash': { input: 0.30, output: 2.50 },

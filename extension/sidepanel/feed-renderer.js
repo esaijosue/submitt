@@ -38,7 +38,7 @@ export function createAgentProgressCard({ onStop, onTogglePause, maxSteps = 7 })
       <span class="agent-step-title">${escapeHtml(SP_COPY.apply.agentRunningTitle(1, maxSteps))}</span>
       <div class="row">
         <button type="button" class="btn btn-ghost btn-sm agent-pause-btn">${SP_COPY.apply.agentPauseBtn}</button>
-        <button type="button" class="btn btn-ghost btn-sm agent-stop-btn">${SP_COPY.batch.stoppedTitle}</button>
+        <button type="button" class="btn btn-ghost btn-sm agent-stop-btn">${SP_COPY.apply.agentCancelBtn}</button>
       </div>
     </div>
     <p class="small agent-step-body">${escapeHtml(SP_COPY.apply.agentStartingBody)}</p>
@@ -48,16 +48,25 @@ export function createAgentProgressCard({ onStop, onTogglePause, maxSteps = 7 })
   const pauseBtn = card.querySelector('.agent-pause-btn');
   const stopBtn = card.querySelector('.agent-stop-btn');
   let paused = false;
+  let lastRunningTitle = SP_COPY.apply.agentRunningTitle(1, maxSteps);
+  let lastRunningBody = SP_COPY.apply.agentStartingBody;
 
-  pauseBtn.addEventListener('click', () => {
-    paused = !paused;
+  const setPausedUi = (nextPaused, notify = true) => {
+    paused = Boolean(nextPaused);
     pauseBtn.textContent = paused ? SP_COPY.apply.agentResumeShortBtn : SP_COPY.apply.agentPauseBtn;
     card.className = paused ? 'step-card warn' : 'step-card';
     if (paused) {
       titleEl.textContent = SP_COPY.apply.agentPausedTitle;
       bodyEl.textContent = SP_COPY.apply.agentPausedBody;
+    } else {
+      titleEl.textContent = lastRunningTitle;
+      bodyEl.textContent = lastRunningBody;
     }
-    onTogglePause?.(paused);
+    if (notify) onTogglePause?.(paused);
+  };
+
+  pauseBtn.addEventListener('click', () => {
+    setPausedUi(!paused, true);
   });
 
   stopBtn.addEventListener('click', () => {
@@ -73,7 +82,12 @@ export function createAgentProgressCard({ onStop, onTogglePause, maxSteps = 7 })
 
   return {
     card,
+    setPausedUi(nextPaused) {
+      setPausedUi(nextPaused, false);
+    },
     setProgress(title, text) {
+      lastRunningTitle = title;
+      lastRunningBody = text;
       if (paused) return;
       titleEl.textContent = title;
       bodyEl.textContent = text;

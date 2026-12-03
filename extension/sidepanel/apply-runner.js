@@ -120,31 +120,73 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
   let userResponse = '';
   let stallCount = 0;
 
+  const localAbortCtrl = new AbortController();
+  const onParentAbort = () => {
+    stoppedLocally = true;
+    localAbortCtrl.abort();
+    resumeWaiter?.();
+  };
+  signal?.addEventListener('abort', onParentAbort, { once: true });
+
+  const syncPauseUi = (nextPaused) => {
+    isPaused = Boolean(nextPaused);
+    if (els.pauseRunBtn) {
+      els.pauseRunBtn.textContent = isPaused ? SP_COPY.apply.agentResumeShortBtn : SP_COPY.apply.agentPauseBtn;
+    }
+    if (!isPaused) resumeWaiter?.();
+  };
+
   const progress = createAgentProgressCard({
     maxSteps: MAX_AGENT_STEPS,
     onStop: () => {
       stoppedLocally = true;
+      localAbortCtrl.abort();
       resumeWaiter?.();
     },
     onTogglePause: (pausedState) => {
-      isPaused = pausedState;
-      if (!pausedState) resumeWaiter?.();
+      syncPauseUi(pausedState);
     }
   });
+
+  state.activeRunController = {
+    togglePause() {
+      const next = !isPaused;
+      syncPauseUi(next);
+      progress.setPausedUi(next);
+    },
+    stop() {
+      stoppedLocally = true;
+      localAbortCtrl.abort();
+      resumeWaiter?.();
+    }
+  };
+
+  if (els.runControlsRow && els.pauseRunBtn && els.cancelRunBtn) {
+    els.pauseRunBtn.textContent = SP_COPY.apply.agentPauseBtn;
+    els.pauseRunBtn.disabled = false;
+    els.cancelRunBtn.disabled = false;
+    els.runControlsRow.classList.remove('hidden');
+  }
+
   let lastActionSig = '';
   let repeatSigCount = 0;
 
   const waitWhilePaused = async () => {
+    let didPause = false;
     while (isPaused && !stoppedLocally && !signal?.aborted && !state.abortBatch) {
+      didPause = true;
       await new Promise((resolve) => { resumeWaiter = resolve; });
       resumeWaiter = null;
     }
+    return didPause;
   };
+
+  const isAborted = () => stoppedLocally || localAbortCtrl.signal.aborted || signal?.aborted || state.abortBatch;
 
   try {
     for (let step = 1; step <= MAX_AGENT_STEPS; step++) {
       await waitWhilePaused();
-      if (stoppedLocally || signal?.aborted || state.abortBatch) {
+      if (isAborted()) {
         await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'stopped_by_user' });
         progress.finish(SP_COPY.apply.agentStoppedTitle, SP_COPY.apply.agentStoppedBody, 'warn');
         return { status: 'stopped' };
@@ -155,11 +197,22 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       if (!obs?.ok) {
         throw new Error(obs?.error || SP_COPY.apply.readError);
       }
+      if (await waitWhilePaused()) {
+        step -= 1;
+        continue;
+      }
+      if (isAborted()) {
+        await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'stopped_by_user' });
+        progress.finish(SP_COPY.apply.agentStoppedTitle, SP_COPY.apply.agentStoppedBody, 'warn');
+        return { status: 'stopped' };
+      }
+
       jobUrl = jobUrl || obs.digest?.url || obs.digest?.fullUrl || '';
       lastJobMeta.url = jobUrl;
 
       const stepPayload = await apiFetch(state.apiBase, state.token, ENDPOINTS.agentStep, {
         method: 'POST',
+        signal: localAbortCtrl.signal,
         body: JSON.stringify({
           reservationId,
           jobUrl,
@@ -284,6 +337,16 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         repeatSigCount = 0;
       }
 
+      if (await waitWhilePaused()) {
+        step -= 1;
+        continue;
+      }
+      if (isAborted()) {
+        await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'stopped_by_user' });
+        progress.finish(SP_COPY.apply.agentStoppedTitle, SP_COPY.apply.agentStoppedBody, 'warn');
+        return { status: 'stopped' };
+      }
+
       const actRes = await agentActOnTab(tabId, dispatchActions, obs.refs);
       const changed = actRes?.evidence?.urlChanged || actRes?.evidence?.contentChanged || actions.some((a) => a.op === 'type' || a.op === 'select');
       stallCount = changed ? 0 : stallCount + 1;
@@ -309,9 +372,18 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
     progress.finish(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
     return { status: 'max_steps' };
   } catch (err) {
+    if (err?.name === 'AbortError' || isAborted()) {
+      await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'stopped_by_user' });
+      progress.finish(SP_COPY.apply.agentStoppedTitle, SP_COPY.apply.agentStoppedBody, 'warn');
+      return { status: 'stopped' };
+    }
     await refundUnusedReservation({ reservationId, portal, jobUrl, issue: err?.message || 'agent_error' });
     progress.finish(SP_COPY.apply.actionFailedTitle, err?.message || SP_COPY.apply.readError, 'error');
     throw err;
+  } finally {
+    signal?.removeEventListener('abort', onParentAbort);
+    state.activeRunController = null;
+    els.runControlsRow?.classList.add('hidden');
   }
 }
 

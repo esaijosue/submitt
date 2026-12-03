@@ -102,7 +102,7 @@ export function getRuntimeConfig() {
     },
     llmDefaults: {
       provider: process.env.LLM_PROVIDER || (process.env.GEMINI_API_KEY ? 'gemini' : 'openrouter'),
-      model: process.env.LLM_MODEL || (process.env.GEMINI_API_KEY ? 'gemini-3.5-flash-lite' : 'google/gemini-2.5-flash-lite'),
+      model: process.env.LLM_MODEL || (process.env.GEMINI_API_KEY ? 'gemini-3.5-flash' : 'google/gemini-2.5-flash-lite'),
       baseUrl: process.env.CUSTOM_LLM_BASE_URL || '',
       maxInputCharsJob: parsePositiveNumber(process.env.LLM_MAX_INPUT_CHARS_JOB, 3500),
       temperature: 0.2

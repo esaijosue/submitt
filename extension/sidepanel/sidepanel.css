@@ -502,9 +502,19 @@ input:focus, textarea:focus {
 .step-card.ok { border-color: var(--ok); }
 
 .step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-weight: 600;
   font-size: 12.5px;
   margin-bottom: 4px;
+}
+
+.run-controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .qa-item {
