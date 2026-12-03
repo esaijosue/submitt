@@ -314,6 +314,10 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
         jobUrl,
         step: (Array.isArray(body.history) ? body.history.length : 0) + 1,
         refsCount: Object.keys(observation.refs || {}).length,
+        refsSample: Object.values(observation.refs || {})
+          .filter((r) => ['textbox', 'combobox', 'button', 'radio', 'checkbox', 'icon_button', 'link'].includes(r.role))
+          .slice(0, 18)
+          .map((r) => `${r.ref}:${r.role}:${(r.placeholder || r.name || '').slice(0, 35)}`),
         status: payload.result?.status,
         thought: payload.result?.thought,
         actions: payload.result?.actions

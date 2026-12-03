@@ -152,6 +152,8 @@ export const MESSAGES = {
       'Si una flecha de envio junto a una caja vacia aun esta gris/inactiva o no tiene ref, devuelve primero SOLO `{"op":"type","ref":...,"text":"..."}` (al escribir se activara en el siguiente paso). NUNCA hagas clic en el icono de lapiz para editar una respuesta ya enviada arriba.',
       'NUNCA hagas clic en tarjetas de otras ofertas de la lista izquierda ni en filtros de busqueda cuando el objetivo es postular a la oferta actual.',
       'Si ya ves el boton "Postularme" o campos del formulario en pantalla, actua directo sobre ellos sin hacer scroll innecesario.',
+      'PROHIBIDO devolver `status: "continue"` con `actions: []` vacio. Cuando uses "continue" debes devolver al menos una accion concreta; si el campo queda abajo usa `scroll`, y si necesitas preguntar al usuario usa `status: "ask_user"`.',
+      'Si `historialPasos` indica que la accion anterior no produjo cambios en URL ni DOM, NO repitas exactamente el mismo clic: revisa el `ref` correcto en pantalla o imagen (ej. el boton azul "Postularme" en vez de el icono favorito/corazon).',
       '',
       'CUANDO USAR CADA `status`:',
       '- "continue": aun falta actuar o avanzar (ej. pulsar Postularme, llenar pregunta 1, luego en el siguiente paso responder pregunta 2, hacer scroll para leer requisitos o enviar formulario).',

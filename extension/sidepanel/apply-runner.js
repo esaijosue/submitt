@@ -11,7 +11,7 @@ import {
   promptAgentUserInput
 } from './feed-renderer.js';
 
-const MAX_AGENT_STEPS = 7;
+const MAX_AGENT_STEPS = 9;
 
 function abortableSleep(ms, signal) {
   return new Promise((resolve) => {
@@ -292,7 +292,8 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         actions,
         receipts: (actRes?.receipts || []).map((r) => ({ op: r.op, ref: r.ref, ok: r.ok, readBack: r.readBack })),
         urlChanged: Boolean(actRes?.evidence?.urlChanged),
-        contentChanged: Boolean(actRes?.evidence?.contentChanged)
+        contentChanged: Boolean(actRes?.evidence?.contentChanged),
+        ...(!changed ? { note: 'La accion anterior no produjo cambios en URL ni DOM; elige otro ref o control.' } : {})
       });
 
       if (stallCount >= 3) {

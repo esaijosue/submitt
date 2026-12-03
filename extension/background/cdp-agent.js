@@ -17,8 +17,9 @@ const INTERACTIVE_ROLES = new Set([
 ]);
 
 const TEXT_ROLES = new Set(['heading', 'StaticText', 'alert', 'status', 'dialog']);
-const MAX_REFS = 70;
-const MAX_OUTLINE_CHARS = 6800;
+const MAX_AX_REFS = 65;
+const MAX_REFS = 85;
+const MAX_OUTLINE_CHARS = 7800;
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -81,10 +82,10 @@ export async function withCdpSession(tabId, fn) {
   }
 }
 
-async function resolveVisibleRectForBackendNode(cdp, backendDOMNodeId, vw, vh) {
-  if (!backendDOMNodeId) return null;
+async function resolveVisibleRectForBackendNode(cdp, backendNodeId, vw, vh) {
+  if (!backendNodeId) return null;
   try {
-    const { quads } = await cdp('DOM.getContentQuads', { backendDOMNodeId });
+    const { quads } = await cdp('DOM.getContentQuads', { backendNodeId });
     const q = (quads || []).find((cand) => quadArea(cand) > 36);
     if (!q) return null;
     const rect = quadRect(q);
@@ -139,10 +140,10 @@ export async function observeTab(tabId, sendToTabSafe) {
       if (!nodes.length) continue;
       const nodeById = new Map(nodes.map((n) => [n.nodeId, n]));
 
-      const visit = (nodeId, inHeaderOrFooter = false) => {
+      const visit = (nodeId, inNavChrome = false) => {
         const node = nodeById.get(nodeId);
         if (!node || node.ignored) {
-          for (const childId of node?.childIds || []) visit(childId, inHeaderOrFooter);
+          for (const childId of node?.childIds || []) visit(childId, inNavChrome);
           return;
         }
 
@@ -151,10 +152,11 @@ export async function observeTab(tabId, sendToTabSafe) {
         const value = axText(node.value);
         const placeholder = String(axProp(node, 'placeholder') || '').trim();
         const disabled = Boolean(axProp(node, 'disabled'));
-        const isChromeLandmark = role === 'banner' || role === 'contentinfo' || role === 'navigation';
-        const skipNoise = inHeaderOrFooter || isChromeLandmark;
+        const isFormControl = ['textbox', 'searchbox', 'combobox', 'listbox', 'radio', 'checkbox', 'switch', 'spinbutton'].includes(role);
+        const isNav = role === 'navigation';
+        const skipCurrent = inNavChrome && !isFormControl;
 
-        if (INTERACTIVE_ROLES.has(role) && !disabled && !skipNoise && node.backendDOMNodeId) {
+        if (INTERACTIVE_ROLES.has(role) && !disabled && !skipCurrent && node.backendDOMNodeId) {
           interactiveCandidates.push({
             nodeId,
             backendDOMNodeId: node.backendDOMNodeId,
@@ -167,7 +169,7 @@ export async function observeTab(tabId, sendToTabSafe) {
           });
           lines.push({ kind: 'ref_slot', candidateIndex: interactiveCandidates.length - 1 });
           if (['button', 'link', 'option', 'tab', 'menuitem'].includes(role)) return;
-        } else if (TEXT_ROLES.has(role) && name && !skipNoise) {
+        } else if (TEXT_ROLES.has(role) && name && !inNavChrome) {
           const clean = name.slice(0, 200);
           if (clean !== lastTextLine) {
             lastTextLine = clean;
@@ -176,27 +178,41 @@ export async function observeTab(tabId, sendToTabSafe) {
         }
 
         for (const childId of node.childIds || []) {
-          visit(childId, skipNoise);
+          visit(childId, inNavChrome || isNav);
         }
       };
 
       visit(nodes[0].nodeId, false);
     }
 
+    const tier1 = [];
+    const tier2 = [];
+    interactiveCandidates.forEach((cand, idx) => {
+      if (cand.role === 'link' || cand.role === 'menuitem' || cand.role === 'tab') {
+        tier2.push(idx);
+      } else {
+        tier1.push(idx);
+      }
+    });
+    const probeIndices = [...tier1, ...tier2].slice(0, 180);
+    const resolvedByIdx = new Map();
     const resolvedQuads = await Promise.all(
-      interactiveCandidates.slice(0, 140).map((cand) =>
-        resolveVisibleRectForBackendNode(cdp, cand.backendDOMNodeId, viewportW, viewportH)
+      probeIndices.map((idx) =>
+        resolveVisibleRectForBackendNode(cdp, interactiveCandidates[idx].backendDOMNodeId, viewportW, viewportH)
       )
     );
+    probeIndices.forEach((origIdx, pos) => {
+      if (resolvedQuads[pos]) resolvedByIdx.set(origIdx, resolvedQuads[pos]);
+    });
 
     const refsMap = {};
     const boxes = [];
     const candidateRefByIndex = new Map();
     let refCounter = 1;
 
-    for (let i = 0; i < Math.min(interactiveCandidates.length, 140); i++) {
-      if (refCounter > MAX_REFS) break;
-      const rect = resolvedQuads[i];
+    for (const i of probeIndices) {
+      if (refCounter > MAX_AX_REFS) break;
+      const rect = resolvedByIdx.get(i);
       if (!rect) continue;
 
       const cand = interactiveCandidates[i];
@@ -216,7 +232,7 @@ export async function observeTab(tabId, sendToTabSafe) {
         w: rect.w,
         h: rect.h
       };
-      boxes.push({ ref, x: rect.x, y: rect.y, w: rect.w, h: rect.h });
+      boxes.push({ ref, role: cand.role, x: rect.x, y: rect.y, w: rect.w, h: rect.h });
     }
 
     const renderedLines = [];
@@ -312,9 +328,9 @@ async function clickCoords(cdp, x, y, clickCount = 1) {
 async function resolvePointForRef(cdp, target) {
   if (target?.backendDOMNodeId) {
     try {
-      await cdp('DOM.scrollIntoViewIfNeeded', { backendDOMNodeId: target.backendDOMNodeId });
+      await cdp('DOM.scrollIntoViewIfNeeded', { backendNodeId: target.backendDOMNodeId });
       await sleep(40);
-      const { quads } = await cdp('DOM.getContentQuads', { backendDOMNodeId: target.backendDOMNodeId });
+      const { quads } = await cdp('DOM.getContentQuads', { backendNodeId: target.backendDOMNodeId });
       const q = (quads || []).find((cand) => quadArea(cand) > 9);
       if (q) return quadRect(q);
     } catch {
@@ -324,10 +340,10 @@ async function resolvePointForRef(cdp, target) {
   return target?.x && target?.y ? { x: target.x, y: target.y } : null;
 }
 
-async function readBackNodeValue(cdp, backendDOMNodeId) {
-  if (!backendDOMNodeId) return '';
+async function readBackNodeValue(cdp, backendNodeId) {
+  if (!backendNodeId) return '';
   try {
-    const { object } = await cdp('DOM.resolveNode', { backendDOMNodeId });
+    const { object } = await cdp('DOM.resolveNode', { backendNodeId });
     if (!object?.objectId) return '';
     const { result } = await cdp('Runtime.callFunctionOn', {
       objectId: object.objectId,
@@ -346,7 +362,7 @@ async function readBackNodeValue(cdp, backendDOMNodeId) {
 async function setSelectOrCombobox(cdp, target, optionValue) {
   if (target?.backendDOMNodeId) {
     try {
-      const { object } = await cdp('DOM.resolveNode', { backendDOMNodeId: target.backendDOMNodeId });
+      const { object } = await cdp('DOM.resolveNode', { backendNodeId: target.backendDOMNodeId });
       if (object?.objectId) {
         const { result } = await cdp('Runtime.callFunctionOn', {
           objectId: object.objectId,
@@ -470,8 +486,14 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
       if (op === 'type') {
         const strVal = String(act.text ?? '');
         await clickCoords(cdp, pt.x, pt.y, 1);
+        if (target.backendDOMNodeId) {
+          await cdp('DOM.focus', { backendNodeId: target.backendDOMNodeId }).catch(() => {});
+        }
         await sleep(35);
         await clickCoords(cdp, pt.x, pt.y, 3);
+        if (target.backendDOMNodeId) {
+          await cdp('DOM.focus', { backendNodeId: target.backendDOMNodeId }).catch(() => {});
+        }
         await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
         await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
         await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
@@ -484,7 +506,7 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
         // React / masked controlled inputs fallback in MAIN world if readBack didn't update
         if (target.backendDOMNodeId && strVal && !readBack.includes(strVal.slice(0, 6))) {
           try {
-            const { object } = await cdp('DOM.resolveNode', { backendDOMNodeId: target.backendDOMNodeId });
+            const { object } = await cdp('DOM.resolveNode', { backendNodeId: target.backendDOMNodeId });
             if (object?.objectId) {
               await cdp('Runtime.callFunctionOn', {
                 objectId: object.objectId,

@@ -596,7 +596,7 @@ const AGENT_OPS = ['click', 'type', 'select', 'scroll', 'key', 'wait'];
 
 export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {}) {
   const data = raw && typeof raw === 'object' ? raw : {};
-  const status = AGENT_STATUSES.includes(data.status) ? data.status : 'blocked';
+  let status = AGENT_STATUSES.includes(data.status) ? data.status : 'blocked';
   const rawJob = data.job && typeof data.job === 'object' ? data.job : {};
   const meta = buildMatchMetadata({
     matchScore: rawJob.matchScore ?? data.matchScore,
@@ -635,6 +635,9 @@ export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {})
     : [];
 
   const qRaw = data.questionForUser && typeof data.questionForUser === 'object' ? data.questionForUser : null;
+  if (status === 'continue' && cleanActions.length === 0 && qRaw?.question) {
+    status = 'ask_user';
+  }
   const offeredRaw = Number(rawJob.offeredSalaryPen);
 
   return {

@@ -93,11 +93,52 @@ export function paintSomBoxes(boxes = []) {
   return { count: boxes.length };
 }
 
-function overlapsAnyBox(cx, cy, existingBoxes) {
-  return existingBoxes.some((b) =>
-    Math.abs(cx - b.x) <= Math.max(14, b.w / 2) &&
-    Math.abs(cy - b.y) <= Math.max(14, b.h / 2)
-  );
+function overlapsAnyBox(cx, cy, roleName, existingBoxes) {
+  return existingBoxes.some((b) => {
+    const dx = Math.abs(cx - b.x);
+    const dy = Math.abs(cy - b.y);
+    if (dx <= 14 && dy <= 14) return true;
+    // Allow distinct inner controls (e.g. ↑ send icon inside wide pill wrapper, or textbox inside card container)
+    if (roleName && b.role && roleName !== b.role && (dx > 18 || dy > 18)) return false;
+    return dx <= Math.min(28, Math.max(12, b.w / 3)) && dy <= Math.min(24, Math.max(12, b.h / 3));
+  });
+}
+
+function isTopNavChrome(el, rect, scopeTopY) {
+  if (el.closest('dialog, [role="dialog"], [aria-modal="true"], form')) return false;
+  const tag = el.tagName.toLowerCase();
+  const isTextInput = tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
+  if (isTextInput) return false;
+  if (el.closest('nav, [role="navigation"]')) return true;
+  const hdr = el.closest('header, [role="banner"]');
+  if (hdr && scopeTopY < 130 && rect.height < 64) return true;
+  return false;
+}
+
+function isPointAccessible(scope, el, rect, offsetX, offsetY, isField) {
+  const vh = window.innerHeight;
+  const vw = window.innerWidth;
+  const sampleXs = [
+    Math.round(rect.left + rect.width / 2),
+    Math.round(rect.left + Math.min(24, rect.width * 0.2)),
+    Math.round(rect.right - Math.min(24, rect.width * 0.2))
+  ];
+  const cy = Math.round(rect.top + rect.height / 2);
+
+  for (const lx of sampleXs) {
+    const gx = offsetX + lx;
+    const gy = offsetY + cy;
+    if (gx < 0 || gx > vw || gy < 0 || gy > vh) continue;
+    const hit = scope.ownerDoc.elementFromPoint(lx, cy);
+    if (!hit) continue;
+    if (el === hit || el.contains(hit) || hit.contains(el)) return true;
+    // Form fields often have sibling <span class="placeholder"> or <label> overlapping text area
+    if (isField && el.parentElement && el.parentElement.contains(hit)) {
+      const hitRect = hit.getBoundingClientRect();
+      if (hitRect.height <= Math.max(90, rect.height + 24)) return true;
+    }
+  }
+  return false;
 }
 
 function collectDocumentScopes(root = document, ownerDoc = document, offsetX = 0, offsetY = 0, out = []) {
@@ -136,19 +177,19 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
   let nextRef = startRef;
 
   const explicitSelector = [
-    'button',
-    'a[href]',
     'input:not([type="hidden"])',
     'textarea',
     'select',
+    '[contenteditable]:not([contenteditable="false"])',
+    '[role="textbox"]',
+    '[role="combobox"]',
+    'button',
+    'a',
     'label',
     '[role="button"]',
     '[role="link"]',
-    '[role="textbox"]',
-    '[role="combobox"]',
     '[role="radio"]',
     '[role="checkbox"]',
-    '[contenteditable="true"]',
     '[onclick]',
     '[tabindex="0"]',
     'svg'
@@ -162,7 +203,6 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
       candidates.push({ raw: node, scope });
     }
     for (const el of scope.root.querySelectorAll('span, div')) {
-      if (el.closest('header, footer')) continue;
       if (el.children.length > 3) continue;
       const txt = cleanText(el.innerText || el.textContent);
       if (!txt || txt.length > 60) continue;
@@ -171,6 +211,7 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
       const topY = scope.offsetY + rect.top;
       if (rect.width < 20 || rect.height < 20 || rect.width > 420 || rect.height > 96) continue;
       if (topY + rect.height < 0 || topY > vh || topX + rect.width < 0 || topX > vw) continue;
+      if (isTopNavChrome(el, rect, topY)) continue;
       const win = scope.ownerDoc.defaultView || window;
       if (win.getComputedStyle(el).cursor === 'pointer') {
         candidates.push({ raw: el, scope });
@@ -179,7 +220,7 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
   }
 
   for (const { raw, scope } of candidates) {
-    if (extras.length >= 50) break;
+    if (extras.length >= 60) break;
     const win = scope.ownerDoc.defaultView || window;
     let el = raw;
     const rawTag = raw.tagName.toLowerCase();
@@ -200,31 +241,45 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     seen.add(el);
 
     if (!isVisible(el) || isDisabled(el)) continue;
-    if (el.closest('header, footer')) continue;
 
     const rect = el.getBoundingClientRect();
-    if (rect.width < 14 || rect.height < 14 || rect.width > 560 || rect.height > 140) continue;
+    const style = win.getComputedStyle(el);
+    const tag = el.tagName.toLowerCase();
+    const roleAttr = (el.getAttribute('role') || '').toLowerCase();
+    const isField =
+      ['input', 'textarea', 'select'].includes(tag) ||
+      ['textbox', 'combobox'].includes(roleAttr) ||
+      el.isContentEditable;
+    const maxW = isField ? vw : 680;
+    const maxH = isField ? 360 : 140;
+    if (rect.width < 14 || rect.height < 14 || rect.width > maxW || rect.height > maxH) continue;
     const localCx = Math.round(rect.left + rect.width / 2);
     const localCy = Math.round(rect.top + rect.height / 2);
     const cx = Math.round(scope.offsetX + localCx);
     const cy = Math.round(scope.offsetY + localCy);
     if (cy < 0 || cy > vh || cx < 0 || cx > vw) continue;
+    if (isTopNavChrome(el, rect, scope.offsetY + rect.top)) continue;
 
-    const style = win.getComputedStyle(el);
-    const tag = el.tagName.toLowerCase();
-    const roleAttr = (el.getAttribute('role') || '').toLowerCase();
     const controlInput = tag === 'label' ? (el.control || el.querySelector('input[type="radio"], input[type="checkbox"]')) : null;
     const isInteractiveLabel = tag === 'label' && (Boolean(controlInput) || style.cursor === 'pointer');
+    const isAnchorInteractive = tag === 'a' && (
+      el.hasAttribute('href') ||
+      el.hasAttribute('onclick') ||
+      style.cursor === 'pointer' ||
+      [...el.attributes].some((at) => /href|apply|click/i.test(at.name))
+    );
     const hasInteractiveTag =
-      ['button', 'a', 'input', 'textarea', 'select'].includes(tag) ||
-      ['button', 'link', 'textbox', 'combobox', 'radio', 'checkbox'].includes(roleAttr) ||
+      isField ||
+      tag === 'button' ||
+      isAnchorInteractive ||
+      ['button', 'link', 'radio', 'checkbox'].includes(roleAttr) ||
       isInteractiveLabel ||
-      el.isContentEditable ||
+      el.hasAttribute('onclick') ||
+      el.getAttribute('tabindex') === '0' ||
       style.cursor === 'pointer';
     if (!hasInteractiveTag) continue;
 
-    const hit = scope.ownerDoc.elementFromPoint(localCx, localCy);
-    if (!hit || (el !== hit && !el.contains(hit) && !hit.contains(el))) continue;
+    if (!isPointAccessible(scope, el, rect, scope.offsetX, scope.offsetY, isField)) continue;
 
     if (tag === 'select') {
       const opts = [...el.options]
@@ -234,13 +289,12 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
       if (opts.length) selectOptionsByCenter.push({ x: cx, y: cy, options: opts });
     }
 
-    if (overlapsAnyBox(cx, cy, existingBoxes) || overlapsAnyBox(cx, cy, extras)) continue;
-
     const hasSvg = tag === 'svg' || Boolean(el.querySelector('svg'));
     const rawLabel = cleanText(
       el.getAttribute('aria-label') ||
       el.getAttribute('title') ||
       el.getAttribute('placeholder') ||
+      el.getAttribute('data-placeholder') ||
       (tag === 'select' ? (el.options[el.selectedIndex]?.textContent || '') : '') ||
       el.innerText ||
       el.textContent ||
@@ -249,14 +303,17 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     const controlType = (controlInput?.getAttribute?.('type') || '').toLowerCase();
     const roleName = roleAttr || (
       isInteractiveLabel ? (controlType === 'checkbox' ? 'checkbox' : 'radio')
-        : tag === 'input' || tag === 'textarea' ? 'textbox'
+        : tag === 'input' || tag === 'textarea' || el.isContentEditable ? 'textbox'
           : tag === 'select' ? 'combobox'
-            : tag === 'a' ? 'link'
+            : tag === 'a' ? (el.hasAttribute('href') ? 'link' : 'button')
               : (hasSvg && !rawLabel ? 'icon_button' : (style.cursor === 'pointer' ? 'button' : tag))
     );
+
+    if (overlapsAnyBox(cx, cy, roleName, existingBoxes) || overlapsAnyBox(cx, cy, roleName, extras)) continue;
+
     let nearHint = '';
     if (!rawLabel && hasSvg) {
-      const siblingInput = el.parentElement?.querySelector?.('input, textarea');
+      const siblingInput = el.parentElement?.querySelector?.('input, textarea, [contenteditable]');
       nearHint = cleanText(siblingInput?.getAttribute('placeholder') || el.parentElement?.innerText || '').slice(0, 40);
     }
     const labelText = (rawLabel || (nearHint ? `Icono junto a: ${nearHint}` : (hasSvg ? 'Botón icono' : 'control'))).slice(0, 80);
@@ -269,8 +326,8 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
       h: Math.round(rect.height),
       role: roleName,
       name: labelText,
-      placeholder: cleanText(el.getAttribute('placeholder') || '').slice(0, 60),
-      value: cleanText(el.value || '').slice(0, 60),
+      placeholder: cleanText(el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '').slice(0, 60),
+      value: cleanText(el.value || (el.isContentEditable ? el.textContent : '') || '').slice(0, 60),
       ...(tag === 'select' ? { options: selectOptionsByCenter[selectOptionsByCenter.length - 1]?.options } : {}),
       backendDOMNodeId: null
     });
