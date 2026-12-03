@@ -13,6 +13,7 @@ import { httpError } from './http/errors.js';
 import { corsHeadersFor, handleRouteError, sendJson } from './http/response.js';
 import { createRateLimiter } from './http/rate-limit.js';
 import { serveStaticAsset } from './http/static.js';
+import { createRealtimeHub } from './http/events.js';
 import { handleAuthRoutes } from './routes/auth.routes.js';
 import { handleProfileRoutes } from './routes/profile.routes.js';
 import { handleApplyRoutes } from './routes/apply.routes.js';
@@ -35,6 +36,7 @@ export async function createAppServer() {
   const cvLimiter = createRateLimiter({ maxRequests: config.rateLimits.cvUploadPerHour, windowMs: 3_600_000 });
   const checkoutLimiter = createRateLimiter({ maxRequests: config.rateLimits.checkoutPerMinute, windowMs: 60_000 });
   const telemetryLimiter = createRateLimiter({ maxRequests: config.rateLimits.telemetryPerMinute, windowMs: 60_000 });
+  const realtime = createRealtimeHub();
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -68,12 +70,19 @@ export async function createAppServer() {
         return;
       }
 
+      if (req.method === 'GET' && pathname === '/api/events') {
+        const handled = await realtime.handleSse({ req, res, url, repo, config });
+        if (!handled) throw httpError.unauthorized();
+        return;
+      }
+
       const routeCtx = {
         req,
         res,
         pathname,
         repo,
         config,
+        realtime,
         authLimiter,
         cvLimiter,
         checkoutLimiter,
@@ -99,6 +108,7 @@ export async function createAppServer() {
   });
 
   server.repo = repo;
+  server.realtime = realtime;
   return server;
 }
 
@@ -112,6 +122,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const shutdown = () => {
     const forceTimer = setTimeout(() => process.exit(1), 5000);
     forceTimer.unref();
+    server.realtime?.closeAll?.();
     server.closeIdleConnections?.();
     server.close(async () => {
       await server.repo?.close?.().catch(() => {});

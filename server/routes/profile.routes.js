@@ -72,7 +72,7 @@ function sanitizePrefsPatch(existing, patch) {
   return next;
 }
 
-export async function handleProfileRoutes({ req, res, pathname, repo, config, cvLimiter }) {
+export async function handleProfileRoutes({ req, res, pathname, repo, config, realtime, cvLimiter }) {
   if (req.method === 'POST' && pathname === '/api/profile/cv') {
     const user = await getAuthUser(req, repo, config.jwtSecret);
     if (!user) throw httpError.unauthorized();
@@ -137,6 +137,7 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, cv
       preferences
     });
 
+    realtime?.emitSync(user.id, 'profile');
     sendJson(req, res, 200, {
       profile: saved.structured,
       preferences: saved.preferences,
@@ -190,6 +191,7 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, cv
       preferences: sanitizePrefsPatch(existing.preferences, body.preferences)
     });
 
+    realtime?.emitSync(user.id, 'profile');
     sendJson(req, res, 200, {
       profile: saved.structured,
       preferences: saved.preferences
@@ -256,6 +258,7 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, cv
       preferences: nextPrefs
     });
 
+    realtime?.emitSync(user.id, 'profile');
     sendJson(req, res, 200, {
       profile: saved.structured,
       preferences: saved.preferences,

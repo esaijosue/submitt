@@ -180,7 +180,18 @@ const sessionCtrl = createSessionController({ onRefreshTabState: refreshActiveTa
 initSidepanelTheme();
 sessionCtrl.bindAuthAndProfileEvents();
 
-els.refreshTabBtn.addEventListener('click', refreshActiveTabState);
+els.refreshTabBtn.addEventListener('click', async () => {
+  if (els.refreshTabBtn.disabled) return;
+  els.refreshTabBtn.disabled = true;
+  try {
+    await Promise.all([
+      sessionCtrl.loadSession({ skipWebPull: true, preserveView: true }),
+      refreshActiveTabState()
+    ]);
+  } finally {
+    els.refreshTabBtn.disabled = false;
+  }
+});
 els.pauseRunBtn.addEventListener('click', () => {
   state.activeRunController?.togglePause();
 });
@@ -199,7 +210,7 @@ els.runListBtn.addEventListener('click', () => runAction('batch'));
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg.type === MSG_TYPES.authUpdated || msg.type === MSG_TYPES.profileUpdated) {
-    sessionCtrl.loadSession();
+    sessionCtrl.loadSession({ skipWebPull: true, preserveView: true });
   }
   if (msg.type === MSG_TYPES.themeUpdated) {
     applyThemeUI(msg.theme);
@@ -208,6 +219,17 @@ chrome.runtime.onMessage.addListener((msg) => {
     refreshActiveTabState();
   }
 });
+
+let lastFocusSyncAt = 0;
+const syncOnResume = () => {
+  if (document.visibilityState === 'hidden' || state.isRunning || !state.token) return;
+  const now = Date.now();
+  if (now - lastFocusSyncAt < 1800) return;
+  lastFocusSyncAt = now;
+  sessionCtrl.loadSession({ skipWebPull: true, preserveView: true });
+};
+document.addEventListener('visibilitychange', syncOnResume);
+window.addEventListener('focus', syncOnResume);
 
 chrome.tabs.onActivated.addListener(() => {
   if (!els.workspaceView.classList.contains('hidden')) refreshActiveTabState();

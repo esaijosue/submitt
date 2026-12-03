@@ -144,7 +144,7 @@ async function runWithReservedCredit({ repo, user, jobUrl, incomingReservationId
   }
 }
 
-export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
+export async function handleApplyRoutes({ req, res, pathname, repo, config, realtime }) {
   if (req.method === 'POST' && pathname === '/api/apply/prepare') {
     const user = await getAuthUser(req, repo, config.jwtSecret);
     if (!user) throw httpError.unauthorized();
@@ -334,6 +334,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
           structured: profileEntry.structured,
           preferences: updatedPrefs
         });
+        realtime?.emitSync(user.id, 'profile');
       }
     }
 
@@ -416,6 +417,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
     }
 
     const freshUser = await repo.findUserById(user.id);
+    realtime?.emitSync(user.id, 'application');
     sendJson(req, res, 201, {
       application: appRecord,
       creditsBalance: freshUser?.creditsBalance ?? user.creditsBalance

@@ -294,5 +294,22 @@ export function initAccountPage() {
     }
   });
 
+  let sseTimer = null;
+  const tok = getToken();
+  const sse = tok && typeof EventSource === 'function'
+    ? new EventSource(`${ENDPOINTS.events}?token=${encodeURIComponent(tok)}`)
+    : null;
+  sse?.addEventListener('sync', () => {
+    clearTimeout(sseTimer);
+    sseTimer = setTimeout(() => {
+      if (!document.activeElement || !document.getElementById('tab-profile')?.contains(document.activeElement)) {
+        refreshAccountData();
+      } else {
+        apiFetch(ENDPOINTS.me).then((me) => updateHeaderAndAvatar(me)).catch(() => {});
+      }
+    }, 120);
+  });
+  window.addEventListener('beforeunload', () => sse?.close(), { once: true });
+
   refreshAccountData();
 }

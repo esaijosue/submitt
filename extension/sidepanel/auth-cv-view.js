@@ -11,14 +11,19 @@ import { escapeHtml, readFileAsBase64, validatePdfFile } from '../shared/dom-uti
 import { els, resetSessionState, sendTabCommand, showView, state } from './state.js';
 import { appendFeedCard } from './feed-renderer.js';
 
+function setInputIfIdle(inputEl, nextVal) {
+  if (!inputEl || document.activeElement === inputEl) return;
+  inputEl.value = nextVal;
+}
+
 function hydratePrefsUI() {
   const p = state.preferences || {};
-  els.prefSalary.value = p.expectedSalaryPen || '';
-  els.prefDistrict.value = p.district || '';
-  els.prefAvailability.value = p.availability || SP_COPY.common.defaultAvailability;
-  els.prefMinMatch.value = p.minMatchScore ?? 55;
-  if (els.prefRequired) els.prefRequired.value = (p.requiredKeywords || []).join(', ');
-  els.prefExcluded.value = (p.excludedKeywords || []).join(', ');
+  setInputIfIdle(els.prefSalary, p.expectedSalaryPen ?? '');
+  setInputIfIdle(els.prefDistrict, p.district || '');
+  setInputIfIdle(els.prefAvailability, p.availability || SP_COPY.common.defaultAvailability);
+  setInputIfIdle(els.prefMinMatch, p.minMatchScore ?? 55);
+  if (els.prefRequired) setInputIfIdle(els.prefRequired, (p.requiredKeywords || []).join(', '));
+  setInputIfIdle(els.prefExcluded, (p.excludedKeywords || []).join(', '));
   els.profileSummaryTag.textContent = state.profile?.fullName || state.user?.fullName || SP_COPY.common.profileTitle;
 
   const pdfLabel = state.hasPdf ? SP_COPY.cv.viewPdf : SP_COPY.cv.viewCv;
@@ -48,6 +53,34 @@ export function createSessionController({ onRefreshTabState }) {
   let spAuthMode = 'login';
   let cvReloadTimer = null;
   let prefsMsgTimer = null;
+  let sseSource = null;
+  let sseKey = '';
+
+  function closeRealtimeStream() {
+    if (sseSource) {
+      sseSource.close();
+      sseSource = null;
+      sseKey = '';
+    }
+  }
+
+  function connectRealtimeStream() {
+    if (!state.token || !state.apiBase || typeof EventSource !== 'function') {
+      closeRealtimeStream();
+      return;
+    }
+    const nextKey = `${state.apiBase}|${state.token}`;
+    if (sseSource && sseKey === nextKey && sseSource.readyState !== 2) return;
+    closeRealtimeStream();
+    sseKey = nextKey;
+    const streamUrl = `${state.apiBase.replace(/\/$/, '')}${ENDPOINTS.events}?token=${encodeURIComponent(state.token)}`;
+    sseSource = new EventSource(streamUrl);
+    sseSource.addEventListener('sync', () => {
+      if (!state.isRunning) {
+        loadSession({ skipWebPull: true, preserveView: true });
+      }
+    });
+  }
 
   function setSpAuthMode(mode) {
     spAuthMode = mode;
@@ -56,7 +89,7 @@ export function createSessionController({ onRefreshTabState }) {
     els.spAuthTitle.textContent = mode === 'login' ? SP_COPY.auth.loginHeading : SP_COPY.auth.registerHeading;
   }
 
-  async function loadSession({ skipWebPull = false } = {}) {
+  async function loadSession({ skipWebPull = false, preserveView = false } = {}) {
     const mySeq = ++state.sessionSeq;
     const stored = await chrome.storage.local.get([STORAGE_KEYS.authToken, STORAGE_KEYS.apiBase]);
     if (mySeq !== state.sessionSeq) return;
@@ -73,6 +106,7 @@ export function createSessionController({ onRefreshTabState }) {
     }
 
     if (!state.token) {
+      closeRealtimeStream();
       resetSessionState();
       showView('auth');
       return;
@@ -91,14 +125,21 @@ export function createSessionController({ onRefreshTabState }) {
       els.creditsPill.textContent = SP_COPY.common.creditsSuffix(me.user.creditsBalance);
       els.creditsPill.classList.remove('hidden');
 
+      connectRealtimeStream();
+
       if (!state.profile) {
         showView('onboarding');
         return;
       }
 
       hydratePrefsUI();
-      showView('workspace');
-      await onRefreshTabState();
+      const inSettings = !els.settingsView.classList.contains('hidden');
+      if (!preserveView || (!inSettings && els.workspaceView.classList.contains('hidden'))) {
+        showView('workspace');
+      }
+      if (!inSettings) {
+        await onRefreshTabState();
+      }
     } catch (err) {
       if (mySeq !== state.sessionSeq) return;
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
@@ -123,6 +164,7 @@ export function createSessionController({ onRefreshTabState }) {
 
   async function performLogout() {
     state.sessionSeq += 1;
+    closeRealtimeStream();
     await chrome.runtime.sendMessage({ type: MSG_TYPES.clearAuth, propagateWeb: true }).catch(() => {});
     await chrome.storage.local.remove([STORAGE_KEYS.authToken]);
     resetSessionState();
@@ -184,6 +226,9 @@ export function createSessionController({ onRefreshTabState }) {
     els.toggleSettingsBtn.addEventListener('click', () => {
       const inSettings = !els.settingsView.classList.contains('hidden');
       showView(inSettings ? 'workspace' : 'settings');
+      if (!inSettings && state.token && !state.isRunning) {
+        loadSession({ skipWebPull: true, preserveView: true });
+      }
     });
 
     els.closeSettingsBtn.addEventListener('click', () => showView('workspace'));
