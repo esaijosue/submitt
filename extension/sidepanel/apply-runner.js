@@ -208,7 +208,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       jobUrl = jobUrl || obs.digest?.url || obs.digest?.fullUrl || '';
       lastJobMeta.url = jobUrl;
 
-      const autoSend = Boolean(els.batchAutoSendCheck?.checked);
+      const reviewBeforeSubmit = Boolean(els.batchAutoSendCheck?.checked ?? true);
       const stepPayload = await apiFetch(state.apiBase, state.token, ENDPOINTS.agentStep, {
         method: 'POST',
         signal: localAbortCtrl.signal,
@@ -216,7 +216,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
           reservationId,
           jobUrl,
           strictMatch,
-          reviewBeforeSubmit: !autoSend,
+          reviewBeforeSubmit,
           userConfirmedSubmit,
           history,
           userResponse,

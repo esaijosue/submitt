@@ -187,8 +187,8 @@
         </div>
 
         <label class="check-row">
-          <input type="checkbox" id="batchAutoSendCheck" />
-          <span>Enviar directo sin confirmar al final</span>
+          <input type="checkbox" id="batchAutoSendCheck" checked />
+          <span>Revisar antes de enviar</span>
         </label>
 
         <button id="applyCurrentBtn" class="btn btn-primary full hidden">Postular a este aviso</button>
@@ -201,13 +201,13 @@
       <section id="batchCard" class="card batch-card hidden">
         <div class="row between batch-head">
           <div>
-            <div class="eyebrow">Lista de resultados</div>
-            <span id="batchTitle" class="batch-title">Ofertas disponibles</span>
+            <div class="eyebrow">Postulación automática</div>
+            <span id="batchTitle" class="batch-title">Ofertas en esta página</span>
           </div>
           <button id="stopRunBtn" class="btn btn-ghost btn-sm hidden">Detener</button>
         </div>
-        <p id="batchSub" class="muted small">Aplica en orden a las ofertas compatibles de esta página.</p>
-        <button id="runListBtn" class="btn btn-secondary full">Postular a las ofertas</button>
+        <p id="batchSub" class="muted small">Postula una por una solo a los avisos compatibles con tu CV.</p>
+        <button id="runListBtn" class="btn btn-secondary full">Postular automáticamente</button>
       </section>
 
       <section id="feedContainer" class="feed"></section>

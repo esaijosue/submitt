@@ -374,7 +374,7 @@ function extractSelectedOfferMeta() {
     || /^(preguntas de selecci[oó]n|ofertas similares|¡?te postulaste)/i.test(txt)
   );
   const stripTrailingBadges = (txt) => (
-    txt.replace(/\s+(Postulado|Vista|Nuevo|Empleo destacado)+\s*$/gi, '').trim()
+    txt.replace(/(?:\s+(?:Postulado|Vista|Nuevo|Empleo destacado))+\s*$/gi, '').trim()
   );
   const isVisible = (el) => Boolean(el && (el.offsetParent === undefined || el.offsetParent !== null));
 
@@ -427,12 +427,20 @@ function extractSelectedOfferMeta() {
   }
 
   let location = '';
-  const locEl = detailRoot?.querySelector('[class*="location"], [data-location]')
-    || activeCard?.querySelector('[class*="location"], p.fs13, span.fs13');
-  if (locEl) {
-    const locTxt = cleanText(locEl.textContent || '');
-    if (locTxt && !/^(hace\s+\d+|vista|postulado|nuevo|\d+[.,]\d+)$/i.test(locTxt) && !/^s\/\./i.test(locTxt)) {
-      location = locTxt.slice(0, 60);
+  const isTimeOrBadge = (txt) => (
+    !txt
+    || /^(?:hace\s+|hoy\b|ayer\b|reciente|vista\b|postulad|nuevo\b|empresa verificada|\d+[.,]\d+\s*$)/i.test(txt)
+    || /^s\/\./i.test(txt)
+  );
+  const locCandidates = [
+    ...(detailRoot?.querySelectorAll?.('[class*="location"], [data-location], p.fs13, span.fs13, p:not(:has(a))') || []),
+    ...(activeCard?.querySelectorAll?.('[class*="location"], p.fs13, span.fs13') || [])
+  ];
+  for (const locEl of locCandidates) {
+    const locTxt = cleanText(locEl?.textContent || '');
+    if (!isTimeOrBadge(locTxt) && locTxt.length <= 60) {
+      location = locTxt;
+      break;
     }
   }
 
