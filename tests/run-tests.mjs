@@ -16,7 +16,7 @@ const { createAppServer } = await import('../server/server.js');
 const { timingSafeEqualHex } = await import('../server/auth/jwt.js');
 const { makePasswordHash, verifyPassword } = await import('../server/auth/password.js');
 const { buildPrepareCacheKey } = await import('../server/routes/apply.routes.js');
-const { sanitizeNumericFieldValue, buildSalaryTip } = await import('../server/llm-gateway.js');
+const { sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget } = await import('../server/llm-gateway.js');
 const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults } = await import('../server/db/defaults.js');
 const { escapeHtml } = await import('../extension/shared/dom-utils.js');
 
@@ -72,6 +72,14 @@ assert.equal(sanitizeNumericFieldValue({ type: 'text', label: 'Pretensión salar
 assert.equal(sanitizeNumericFieldValue({ type: 'text', label: 'Años de experiencia' }, '7 años'), '7');
 assert.equal(sanitizeNumericFieldValue({ type: 'textarea', label: 'Sobre ti' }, '7 años'), '7 años');
 assert.ok(buildSalaryTip({ expectedSalaryPen: 4000 }, [{ label: 'Sueldo pretendido' }])?.includes('3480'));
+assert.deepEqual(mapFallbackTarget('gemini', 'gemini-2.5-flash-lite'), {
+  provider: 'openrouter',
+  model: 'google/gemini-2.5-flash-lite'
+});
+assert.deepEqual(mapFallbackTarget('openrouter', 'google/gemini-2.5-flash-lite'), {
+  provider: 'gemini',
+  model: 'gemini-2.5-flash-lite'
+});
 
 const upgradedPortals = mergePortalConfigDefaults({
   computrabajo: { portal: 'computrabajo', label: 'Computrabajo', enabled: false, version: 1, selectors: { jobCards: 'legacy' } }

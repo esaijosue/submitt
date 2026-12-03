@@ -86,7 +86,7 @@ function resolveApiKey(provider, config) {
 }
 
 const PROVIDER_HANDLERS = {
-  async openrouter({ model, llmConfig, systemPrompt, userPrompt, pdfBase64, timeoutMs, appUrl, apiKey }) {
+  async openrouter({ model, llmConfig, systemPrompt, userPrompt, pdfBase64, maxOutputTokens = 700, timeoutMs, appUrl, apiKey }) {
     if (!apiKey) throw httpError.badRequest(MESSAGES.llm.missingApiKey('OPENROUTER_API_KEY'));
     const userContent = pdfBase64
       ? [
@@ -110,6 +110,7 @@ const PROVIDER_HANDLERS = {
       },
       {
         model,
+        max_tokens: maxOutputTokens,
         temperature: llmConfig.temperature ?? 0.2,
         response_format: { type: 'json_object' },
         messages: [
@@ -130,9 +131,9 @@ const PROVIDER_HANDLERS = {
     };
   },
 
-  async gemini({ model, llmConfig, systemPrompt, userPrompt, pdfBase64, timeoutMs, apiKey }) {
+  async gemini({ model, llmConfig, systemPrompt, userPrompt, pdfBase64, maxOutputTokens = 700, timeoutMs, apiKey }) {
     if (!apiKey) throw httpError.badRequest(MESSAGES.llm.missingApiKey('GEMINI_API_KEY'));
-    const parts = [{ text: `${systemPrompt}\n\n${userPrompt}` }];
+    const parts = [{ text: userPrompt }];
     if (pdfBase64) {
       parts.push({ inline_data: { mime_type: 'application/pdf', data: pdfBase64 } });
     }
@@ -141,9 +142,11 @@ const PROVIDER_HANDLERS = {
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       { 'x-goog-api-key': apiKey },
       {
+        systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: 'user', parts }],
         generationConfig: {
           temperature: llmConfig.temperature ?? 0.2,
+          maxOutputTokens,
           responseMimeType: 'application/json'
         }
       },
@@ -245,29 +248,52 @@ function assertValidProvider(provider, runtimeConfig) {
   }
 }
 
-async function callProvider({ llmConfig, systemPrompt, userPrompt, pdfBase64, runtimeConfig }) {
+export function mapFallbackTarget(provider, model) {
+  if (provider === 'gemini') {
+    const orModel = model.includes('/') ? model : `google/${model}`;
+    return { provider: 'openrouter', model: orModel };
+  }
+  if (provider === 'openrouter' && model.startsWith('google/')) {
+    return { provider: 'gemini', model: model.slice('google/'.length) };
+  }
+  return null;
+}
+
+async function callProvider({ llmConfig, systemPrompt, userPrompt, pdfBase64, maxOutputTokens = 700, runtimeConfig }) {
   const provider = llmConfig.provider || 'openrouter';
   const model = llmConfig.model || 'google/gemini-2.5-flash-lite';
   assertValidProvider(provider, runtimeConfig);
 
-  const handler = provider === 'openai' || provider === 'openai_compatible'
-    ? PROVIDER_HANDLERS.openaiCompatible
-    : PROVIDER_HANDLERS[provider];
+  const runSingle = async (targetProvider, targetModel) => {
+    const handler = targetProvider === 'openai' || targetProvider === 'openai_compatible'
+      ? PROVIDER_HANDLERS.openaiCompatible
+      : PROVIDER_HANDLERS[targetProvider];
 
-  const out = await handler({
-    provider,
-    model,
-    llmConfig,
-    systemPrompt,
-    userPrompt,
-    pdfBase64,
-    runtimeConfig,
-    timeoutMs: runtimeConfig?.externalTimeoutMs || 30000,
-    appUrl: runtimeConfig?.appUrl || 'http://localhost:6200',
-    apiKey: resolveApiKey(provider, runtimeConfig)
-  });
+    const out = await handler({
+      provider: targetProvider,
+      model: targetModel,
+      llmConfig,
+      systemPrompt,
+      userPrompt,
+      pdfBase64,
+      maxOutputTokens,
+      runtimeConfig,
+      timeoutMs: runtimeConfig?.externalTimeoutMs || 30000,
+      appUrl: runtimeConfig?.appUrl || 'http://localhost:6200',
+      apiKey: resolveApiKey(targetProvider, runtimeConfig)
+    });
+    return { ...out, model: targetModel, provider: targetProvider };
+  };
 
-  return { ...out, model, provider };
+  try {
+    return await runSingle(provider, model);
+  } catch (primaryErr) {
+    const fallback = mapFallbackTarget(provider, model);
+    if (!fallback || !resolveApiKey(fallback.provider, runtimeConfig)) {
+      throw primaryErr;
+    }
+    return runSingle(fallback.provider, fallback.model);
+  }
 }
 
 function parseCvHeuristic(rawText) {
@@ -500,6 +526,7 @@ export async function parseCvWithGateway({ rawText, pdfBase64, llmConfig, runtim
     systemPrompt: MESSAGES.llm.cvSystemPrompt,
     userPrompt,
     pdfBase64,
+    maxOutputTokens: 1200,
     runtimeConfig
   });
   const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
@@ -552,6 +579,7 @@ export async function prepareApplicationWithGateway({ profile, prefs, job, field
     llmConfig,
     systemPrompt: MESSAGES.llm.applySystemPrompt,
     userPrompt,
+    maxOutputTokens: 520,
     runtimeConfig
   });
   const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
