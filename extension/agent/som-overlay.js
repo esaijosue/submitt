@@ -117,6 +117,7 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     'input:not([type="hidden"])',
     'textarea',
     'select',
+    'label',
     '[role="button"]',
     '[role="link"]',
     '[role="textbox"]',
@@ -149,12 +150,18 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
   for (const raw of candidates) {
     if (extras.length >= 45) break;
     let el = raw;
-    if (raw.tagName.toLowerCase() === 'svg') {
-      el = raw.closest('button, a, [role="button"], span, div') || raw;
-    } else if (raw.tagName.toLowerCase() === 'span' && raw.parentElement) {
-      const parentRect = raw.parentElement.getBoundingClientRect();
-      if (parentRect.width <= 420 && parentRect.height <= 96 && window.getComputedStyle(raw.parentElement).cursor === 'pointer') {
-        el = raw.parentElement;
+    const rawTag = raw.tagName.toLowerCase();
+    if (rawTag === 'svg') {
+      el = raw.closest('button, a, label, [role="button"], span, div') || raw;
+    } else if (rawTag === 'span' && raw.parentElement) {
+      const lblHost = raw.closest('label');
+      if (lblHost && lblHost.getBoundingClientRect().width <= 420 && lblHost.getBoundingClientRect().height <= 96) {
+        el = lblHost;
+      } else {
+        const parentRect = raw.parentElement.getBoundingClientRect();
+        if (parentRect.width <= 420 && parentRect.height <= 96 && window.getComputedStyle(raw.parentElement).cursor === 'pointer') {
+          el = raw.parentElement;
+        }
       }
     }
     if (!el || seen.has(el)) continue;
@@ -170,9 +177,12 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     const style = window.getComputedStyle(el);
     const tag = el.tagName.toLowerCase();
     const roleAttr = (el.getAttribute('role') || '').toLowerCase();
+    const controlInput = tag === 'label' ? (el.control || el.querySelector('input[type="radio"], input[type="checkbox"]')) : null;
+    const isInteractiveLabel = tag === 'label' && (Boolean(controlInput) || style.cursor === 'pointer');
     const hasInteractiveTag =
       ['button', 'a', 'input', 'textarea', 'select'].includes(tag) ||
       ['button', 'link', 'textbox', 'combobox', 'radio', 'checkbox'].includes(roleAttr) ||
+      isInteractiveLabel ||
       el.isContentEditable ||
       style.cursor === 'pointer';
     if (!hasInteractiveTag) continue;
@@ -193,10 +203,12 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
       el.textContent ||
       el.value
     );
+    const controlType = (controlInput?.getAttribute?.('type') || '').toLowerCase();
     const roleName = roleAttr || (
-      tag === 'input' || tag === 'textarea' ? 'textbox'
-        : tag === 'a' ? 'link'
-          : (hasSvg && !rawLabel ? 'icon_button' : (style.cursor === 'pointer' ? 'button' : tag))
+      isInteractiveLabel ? (controlType === 'checkbox' ? 'checkbox' : 'radio')
+        : tag === 'input' || tag === 'textarea' ? 'textbox'
+          : tag === 'a' ? 'link'
+            : (hasSvg && !rawLabel ? 'icon_button' : (style.cursor === 'pointer' ? 'button' : tag))
     );
     const labelText = (rawLabel || (hasSvg ? 'Botón icono' : 'control')).slice(0, 80);
 
