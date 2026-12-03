@@ -210,7 +210,12 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
           : tag === 'a' ? 'link'
             : (hasSvg && !rawLabel ? 'icon_button' : (style.cursor === 'pointer' ? 'button' : tag))
     );
-    const labelText = (rawLabel || (hasSvg ? 'Botón icono' : 'control')).slice(0, 80);
+    let nearHint = '';
+    if (!rawLabel && hasSvg) {
+      const siblingInput = el.parentElement?.querySelector?.('input, textarea');
+      nearHint = cleanText(siblingInput?.getAttribute('placeholder') || el.parentElement?.innerText || '').slice(0, 40);
+    }
+    const labelText = (rawLabel || (nearHint ? `Icono junto a: ${nearHint}` : (hasSvg ? 'Botón icono' : 'control'))).slice(0, 80);
 
     extras.push({
       ref: nextRef++,
@@ -228,6 +233,15 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
   return extras;
 }
 
+function fnv1aHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16);
+}
+
 export function getLightweightDigest() {
   const bodyText = cleanText(document.body?.innerText || '');
   const hasCaptcha = Boolean(
@@ -239,7 +253,8 @@ export function getLightweightDigest() {
     title: cleanText(document.title).slice(0, 140),
     heading: cleanText(document.querySelector('h1')?.textContent || '').slice(0, 140),
     textLength: bodyText.length,
-    textDigest: bodyText.slice(0, 1400),
+    textHash: `${fnv1aHash(bodyText)}:${bodyText.length}`,
+    textDigest: `${bodyText.slice(0, 700)}\n...\n${bodyText.slice(-1200)}`.slice(0, 1950),
     scrollY: Math.round(window.scrollY),
     innerHeight: Math.round(window.innerHeight),
     scrollHeight: Math.round(document.documentElement?.scrollHeight || document.body?.scrollHeight || 0),

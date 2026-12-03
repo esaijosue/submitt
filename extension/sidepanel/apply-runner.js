@@ -281,7 +281,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
 
       if (stallCount >= 3) {
         await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'agent_stalled_no_change' });
-        progress.finish(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
+        progress.finish(SP_COPY.apply.agentMaxStepsTitle, decision.thought || SP_COPY.apply.agentMaxStepsBody, 'warn');
         return { status: 'stalled' };
       }
     }

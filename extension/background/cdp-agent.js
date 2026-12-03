@@ -455,14 +455,14 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
     }
   });
 
-  // Fast DOM/URL settle window (max 850ms) so sequential steps stay snappy
+  // Fast DOM/URL settle window (max 850ms) comparing full-document textHash (not just top 1400 chars)
   let afterSnap = beforeSnap;
   const start = Date.now();
   while (Date.now() - start < 850) {
     await sleep(140);
     afterSnap = await sendToTabSafe(tabId, { type: MSG_TYPES.getPageSnapshot }).catch(() => afterSnap);
     const ad = afterSnap?.digest;
-    if (ad && (ad.fullUrl !== beforeDigest.fullUrl || ad.textDigest !== beforeDigest.textDigest)) {
+    if (ad && (ad.fullUrl !== beforeDigest.fullUrl || ad.textHash !== beforeDigest.textHash)) {
       await sleep(160);
       afterSnap = await sendToTabSafe(tabId, { type: MSG_TYPES.getPageSnapshot }).catch(() => afterSnap);
       break;
@@ -475,7 +475,7 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
     receipts,
     evidence: {
       urlChanged: afterDigest.fullUrl !== beforeDigest.fullUrl,
-      contentChanged: afterDigest.textDigest !== beforeDigest.textDigest,
+      contentChanged: afterDigest.textHash !== beforeDigest.textHash,
       beforeUrl: beforeDigest.url || '',
       afterUrl: afterDigest.url || ''
     }

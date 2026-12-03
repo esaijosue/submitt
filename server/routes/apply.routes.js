@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { ALLOWED_APPLICATION_STATUSES, MESSAGES } from '../constants/messages.es.js';
 import { httpError } from '../http/errors.js';
 import { readJsonBody, sendJson } from '../http/response.js';
@@ -292,6 +294,22 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
           runtimeConfig: config
         })
     });
+
+    try {
+      const tracePath = path.join(config.dataDir, 'agent-trace.jsonl');
+      const line = JSON.stringify({
+        ts: new Date().toISOString(),
+        jobUrl,
+        step: (Array.isArray(body.history) ? body.history.length : 0) + 1,
+        refsCount: Object.keys(observation.refs || {}).length,
+        status: payload.result?.status,
+        thought: payload.result?.thought,
+        actions: payload.result?.actions
+      }) + '\n';
+      fs.appendFileSync(tracePath, line);
+    } catch {
+      // Traza diagnóstica no bloqueante
+    }
 
     sendJson(req, res, 200, payload, config);
     return true;
