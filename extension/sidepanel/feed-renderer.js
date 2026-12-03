@@ -1,7 +1,13 @@
-import { LIMITS, MSG_TYPES, PAGE_STATES } from '../shared/constants.js';
+import { LIMITS, PAGE_STATES } from '../shared/constants.js';
 import { SP_COPY } from '../shared/copy.es.js';
 import { escapeHtml } from '../shared/dom-utils.js';
-import { els, sendTabCommand } from './state.js';
+import { els, executeCdpActions } from './state.js';
+
+export function clearTransientCards() {
+  els.feedContainer
+    .querySelectorAll('.step-card[data-transient="1"]')
+    .forEach((el) => el.remove());
+}
 
 export function clearPendingApprovalCards() {
   els.feedContainer
@@ -45,20 +51,12 @@ export function appendNextPageCard({ onContinue }) {
 }
 
 export async function syncOrSubmitAnswers({ tabId, portal, answers, somClickIdx = null, submit = false }) {
-  const isSomMode = somClickIdx !== null || answers.some((a) => a.somIdx !== undefined && a.somIdx !== null);
-  if (isSomMode) {
-    const fillActions = answers
-      .filter((a) => a.somIdx !== undefined && a.somIdx !== null && a.value !== undefined && a.value !== null && a.value !== '')
-      .map((a) => ({ idx: Number(a.somIdx), value: a.value }));
-    return sendTabCommand(tabId, portal, {
-      type: MSG_TYPES.executeSom,
-      fillActions,
-      clickIdx: submit ? somClickIdx : null
-    });
-  }
-  await sendTabCommand(tabId, portal, { type: MSG_TYPES.fillForm, answers });
-  if (!submit) return { ok: true };
-  return sendTabCommand(tabId, portal, { type: MSG_TYPES.submitForm });
+  const clickType = submit && (somClickIdx === null || somClickIdx === undefined) ? 'submit' : null;
+  return executeCdpActions(tabId, portal, {
+    answers,
+    somClickIdx: submit ? somClickIdx : null,
+    clickType
+  });
 }
 
 export function renderApprovalCard({
@@ -181,8 +179,7 @@ export function renderApprovalCard({
       const movedForward = subRes.ok && (
         subRes.pageState === PAGE_STATES.APPLIED_CONFIRMATION ||
         subRes.evidence?.urlChanged ||
-        subRes.evidence?.contentChanged ||
-        subRes.submitted
+        subRes.evidence?.contentChanged
       );
       if (subRes.ok && subRes.pageState === PAGE_STATES.APPLY_FORM && onNextStepForm) {
         delete card.dataset.activeApproval;
@@ -193,12 +190,14 @@ export function renderApprovalCard({
         return;
       }
       if (movedForward) {
+        clearTransientCards();
         delete card.dataset.activeApproval;
         await onLogApplication(portal, detail, matchScore, finalAnswers, 'applied', usage, reservationId);
         card.className = 'step-card ok';
         card.innerHTML = `<div class="step-head"><span>${SP_COPY.apply.sentTitle}</span></div><p class="small">${escapeHtml(detail.title)}</p>`;
         onResolved?.('applied');
       } else {
+        clearTransientCards();
         const recoverCard = appendFeedCard({
           title: SP_COPY.apply.manualSubmitTitle,
           bodyHtml: `

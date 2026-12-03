@@ -2,7 +2,7 @@ import { ENDPOINTS, LIMITS, MSG_TYPES, PAGE_STATES, TIMINGS } from '../shared/co
 import { SP_COPY } from '../shared/copy.es.js';
 import { apiFetch } from '../shared/api.js';
 import { escapeHtml, evaluateJobLocalFilters } from '../shared/dom-utils.js';
-import { captureTabSom, els, sendTabCommand, state } from './state.js';
+import { captureTabSom, els, executeCdpActions, sendTabCommand, state } from './state.js';
 import {
   appendFeedCard,
   appendNextPageCard,
@@ -205,8 +205,8 @@ export async function processSingleJobTab(
 
   let triggerVision = forceVision;
   if (!triggerVision && fields.length === 0 && (ping.pageState === PAGE_STATES.JOB_DETAIL || ping.pageState === PAGE_STATES.SPLIT_VIEW)) {
-    const clickRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.clickApply });
-    if (!clickRes.ok) {
+    const clickRes = await executeCdpActions(tabId, portal, { clickType: 'apply' });
+    if (!clickRes?.ok) {
       await reportPortalTelemetry(portal, clickRes.reason || 'click_apply_failed', detail?.url);
       triggerVision = true;
     } else {
@@ -296,11 +296,7 @@ export async function processSingleJobTab(
       if ((vRes.pageAction === 'click_apply' || vRes.pageAction === 'click_next') &&
           (!vRes.fillActions || vRes.fillActions.length === 0) &&
           vRes.clickIdx !== null && depth < 6) {
-        await sendTabCommand(tabId, portal, {
-          type: MSG_TYPES.executeSom,
-          fillActions: [],
-          clickIdx: vRes.clickIdx
-        });
+        await executeCdpActions(tabId, portal, { somClickIdx: vRes.clickIdx });
         return processSingleJobTab(tabId, portal, {
           autoSubmit,
           onApprovalResolved,
@@ -403,8 +399,7 @@ export async function processSingleJobTab(
     const movedForward = subRes.ok && (
       subRes.pageState === PAGE_STATES.APPLIED_CONFIRMATION ||
       subRes.evidence?.urlChanged ||
-      subRes.evidence?.contentChanged ||
-      subRes.submitted
+      subRes.evidence?.contentChanged
     );
     if (movedForward) {
       await logApplication(portal, detail, matchScore, answers, 'applied', usage, activeReservationId);

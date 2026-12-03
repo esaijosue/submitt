@@ -122,6 +122,17 @@ export async function captureTabSom(tabId) {
   });
 }
 
+export async function executeCdpActions(tabId, portal, { answers = [], somClickIdx = null, clickType = null } = {}) {
+  return chrome.runtime.sendMessage({
+    type: MSG_TYPES.cdpExecuteActions,
+    tabId,
+    portal,
+    answers,
+    somClickIdx,
+    clickType
+  });
+}
+
 export function resetSessionState() {
   state.token = null;
   state.user = null;

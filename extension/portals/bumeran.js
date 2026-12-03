@@ -7,12 +7,12 @@ import {
   clickElementSafely,
   extractJobPostingJsonLd,
   findAccessibleActionButton,
+  findSubmitActionButton,
   getCookieValue,
   isDisabledByAncestor,
   isElementVisible,
   queryFirstVisible,
   selectJobByUrl,
-  submitPortalForm,
   walkUpDetailContainer
 } from './dom-helpers.js';
 import { extractSemanticFormFields, fillSemanticFormFields } from './generic-form.js';
@@ -218,6 +218,10 @@ export const bumeranModule = {
     };
   },
 
+  findApplyTarget(config) {
+    return findApplyButton(config);
+  },
+
   clickApply(config) {
     return clickElementSafely(findApplyButton(config), SP_COPY.portals.applyBtnMissing);
   },
@@ -249,12 +253,16 @@ export const bumeranModule = {
     return fillSemanticFormFields(answers);
   },
 
-  submitForm(config) {
+  findSubmitTarget(config) {
     const modalSubmit = queryFirstVisible('button[form="form-preguntas"][type="submit"], #form-preguntas button[type="submit"], [role="dialog"] button[type="submit"]');
-    if (modalSubmit) {
-      modalSubmit.click();
-      return { submitted: true };
-    }
-    return submitPortalForm(config?.selectors?.submitButton, /(enviar postulaci[oó]n|responder|postularme|confirmar|enviar)/i);
+    if (modalSubmit && !isDisabledByAncestor(modalSubmit)) return modalSubmit;
+    return findSubmitActionButton(config?.selectors?.submitButton, /(enviar postulaci[oó]n|responder|postularme|confirmar|enviar)/i);
+  },
+
+  submitForm(config) {
+    const target = this.findSubmitTarget(config);
+    if (!target) return { submitted: false, reason: SP_COPY.portals.submitBtnMissing };
+    target.click();
+    return { submitted: true };
   }
 };

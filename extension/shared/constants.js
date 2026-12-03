@@ -64,7 +64,10 @@ export const MSG_TYPES = {
   mountSom: 'MOUNT_SOM',
   unmountSom: 'UNMOUNT_SOM',
   executeSom: 'EXECUTE_SOM',
-  captureTabSom: 'CAPTURE_TAB_SOM'
+  captureTabSom: 'CAPTURE_TAB_SOM',
+  resolveActionTargets: 'RESOLVE_ACTION_TARGETS',
+  waitSettleEvidence: 'WAIT_SETTLE_EVIDENCE',
+  cdpExecuteActions: 'CDP_EXECUTE_ACTIONS'
 };
 
 export const BRIDGE_EVENTS = {

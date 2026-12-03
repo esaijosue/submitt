@@ -7,6 +7,7 @@ import {
   clickElementSafely,
   extractJobPostingJsonLd,
   findAccessibleActionButton,
+  findSubmitActionButton,
   isDisabledByAncestor,
   isElementVisible,
   queryFirstVisible,
@@ -249,6 +250,10 @@ export const computrabajoModule = {
     };
   },
 
+  findApplyTarget(config) {
+    return findApplyButton(config);
+  },
+
   clickApply(config) {
     return clickElementSafely(findApplyButton(config), SP_COPY.portals.applyBtnMissing);
   },
@@ -261,12 +266,9 @@ export const computrabajoModule = {
     return fillSemanticFormFields(answers);
   },
 
-  submitForm(config) {
+  findSubmitTarget(config) {
     const kqFinalBtn = queryFirstVisible('[data-apply-ac-kq], [form-apply-kq] [type="submit"], #popup-apply [type="submit"]');
-    if (kqFinalBtn && !isDisabledByAncestor(kqFinalBtn)) {
-      kqFinalBtn.click();
-      return { submitted: true };
-    }
+    if (kqFinalBtn && !isDisabledByAncestor(kqFinalBtn)) return kqFinalBtn;
 
     const applyBox = queryFirstVisible('[data-offers-grid-apply-container]:not(.hide), [form-apply-kq]');
     if (applyBox) {
@@ -284,18 +286,22 @@ export const computrabajoModule = {
               const rect = btn.getBoundingClientRect();
               return rect.width > 16 && rect.height > 16 && rect.width <= 180;
             });
-          if (chatSubmit) {
-            chatSubmit.click();
-            return { submitted: true };
-          }
+          if (chatSubmit) return chatSubmit;
           cur = cur.parentElement;
         }
       }
     }
 
-    return submitPortalForm(
+    return findSubmitActionButton(
       config?.selectors?.submitButton || '[data-apply-ac-kq], [form-apply-kq] [type="submit"], #popup-apply [type="submit"]',
       /(enviar|postular|confirmar|finalizar|siguiente|continuar)/i
     );
+  },
+
+  submitForm(config) {
+    const target = this.findSubmitTarget(config);
+    if (!target) return { submitted: false, reason: SP_COPY.portals.submitBtnMissing };
+    target.click();
+    return { submitted: true };
   }
 };

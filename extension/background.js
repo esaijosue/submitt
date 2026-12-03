@@ -288,6 +288,117 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return;
     }
 
+    if (msg.type === MSG_TYPES.cdpExecuteActions) {
+      const configs = await fetchPortalConfigs(false);
+      const portalConfig = msg.portal ? configs[msg.portal] : configs;
+      const resolved = await sendToTabSafe(msg.tabId, {
+        type: MSG_TYPES.resolveActionTargets,
+        portalConfig,
+        answers: msg.answers || [],
+        somClickIdx: msg.somClickIdx ?? null,
+        clickType: msg.clickType || null
+      });
+
+      if (!resolved?.ok) {
+        sendResponse({ ok: false, error: resolved?.error || SP_COPY.background.contentScriptError });
+        return;
+      }
+
+      if ((msg.clickType === 'submit' || msg.clickType === 'apply') && !resolved.clickTarget && msg.somClickIdx == null) {
+        sendResponse({
+          ok: false,
+          submitted: false,
+          clicked: false,
+          reason: msg.clickType === 'apply' ? SP_COPY.portals.applyBtnMissing : SP_COPY.portals.submitBtnMissing
+        });
+        return;
+      }
+
+      const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+      const clickAt = async (cdp, x, y, clickCount = 1) => {
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+        await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount });
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount });
+      };
+
+      const debuggee = { tabId: msg.tabId };
+      let cdpWorked = false;
+      try {
+        await chrome.debugger.detach(debuggee).catch(() => {});
+        await chrome.debugger.attach(debuggee, '1.3');
+        const cdp = (method, params = {}) => chrome.debugger.sendCommand(debuggee, method, params);
+
+        try {
+          for (const t of resolved.fillTargets || []) {
+            if (t.handledByDom) continue;
+            if (t.isCheckboxOrRadio) {
+              const want = t.type === 'radio' || t.role === 'radio' ||
+                t.value === true || String(t.value).toLowerCase() === 'true' || String(t.value).toLowerCase() === 'si';
+              if (t.type === 'radio' || t.role === 'radio' || Boolean(t.currentChecked) !== want) {
+                await clickAt(cdp, t.x, t.y, 1);
+                await sleepMs(45);
+              }
+              continue;
+            }
+            if (t.isTextEntry) {
+              await clickAt(cdp, t.x, t.y, 1);
+              await sleepMs(35);
+              await clickAt(cdp, t.x, t.y, 3);
+              await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
+              await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
+              await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+              await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+              await sleepMs(25);
+              await cdp('Input.insertText', { text: String(t.value) });
+              await sleepMs(55);
+            }
+          }
+
+          if (resolved.clickTarget && resolved.clickTarget.x > 0 && resolved.clickTarget.y > 0) {
+            await sleepMs(45);
+            await clickAt(cdp, resolved.clickTarget.x, resolved.clickTarget.y, 1);
+          }
+          cdpWorked = true;
+        } finally {
+          await chrome.debugger.detach(debuggee).catch(() => {});
+        }
+      } catch {
+        cdpWorked = false;
+      }
+
+      if (!cdpWorked) {
+        if (msg.somClickIdx !== null && msg.somClickIdx !== undefined || (msg.answers || []).some((a) => a.somIdx != null)) {
+          const fillActions = (msg.answers || []).filter((a) => a.somIdx != null).map((a) => ({ idx: Number(a.somIdx), value: a.value }));
+          const domRes = await sendToTabSafe(msg.tabId, {
+            type: MSG_TYPES.executeSom,
+            portalConfig,
+            fillActions,
+            clickIdx: msg.somClickIdx ?? null
+          });
+          sendResponse(domRes);
+          return;
+        }
+        await sendToTabSafe(msg.tabId, { type: MSG_TYPES.fillForm, portalConfig, answers: msg.answers || [] });
+        if (msg.clickType === 'apply') {
+          sendResponse(await sendToTabSafe(msg.tabId, { type: MSG_TYPES.clickApply, portalConfig }));
+          return;
+        }
+        if (msg.clickType === 'submit') {
+          sendResponse(await sendToTabSafe(msg.tabId, { type: MSG_TYPES.submitForm, portalConfig }));
+          return;
+        }
+      }
+
+      const settled = await sendToTabSafe(msg.tabId, {
+        type: MSG_TYPES.waitSettleEvidence,
+        portalConfig,
+        beforeDigest: resolved.beforeDigest,
+        clicked: Boolean(resolved.clickTarget)
+      });
+      sendResponse(settled);
+      return;
+    }
+
     if (msg.type === MSG_TYPES.tabCommand) {
       const configs = await fetchPortalConfigs(false);
       const portalConfig = msg.portal ? configs[msg.portal] : configs;

@@ -127,12 +127,29 @@ export function clickElementSafely(btn, missingReason = SP_COPY.portals.applyBtn
   return { clicked: true };
 }
 
-export function submitPortalForm(submitSelector, textRegex) {
-  let btn = queryFirstVisible(submitSelector);
-  if (btn && isDisabledByAncestor(btn)) btn = null;
-  if (!btn) {
-    btn = findAccessibleActionButton(textRegex);
+export function findSubmitActionButton(submitSelector, textRegex) {
+  if (submitSelector) {
+    for (const s of String(submitSelector).split(',')) {
+      const sel = s.trim();
+      if (!sel) continue;
+      try {
+        for (const el of queryAllDeep(sel)) {
+          if (!isElementVisible(el) || isDisabledByAncestor(el) || el.closest('header, nav')) continue;
+          const lbl = cleanText(el.getAttribute('aria-label') || el.innerText || el.textContent || el.value);
+          if (el.getAttribute('type') === 'submit' || (textRegex && textRegex.test(lbl)) || !textRegex) {
+            return el;
+          }
+        }
+      } catch {
+        // Ignorar selector inválido
+      }
+    }
   }
+  return textRegex ? findAccessibleActionButton(textRegex) : null;
+}
+
+export function submitPortalForm(submitSelector, textRegex) {
+  const btn = findSubmitActionButton(submitSelector, textRegex);
   if (!btn) return { submitted: false, reason: SP_COPY.portals.submitBtnMissing };
   btn.click();
   return { submitted: true };

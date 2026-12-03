@@ -250,3 +250,108 @@ export function executeSomActions({ fillActions = [], clickIdx = null } = {}) {
 
   return { filled, verified, clicked, clickedTag, beforeDigest };
 }
+
+function resolveFieldElement(ans) {
+  if (ans?.somIdx !== undefined && ans.somIdx !== null) {
+    const el = queryAllDeep(`[data-submitt-som="${CSS.escape(String(ans.somIdx))}"]`, document)[0];
+    if (el) return el;
+  }
+  if (ans?.fieldId) {
+    const radioGroup = queryAllDeep(`[data-submitt-group="${CSS.escape(String(ans.fieldId))}"]`, document);
+    if (radioGroup.length) {
+      const targetStr = cleanText(ans.value).toLowerCase();
+      const matchedRadio = radioGroup.find((r) => {
+        const lbl = cleanText(
+          (r.id ? document.querySelector(`label[for="${CSS.escape(r.id)}"]`)?.textContent : '') ||
+          r.closest('label')?.textContent ||
+          r.getAttribute('aria-label') ||
+          r.value
+        ).toLowerCase();
+        return String(r.value || '').toLowerCase() === targetStr || lbl === targetStr;
+      });
+      if (matchedRadio) return matchedRadio.closest('label') || matchedRadio;
+    }
+    const el = queryAllDeep(`[data-submitt-id="${CSS.escape(String(ans.fieldId))}"]`, document)[0];
+    if (el) return el;
+  }
+  return null;
+}
+
+function buildPointSpec(el, extra = {}) {
+  const rect = el.getBoundingClientRect();
+  if (rect.width < 4 || rect.height < 4) return null;
+  const tag = el.tagName.toLowerCase();
+  const type = (el.getAttribute('type') || '').toLowerCase();
+  const role = (el.getAttribute('role') || '').toLowerCase();
+  const isCheckboxOrRadio = type === 'checkbox' || type === 'radio' || role === 'radio' || role === 'checkbox' || role === 'switch';
+  const isDropdown = tag === 'select' || role === 'combobox' || el.getAttribute('aria-haspopup') === 'listbox';
+  const isTextEntry = !isCheckboxOrRadio && !isDropdown && (tag === 'input' || tag === 'textarea' || el.isContentEditable);
+
+  return {
+    ...extra,
+    tag,
+    type,
+    role,
+    isCheckboxOrRadio,
+    isDropdown,
+    isTextEntry,
+    x: Math.round(rect.left + rect.width / 2),
+    y: Math.round(rect.top + rect.height / 2),
+    currentChecked: isCheckboxOrRadio ? Boolean(el.checked) : undefined
+  };
+}
+
+export async function resolveCdpTargets({ answers = [], somClickIdx = null, clickElement = null } = {}) {
+  const beforeDigest = captureSomPageDigest();
+  const rawTargets = [];
+
+  for (const ans of answers || []) {
+    if (ans?.value === null || ans?.value === undefined || ans.value === '') continue;
+    const el = resolveFieldElement(ans);
+    if (!el || !isElementVisible(el) || isDisabledByAncestor(el)) continue;
+    el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
+    rawTargets.push({ el, ans });
+  }
+
+  let clickEl = clickElement || null;
+  if (!clickEl && somClickIdx !== null && somClickIdx !== undefined) {
+    clickEl = queryAllDeep(`[data-submitt-som="${CSS.escape(String(somClickIdx))}"]`, document)[0] || null;
+  }
+  if (clickEl && isElementVisible(clickEl) && !isDisabledByAncestor(clickEl)) {
+    clickEl.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
+  } else {
+    clickEl = null;
+  }
+
+  await new Promise((r) => window.requestAnimationFrame(() => setTimeout(r, 40)));
+
+  const fillTargets = [];
+  for (const { el, ans } of rawTargets) {
+    const spec = buildPointSpec(el, {
+      fieldId: ans.fieldId || null,
+      somIdx: ans.somIdx ?? null,
+      value: ans.value
+    });
+    if (!spec) continue;
+    if (spec.isDropdown) {
+      if (spec.tag === 'select') {
+        const targetStr = String(ans.value).toLowerCase();
+        const opt = [...el.options].find((o) => o.value.toLowerCase() === targetStr || cleanText(o.textContent).toLowerCase() === targetStr);
+        if (opt) setNativeValue(el, opt.value);
+      } else {
+        fillAriaCombobox(el, String(ans.value));
+      }
+      spec.handledByDom = true;
+    }
+    fillTargets.push(spec);
+  }
+
+  const clickTarget = clickEl
+    ? buildPointSpec(clickEl, {
+        somIdx: somClickIdx,
+        text: cleanText(clickEl.innerText || clickEl.textContent || clickEl.getAttribute('aria-label') || '').slice(0, 60)
+      })
+    : null;
+
+  return { fillTargets, clickTarget, beforeDigest };
+}

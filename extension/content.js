@@ -226,6 +226,55 @@
         return;
       }
 
+      if (msg.type === MSG_TYPES.resolveActionTargets) {
+        let clickElement = null;
+        if (msg.clickType === 'submit') {
+          clickElement = mod.findSubmitTarget ? mod.findSubmitTarget(config) : null;
+        } else if (msg.clickType === 'apply') {
+          clickElement = mod.findApplyTarget ? mod.findApplyTarget(config) : null;
+        }
+        const resolved = await visionSom.resolveCdpTargets({
+          answers: msg.answers || [],
+          somClickIdx: msg.somClickIdx ?? null,
+          clickElement
+        });
+        sendResponse({ ok: true, ...resolved });
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.waitSettleEvidence) {
+        visionSom.unmountSomOverlay(true);
+        const beforeDigest = msg.beforeDigest || visionSom.captureSomPageDigest();
+        if (msg.clicked) {
+          await waitForDomSettlement(() => {
+            const st = mod.detectPageState(config);
+            if ([PAGE_STATES.APPLIED_CONFIRMATION, PAGE_STATES.LOGIN_REQUIRED, PAGE_STATES.CAPTCHA].includes(st)) {
+              return true;
+            }
+            const cur = visionSom.captureSomPageDigest();
+            return cur.url !== beforeDigest.url || cur.bodySnippet !== beforeDigest.bodySnippet;
+          }, 2200);
+        }
+        const afterDigest = visionSom.captureSomPageDigest();
+        const pageState = mod.detectPageState(config);
+        const detail = mod.extractJobDetail(config);
+        const fields = pageState === PAGE_STATES.APPLY_FORM ? mod.extractFormFields(config) : [];
+        sendResponse({
+          ok: true,
+          clicked: Boolean(msg.clicked),
+          submitted: Boolean(msg.clicked),
+          evidence: {
+            urlChanged: afterDigest.url !== beforeDigest.url,
+            contentChanged: afterDigest.bodySnippet !== beforeDigest.bodySnippet
+          },
+          afterDigest,
+          pageState,
+          detail,
+          fields
+        });
+        return;
+      }
+
       sendResponse({ ok: false, error: SP_COPY.background.unknownMessage });
     })().catch(async (err) => {
       const deps = await getDeps().catch(() => null);

@@ -60,7 +60,7 @@ export function defaultPlans() {
   ];
 }
 
-export const DEFAULT_PORTAL_VERSION = 2;
+export const DEFAULT_PORTAL_VERSION = 3;
 
 export function defaultPortalConfigs(now = new Date().toISOString()) {
   return {
@@ -95,7 +95,7 @@ export function defaultPortalConfigs(now = new Date().toISOString()) {
         jobDescription: '#ficha-detalle, #section-detalle, #descripcion-aviso, [data-testid="job-description"]',
         applyButton: '#section-postular-bar button, #pre-postular-bar button, button[data-testid="apply-button"], button#postularme',
         applyButtonTextMatch: ['postularme', 'postular', 'enviar postulación'],
-        submitButton: 'button[form="form-preguntas"][type="submit"], #form-preguntas button[type="submit"], #section-postular-bar button, button[type="submit"]',
+        submitButton: 'button[form="form-preguntas"][type="submit"], #form-preguntas button[type="submit"], [role="dialog"] button[type="submit"]',
         captchaIndicators: '.cf-turnstile, iframe[src*="challenges.cloudflare.com"], iframe[src*="recaptcha"]'
       }
     }
