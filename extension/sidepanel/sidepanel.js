@@ -1,5 +1,6 @@
 import { LIMITS, MSG_TYPES, PAGE_STATES, PORTALS } from '../shared/constants.js';
 import { SP_COPY } from '../shared/copy.es.js';
+import { ApiError } from '../shared/api.js';
 import { escapeHtml } from '../shared/dom-utils.js';
 import { els, sendTabCommand, state } from './state.js';
 import { applyThemeUI, initSidepanelTheme } from './theme.js';
@@ -140,9 +141,11 @@ async function runAction(mode) {
       await processSingleJobTab(state.activeTab.id, portalMeta.id, { autoSubmit: false });
     }
   } catch (err) {
+    const isNetworkErr = !(err instanceof ApiError) && err instanceof TypeError;
+    const message = isNetworkErr ? SP_COPY.offline.body(state.apiBase) : (err?.message || SP_COPY.apply.actionFailedTitle);
     appendFeedCard({
       title: SP_COPY.apply.actionFailedTitle,
-      bodyHtml: `<p class="small">${escapeHtml(err.message)}</p>`,
+      bodyHtml: `<p class="small">${escapeHtml(message)}</p>`,
       tone: 'error'
     });
   } finally {

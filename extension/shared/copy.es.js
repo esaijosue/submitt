@@ -11,6 +11,13 @@ export const SP_COPY = {
     loginHeading: 'Entra a tu cuenta',
     registerHeading: 'Crea tu cuenta'
   },
+  offline: {
+    title: 'Sin conexión con Submitt',
+    body: (apiBase) => `No se pudo conectar al servidor en ${apiBase}. Verifica que esté encendido e intenta de nuevo.`,
+    retrying: 'Conectando...',
+    retryBtn: 'Reintentar conexión',
+    logoutBtn: 'Cerrar sesión'
+  },
   cv: {
     uploadingTitle: 'Subiendo y analizando CV...',
     idleTitle: 'Elegir archivo PDF',

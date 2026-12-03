@@ -2,9 +2,14 @@ import { DEFAULT_API_BASE, MSG_TYPES } from '../shared/constants.js';
 
 export const els = {
   authView: document.getElementById('authView'),
+  offlineView: document.getElementById('offlineView'),
   onboardingView: document.getElementById('onboardingView'),
   settingsView: document.getElementById('settingsView'),
   workspaceView: document.getElementById('workspaceView'),
+
+  offlineDesc: document.getElementById('offlineDesc'),
+  offlineRetryBtn: document.getElementById('offlineRetryBtn'),
+  offlineLogoutBtn: document.getElementById('offlineLogoutBtn'),
 
   portalBadge: document.getElementById('portalBadge'),
   portalLogoImg: document.getElementById('portalLogoImg'),
@@ -86,6 +91,7 @@ export const state = {
 
 export function showView(name) {
   els.authView.classList.toggle('hidden', name !== 'auth');
+  els.offlineView?.classList.toggle('hidden', name !== 'offline');
   els.onboardingView.classList.toggle('hidden', name !== 'onboarding');
   els.settingsView.classList.toggle('hidden', name !== 'settings');
   els.workspaceView.classList.toggle('hidden', name !== 'workspace');

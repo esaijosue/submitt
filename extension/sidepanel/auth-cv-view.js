@@ -110,10 +110,26 @@ export function createSessionController({ onRefreshTabState }) {
         showView('auth');
         return;
       }
+      if (!(err instanceof ApiError)) {
+        els.creditsPill.classList.add('hidden');
+        if (els.offlineDesc) {
+          els.offlineDesc.textContent = SP_COPY.offline.body(state.apiBase);
+        }
+        showView('offline');
+        return;
+      }
       showView('auth');
       els.authError.textContent = err.message;
       els.authError.classList.remove('hidden');
     }
+  }
+
+  async function performLogout() {
+    state.sessionSeq += 1;
+    await chrome.runtime.sendMessage({ type: MSG_TYPES.clearAuth, propagateWeb: true }).catch(() => {});
+    await chrome.storage.local.remove([STORAGE_KEYS.authToken]);
+    resetSessionState();
+    showView('auth');
   }
 
   async function submitAuth(endpoint) {
@@ -129,7 +145,7 @@ export function createSessionController({ onRefreshTabState }) {
       await chrome.storage.local.set({ [STORAGE_KEYS.authToken]: data.token });
       await loadSession({ skipWebPull: true });
     } catch (err) {
-      els.authError.textContent = err.message;
+      els.authError.textContent = err instanceof ApiError ? err.message : SP_COPY.offline.body(state.apiBase);
       els.authError.classList.remove('hidden');
     }
   }
@@ -178,12 +194,19 @@ export function createSessionController({ onRefreshTabState }) {
     els.reuploadCvBtn.addEventListener('click', () => showView('onboarding'));
     els.cancelOnboardingBtn?.addEventListener('click', () => showView('workspace'));
 
-    els.spLogoutBtn.addEventListener('click', async () => {
-      state.sessionSeq += 1;
-      await chrome.runtime.sendMessage({ type: MSG_TYPES.clearAuth, propagateWeb: true }).catch(() => {});
-      await chrome.storage.local.remove([STORAGE_KEYS.authToken]);
-      resetSessionState();
-      showView('auth');
+    els.spLogoutBtn.addEventListener('click', performLogout);
+    els.offlineLogoutBtn?.addEventListener('click', performLogout);
+
+    els.offlineRetryBtn?.addEventListener('click', async () => {
+      if (els.offlineRetryBtn.disabled) return;
+      els.offlineRetryBtn.disabled = true;
+      els.offlineRetryBtn.textContent = SP_COPY.offline.retrying;
+      try {
+        await loadSession({ skipWebPull: true });
+      } finally {
+        els.offlineRetryBtn.disabled = false;
+        els.offlineRetryBtn.textContent = SP_COPY.offline.retryBtn;
+      }
     });
 
     els.cvFileInput.addEventListener('change', async (e) => {

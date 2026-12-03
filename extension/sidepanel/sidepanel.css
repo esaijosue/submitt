@@ -602,3 +602,11 @@ input:focus, textarea:focus {
   padding: 6px 8px;
   margin: 6px 0;
 }
+
+.offline-panel {
+  text-align: center;
+}
+
+.offline-desc {
+  margin: 0 0 16px;
+}
