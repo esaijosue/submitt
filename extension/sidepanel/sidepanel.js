@@ -49,6 +49,8 @@ async function refreshActiveTabState() {
     els.noPortalState.classList.remove('hidden');
     els.jobCard.classList.add('hidden');
     els.batchCard.classList.add('hidden');
+    els.reviewCheckRow?.classList.add('hidden');
+    els.contextSyncBtn?.classList.add('hidden');
     els.applyCurrentBtn.classList.add('hidden');
     return;
   }
@@ -80,23 +82,44 @@ async function refreshActiveTabState() {
       searchCount
     };
 
+    const pageKind = digest.pageKind || 'portal_browse';
     const heading = digest.heading || '';
     const subParts = [digest.company, digest.location, digest.salary].filter(Boolean);
     const subLabel = subParts.join(' · ');
-    if (digest.alreadyApplied) {
+
+    if (pageKind === 'candidate_cv') {
+      showContextBanner(
+        SP_COPY.tabState.portalProfileLabel,
+        SP_COPY.tabState.portalProfileTitle(portalMeta.label),
+        SP_COPY.tabState.portalProfileSub
+      );
+      els.reviewCheckRow?.classList.add('hidden');
+      els.applyCurrentBtn.classList.add('hidden');
+      els.contextSyncBtn?.classList.remove('hidden');
+    } else if (pageKind === 'job_offer' && digest.alreadyApplied) {
       showContextBanner(
         SP_COPY.tabState.alreadyAppliedLabel,
         heading || SP_COPY.tabState.defaultJobTitle,
         subLabel || SP_COPY.tabState.alreadyAppliedSub
       );
+      els.reviewCheckRow?.classList.add('hidden');
       els.applyCurrentBtn.classList.add('hidden');
-    } else if (heading) {
+      els.contextSyncBtn?.classList.add('hidden');
+    } else if (pageKind === 'job_offer' && heading) {
       showContextBanner(SP_COPY.tabState.selectedJobLabel, heading, subLabel);
+      els.reviewCheckRow?.classList.remove('hidden');
       els.applyCurrentBtn.textContent = SP_COPY.apply.agentBtn;
       els.applyCurrentBtn.classList.remove('hidden');
+      els.contextSyncBtn?.classList.add('hidden');
     } else {
-      showContextBanner(SP_COPY.tabState.readyLabel, SP_COPY.tabState.readyTitle, '');
+      showContextBanner(
+        SP_COPY.tabState.readyLabel,
+        SP_COPY.tabState.readyTitle,
+        searchCount > 1 ? SP_COPY.tabState.readySearchSub : SP_COPY.tabState.readyBrowseSub
+      );
+      els.reviewCheckRow?.classList.add('hidden');
       els.applyCurrentBtn.classList.add('hidden');
+      els.contextSyncBtn?.classList.add('hidden');
     }
     els.matchBadge.classList.add('hidden');
 
@@ -112,6 +135,8 @@ async function refreshActiveTabState() {
   } catch {
     if (mySeq !== state.refreshSeq) return;
     els.batchCard.classList.add('hidden');
+    els.reviewCheckRow?.classList.add('hidden');
+    els.contextSyncBtn?.classList.add('hidden');
     els.applyCurrentBtn.classList.add('hidden');
     showContextBanner(SP_COPY.tabState.reloadLabel, SP_COPY.tabState.reloadTitle, SP_COPY.tabState.reloadSub);
   }

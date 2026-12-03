@@ -463,11 +463,43 @@ function normalizeOfferUrl(rawUrl) {
 }
 
 function extractSelectedOfferMeta() {
+  const pathname = window.location.pathname || '';
+  const hostname = window.location.hostname || '';
+  const rawH1 = cleanText(document.querySelector('h1')?.textContent || '');
+  const isCandidateHost = /^candidato\./i.test(hostname);
+  const isCvPath = /\/(candidate\/cv|curriculum|mi-cv|postulantes\/curriculum|perfil|profile)(\/|$)/i.test(pathname)
+    || /^mi\s+curr[ií]culum$/i.test(rawH1);
+  const isNonOfferPortalArea = isCandidateHost
+    || /\/(candidate|mi-area|mis-postulaciones|mis-alertas|favoritos|notificaciones|evaluaciones|test|postulantes|cuenta)(\/|$)/i.test(pathname)
+    || /^(mi\s+[áa]rea|mis\s+postulaciones|mis\s+alertas|mis\s+favoritos|test\s+y\s+evaluaciones)$/i.test(rawH1);
+
+  if (isCvPath) {
+    return {
+      pageKind: 'candidate_cv',
+      heading: '',
+      company: '',
+      location: '',
+      salary: '',
+      alreadyApplied: false
+    };
+  }
+
+  if (isNonOfferPortalArea && !/\/(ofertas?-de-trabajo|empleos)\//i.test(pathname)) {
+    return {
+      pageKind: 'portal_dashboard',
+      heading: '',
+      company: '',
+      location: '',
+      salary: '',
+      alreadyApplied: false
+    };
+  }
+
   const isIgnoredHeading = (txt) => (
     !txt
     || /^\d+\s+(ofertas?|empleos?|vacantes?|avisos?|resultados?)\b/i.test(txt)
     || /^(empleos?|ofertas)\s+de\b/i.test(txt)
-    || /^(preguntas de selecci[oó]n|ofertas similares|¡?te postulaste)/i.test(txt)
+    || /^(preguntas de selecci[oó]n|ofertas similares|¡?te postulaste|mi\s+curr[ií]culum|mi\s+[áa]rea|mis\s+postulaciones)/i.test(txt)
   );
   const stripTrailingBadges = (txt) => (
     txt.replace(/(?:\s+(?:Postulado|Vista|Nuevo|Empleo destacado))+\s*$/gi, '').trim()
@@ -506,6 +538,21 @@ function extractSelectedOfferMeta() {
         break;
       }
     }
+  }
+
+  const isOfferUrl = /^[0-9a-f]{16,}$/i.test(hashId)
+    || /\/(ofertas?-de-trabajo|oferta-de-trabajo|empleos\/[a-z0-9-]+\d)/i.test(`${pathname}${window.location.search}`)
+    || Boolean(detailRoot && cleanText(detailRoot.innerText || '').length > 60);
+
+  if (!heading || !isOfferUrl) {
+    return {
+      pageKind: 'portal_browse',
+      heading: '',
+      company: '',
+      location: '',
+      salary: '',
+      alreadyApplied: false
+    };
   }
 
   let company = '';
@@ -554,7 +601,7 @@ function extractSelectedOfferMeta() {
     || /(¡?\s*te postulaste correctamente|ya te has postulado|ya postulaste a esta)/i.test(rawDetailText)
   );
 
-  return { heading, company, location, salary, alreadyApplied };
+  return { pageKind: 'job_offer', heading, company, location, salary, alreadyApplied };
 }
 
 export function getLightweightDigest() {
@@ -575,6 +622,7 @@ export function getLightweightDigest() {
     url: normalizeOfferUrl(window.location.href),
     fullUrl: window.location.href,
     title: cleanText(document.title).slice(0, 140),
+    pageKind: selectedMeta.pageKind || 'portal_browse',
     heading: selectedMeta.heading,
     company: selectedMeta.company,
     location: selectedMeta.location,

@@ -1,11 +1,13 @@
 <!doctype html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Submitt</title>
   <link rel="stylesheet" href="sidepanel.css" />
 </head>
+
 <body>
   <div class="app-shell">
     <header class="topbar">
@@ -18,13 +20,22 @@
       </div>
       <div class="topbar-meta">
         <button id="refreshTabBtn" class="icon-btn hidden" title="Actualizar" aria-label="Actualizar">
-          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <path d="M21 3v6h-6" />
+          </svg>
         </button>
         <button id="toggleSettingsBtn" class="icon-btn hidden" title="Ajustes" aria-label="Ajustes">
-          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.11H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.11H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
         </button>
         <button id="openWebBtn" class="icon-btn" title="Mi Cuenta" aria-label="Mi Cuenta">
-          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+          </svg>
         </button>
       </div>
     </header>
@@ -85,14 +96,20 @@
 
         <label class="dropzone" id="cvDropzone">
           <input type="file" id="cvFileInput" accept=".pdf,application/pdf" hidden />
-          <svg id="cvDropIcon" class="svg-icon dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <svg id="cvDropIcon" class="svg-icon dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.8">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
           <span id="cvDropSpinner" class="spinner dropzone-spinner hidden"></span>
           <span id="cvDropTitle" class="dropzone-title">Elegir archivo PDF</span>
           <span id="cvDropSub" class="dropzone-sub">Solo formato PDF · Máx. 5 MB</span>
         </label>
 
         <p id="cvStatus" class="status-banner hidden"></p>
-        <button id="syncPortalOnboardingBtn" type="button" class="btn btn-secondary full save-btn-offset">Importar datos del portal abierto</button>
+        <button id="syncPortalOnboardingBtn" type="button" class="btn btn-secondary full save-btn-offset">Importar datos
+          del portal abierto</button>
         <button id="cancelOnboardingBtn" type="button" class="btn btn-ghost full hidden">Volver</button>
       </section>
     </main>
@@ -148,7 +165,7 @@
         </div>
         <label class="field">
           <span>Incluir palabras (opcional)</span>
-          <input type="text" id="prefRequired" placeholder="hse, ssoma, seguridad" />
+          <input type="text" id="prefRequired" placeholder="ej. contabilidad, ventas, remoto" />
         </label>
         <label class="field">
           <span>Excluir palabras</span>
@@ -167,10 +184,12 @@
         <h2 class="serif-title empty-title">Abre un portal de empleo</h2>
         <p class="muted small empty-sub">Inicia sesión en tu portal y selecciona una oferta.</p>
         <div class="stack empty-actions">
-          <a class="btn btn-portal full" href="https://pe.computrabajo.com/empleos-en-lima" target="_blank" rel="noreferrer">
+          <a class="btn btn-portal full" href="https://pe.computrabajo.com/empleos-en-lima" target="_blank"
+            rel="noreferrer">
             <img src="../icons/portals/computrabajo.svg" alt="Computrabajo" class="portal-btn-logo" />
           </a>
-          <a class="btn btn-portal full" href="https://www.bumeran.com.pe/empleos.html" target="_blank" rel="noreferrer">
+          <a class="btn btn-portal full" href="https://www.bumeran.com.pe/empleos.html" target="_blank"
+            rel="noreferrer">
             <img src="../icons/portals/bumeran.svg" alt="Bumeran" class="portal-btn-logo" />
           </a>
         </div>
@@ -186,11 +205,12 @@
           <div id="matchBadge" class="match-badge hidden">--%</div>
         </div>
 
-        <label class="check-row">
+        <label id="reviewCheckRow" class="check-row hidden">
           <input type="checkbox" id="batchAutoSendCheck" checked />
           <span>Revisar antes de enviar</span>
         </label>
 
+        <button id="contextSyncBtn" type="button" class="btn btn-secondary full hidden">Sincronizar con Submitt</button>
         <button id="applyCurrentBtn" class="btn btn-primary full hidden">Postular a este aviso</button>
         <div id="runControlsRow" class="run-controls hidden">
           <button id="pauseRunBtn" type="button" class="btn btn-secondary flex-1">Pausar</button>
@@ -207,7 +227,7 @@
           <button id="stopRunBtn" class="btn btn-ghost btn-sm hidden">Detener</button>
         </div>
         <p id="batchSub" class="muted small">Postula una por una solo a los avisos compatibles con tu CV.</p>
-        <button id="runListBtn" class="btn btn-secondary full">Postular automáticamente</button>
+        <button id="runListBtn" class="btn btn-secondary full">Postular en lote</button>
       </section>
 
       <section id="feedContainer" class="feed"></section>
@@ -216,4 +236,5 @@
 
   <script type="module" src="sidepanel.js"></script>
 </body>
+
 </html>

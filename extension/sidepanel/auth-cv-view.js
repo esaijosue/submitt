@@ -223,19 +223,45 @@ export function createSessionController({ onRefreshTabState }) {
           statusBanner.className = 'status-banner ok';
         }
         setTimeout(() => {
-          showView('workspace');
-          onRefreshTabState();
+          if (statusBanner) {
+            showView('workspace');
+            onRefreshTabState();
+          }
         }, 700);
       } catch (err) {
         if (statusBanner) {
           statusBanner.textContent = err.message;
           statusBanner.className = 'status-banner err';
+        } else {
+          throw err;
         }
       }
     }
 
     els.syncPortalOnboardingBtn?.addEventListener('click', () => handlePortalProfileSync(els.cvStatus));
     els.syncPortalSettingsBtn?.addEventListener('click', () => handlePortalProfileSync(els.syncPortalSettingsMsg));
+    els.contextSyncBtn?.addEventListener('click', async () => {
+      if (els.contextSyncBtn.disabled) return;
+      els.contextSyncBtn.disabled = true;
+      els.contextSyncBtn.textContent = SP_COPY.apply.syncPortalRunning;
+      try {
+        await handlePortalProfileSync(null);
+        appendFeedCard({
+          title: SP_COPY.tabState.portalSyncDoneTitle,
+          bodyHtml: `<p class="small">${escapeHtml(SP_COPY.tabState.portalSyncDoneBody)}</p>`,
+          tone: 'ok'
+        });
+      } catch (err) {
+        appendFeedCard({
+          title: SP_COPY.apply.actionFailedTitle,
+          bodyHtml: `<p class="small">${escapeHtml(err?.message || SP_COPY.apply.readError)}</p>`,
+          tone: 'error'
+        });
+      } finally {
+        els.contextSyncBtn.disabled = false;
+        els.contextSyncBtn.textContent = SP_COPY.tabState.portalSyncBtn;
+      }
+    });
 
     els.spLogoutBtn.addEventListener('click', performLogout);
     els.offlineLogoutBtn?.addEventListener('click', performLogout);
