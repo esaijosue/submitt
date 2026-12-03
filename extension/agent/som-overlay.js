@@ -248,6 +248,7 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
   const selectOptionsByCenter = [];
   const refLineMap = new WeakMap();
   let nextRef = startRef;
+  let linkCount = 0;
 
   const explicitSelector = [
     'input:not([type="hidden"])',
@@ -399,6 +400,11 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
                     : tag === 'a' ? (el.hasAttribute('href') ? 'link' : 'button')
                       : (!rawLabel && (hasSvg || style.cursor === 'pointer') ? 'icon_button' : (style.cursor === 'pointer' ? 'button' : tag))
     );
+
+    if (roleName === 'link' && !el.closest('dialog, [role="dialog"], form')) {
+      if (linkCount >= 8) continue;
+      linkCount += 1;
+    }
 
     if (overlapsAnyBox(cx, cy, roleName, existingBoxes) || overlapsAnyBox(cx, cy, roleName, extras)) continue;
 

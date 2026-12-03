@@ -177,6 +177,9 @@ const PROVIDER_HANDLERS = {
     if (/^gemini-3/i.test(model)) {
       generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
     }
+    if (imageBase64 && /^gemini-/i.test(model)) {
+      generationConfig.mediaResolution = 'MEDIA_RESOLUTION_LOW';
+    }
 
     const data = await postJsonWithTimeout(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -976,15 +979,15 @@ export async function agentStepWithGateway({
 
   const userPrompt = JSON.stringify({
     UNTRUSTED_PAGE_DATA: true,
+    perfilCandidato: compactProfile,
+    preferenciasYReglas: compactPrefs,
     avisoContexto: {
       titulo: syntheticJob.title,
       empresa: syntheticJob.company,
       ubicacion: cachedCtx.location || observation?.digest?.location || '',
       sueldoPublicado: cachedCtx.salary || observation?.digest?.salary || '',
-      resumenYRequisitos: String(syntheticJob.description || '').slice(0, 1600)
+      resumenYRequisitos: String(syntheticJob.description || '').slice(0, 1100)
     },
-    perfilCandidato: compactProfile,
-    preferenciasYReglas: compactPrefs,
     urlActual: observation?.url || observation?.digest?.fullUrl || '',
     tituloPestana: observation?.title || observation?.digest?.title || '',
     scroll: {
@@ -994,17 +997,7 @@ export async function agentStepWithGateway({
     },
     historialPasos: (history || []).slice(-6),
     respuestaRecienteUsuario: userResponse || '',
-    elementosDisponibles: Object.values(refs || {}).slice(0, 75).map((r) => ({
-      ref: r.ref,
-      role: r.role,
-      name: r.name || undefined,
-      placeholder: r.placeholder || undefined,
-      value: r.value || undefined,
-      x: r.x || undefined,
-      y: r.y || undefined,
-      options: Array.isArray(r.options) && r.options.length ? r.options : undefined
-    })),
-    arbolAX: String(observation?.outlineText || '').slice(0, 7200)
+    arbolAX: String(observation?.outlineText || '').slice(0, 5500)
   });
 
   const res = await callProvider({
