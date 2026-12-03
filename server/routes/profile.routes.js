@@ -227,13 +227,25 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, cv
       runtimeConfig: config
     });
 
+    const prevPrefs = existing.preferences || buildDefaultPreferences(config);
     const nextStructured = sanitizeProfilePatch(existing.structured || {}, profilePatch);
     const prefUpdate = {
-      ...(preferencesPatch.district && !existing.preferences?.district ? { district: preferencesPatch.district } : {}),
-      ...(preferencesPatch.driverLicense && !existing.preferences?.driverLicense ? { driverLicense: preferencesPatch.driverLicense } : {}),
-      ...(preferencesPatch.expectedSalaryPen && !existing.preferences?.expectedSalaryPen ? { expectedSalaryPen: preferencesPatch.expectedSalaryPen } : {})
+      ...(preferencesPatch.district && !prevPrefs.district ? { district: preferencesPatch.district } : {}),
+      ...(preferencesPatch.driverLicense && !prevPrefs.driverLicense ? { driverLicense: preferencesPatch.driverLicense } : {}),
+      ...(preferencesPatch.expectedSalaryPen && !prevPrefs.expectedSalaryPen ? { expectedSalaryPen: preferencesPatch.expectedSalaryPen } : {})
     };
-    const nextPrefs = sanitizePrefsPatch(existing.preferences || buildDefaultPreferences(config), prefUpdate);
+    const nextPrefs = sanitizePrefsPatch(prevPrefs, prefUpdate);
+
+    const keptNotes = [];
+    if (preferencesPatch.expectedSalaryPen && prevPrefs.expectedSalaryPen && Number(preferencesPatch.expectedSalaryPen) !== Number(prevPrefs.expectedSalaryPen)) {
+      keptNotes.push(`sueldo S/ ${prevPrefs.expectedSalaryPen} (en portal: S/ ${preferencesPatch.expectedSalaryPen})`);
+    }
+    if (preferencesPatch.district && prevPrefs.district && preferencesPatch.district.toLowerCase() !== prevPrefs.district.toLowerCase()) {
+      keptNotes.push(`ciudad ${prevPrefs.district} (en portal: ${preferencesPatch.district})`);
+    }
+    const syncNote = keptNotes.length
+      ? `Se mantiene tu ${keptNotes.join(' y ')} de Submitt.`
+      : '';
 
     const saved = await repo.upsertProfile(user.id, {
       fileName: existing.fileName || `${portalName}-perfil`,
@@ -247,6 +259,7 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, cv
     sendJson(req, res, 200, {
       profile: saved.structured,
       preferences: saved.preferences,
+      syncNote,
       usage
     }, config);
     return true;

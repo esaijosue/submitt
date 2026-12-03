@@ -601,10 +601,18 @@ function extractSelectedOfferMeta() {
     || /(¡?\s*te postulaste correctamente|ya te has postulado|ya postulaste a esta)/i.test(rawDetailText)
   );
 
-  return { pageKind: 'job_offer', heading, company, location, salary, alreadyApplied };
+  return {
+    pageKind: 'job_offer',
+    heading,
+    company,
+    location,
+    salary,
+    alreadyApplied,
+    jobSummary: rawDetailText.slice(0, 1600)
+  };
 }
 
-export function getLightweightDigest() {
+export function getLightweightDigest({ includeFullText = false } = {}) {
   let bodyText = cleanText(document.body?.innerText || '');
   for (const iframe of document.querySelectorAll('iframe')) {
     try {
@@ -628,9 +636,11 @@ export function getLightweightDigest() {
     location: selectedMeta.location,
     salary: selectedMeta.salary,
     alreadyApplied: selectedMeta.alreadyApplied,
+    jobSummary: selectedMeta.jobSummary || '',
     textLength: bodyText.length,
     textHash: `${fnv1aHash(bodyText)}:${bodyText.length}`,
     textDigest: `${bodyText.slice(0, 700)}\n...\n${bodyText.slice(-1200)}`.slice(0, 1950),
+    ...(includeFullText ? { fullText: bodyText.slice(0, 7500) } : {}),
     scrollY: Math.round(window.scrollY),
     innerHeight: Math.round(window.innerHeight),
     scrollHeight: Math.round(document.documentElement?.scrollHeight || document.body?.scrollHeight || 0),

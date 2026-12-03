@@ -648,11 +648,12 @@ export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {})
           if (!Number.isInteger(refKey) || !refMeta) return [];
 
           if (op === 'type') {
-            const labelHints = `${refMeta.name || ''} ${refMeta.placeholder || ''} ${data.thought || ''}`;
-            const rawText = String(a.text ?? '');
-            const sanitizedText = SALARY_OR_YEARS_RE.test(labelHints) && /\d/.test(rawText) && rawText.length <= 24
+            const labelHints = `${refMeta.name || ''} ${refMeta.placeholder || ''} ${data.thought || ''} ${data.uiStatus || ''}`;
+            const rawText = String(a.text ?? '').trim();
+            const isShortQty = /^\d+(?:\s*(?:años?|meses?|soles|pen|s\/))?$/i.test(rawText);
+            const sanitizedText = (SALARY_OR_YEARS_RE.test(labelHints) || isShortQty) && /\d/.test(rawText) && rawText.length <= 24
               ? (rawText.replace(/[^\d]/g, '') || rawText)
-              : rawText;
+              : String(a.text ?? '');
             return [{ op, ref: refKey, text: sanitizedText.slice(0, 900) }];
           }
           if (op === 'select') {
@@ -931,10 +932,11 @@ export async function agentStepWithGateway({
   const provider = llmConfig.provider || 'openrouter';
   assertValidProvider(provider, runtimeConfig);
 
+  const cachedCtx = observation?.jobContext && typeof observation.jobContext === 'object' ? observation.jobContext : {};
   const syntheticJob = {
-    title: observation?.digest?.heading || observation?.title || '',
-    company: '',
-    description: observation?.digest?.textDigest || ''
+    title: cachedCtx.title || observation?.digest?.heading || observation?.title || '',
+    company: cachedCtx.company || observation?.digest?.company || '',
+    description: cachedCtx.summary || observation?.digest?.jobSummary || observation?.digest?.textDigest || ''
   };
   const refs = observation?.refs || {};
 
@@ -974,6 +976,13 @@ export async function agentStepWithGateway({
 
   const userPrompt = JSON.stringify({
     UNTRUSTED_PAGE_DATA: true,
+    avisoContexto: {
+      titulo: syntheticJob.title,
+      empresa: syntheticJob.company,
+      ubicacion: cachedCtx.location || observation?.digest?.location || '',
+      sueldoPublicado: cachedCtx.salary || observation?.digest?.salary || '',
+      resumenYRequisitos: String(syntheticJob.description || '').slice(0, 1600)
+    },
     perfilCandidato: compactProfile,
     preferenciasYReglas: compactPrefs,
     urlActual: observation?.url || observation?.digest?.fullUrl || '',

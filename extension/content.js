@@ -63,7 +63,7 @@
           ok: true,
           innerWidth: window.innerWidth,
           innerHeight: window.innerHeight,
-          digest: somOverlay.getLightweightDigest()
+          digest: somOverlay.getLightweightDigest({ includeFullText: Boolean(msg.includeFullText) })
         });
         return;
       }

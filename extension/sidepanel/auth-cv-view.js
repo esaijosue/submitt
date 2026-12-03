@@ -209,8 +209,8 @@ export function createSessionController({ onRefreshTabState }) {
         statusBanner.classList.remove('hidden');
       }
       try {
-        const snap = await sendTabCommand(targetTab.id, { type: MSG_TYPES.getPageSnapshot });
-        const portalText = `${snap?.digest?.title || ''}\n${snap?.digest?.textDigest || ''}`.trim();
+        const snap = await sendTabCommand(targetTab.id, { type: MSG_TYPES.getPageSnapshot, includeFullText: true });
+        const portalText = `${snap?.digest?.title || ''}\n${snap?.digest?.fullText || snap?.digest?.textDigest || ''}`.trim();
         const res = await apiFetch(state.apiBase, state.token, ENDPOINTS.profileMergePortal, {
           method: 'POST',
           body: JSON.stringify({ portalName, portalText })
@@ -218,8 +218,11 @@ export function createSessionController({ onRefreshTabState }) {
         state.profile = res.profile;
         state.preferences = res.preferences;
         hydratePrefsUI();
+        const doneText = res.syncNote
+          ? `${SP_COPY.apply.syncPortalDone} ${res.syncNote}`
+          : SP_COPY.apply.syncPortalDone;
         if (statusBanner) {
-          statusBanner.textContent = SP_COPY.apply.syncPortalDone;
+          statusBanner.textContent = doneText;
           statusBanner.className = 'status-banner ok';
         }
         setTimeout(() => {
@@ -227,7 +230,8 @@ export function createSessionController({ onRefreshTabState }) {
             showView('workspace');
             onRefreshTabState();
           }
-        }, 700);
+        }, 900);
+        return res;
       } catch (err) {
         if (statusBanner) {
           statusBanner.textContent = err.message;
@@ -245,10 +249,11 @@ export function createSessionController({ onRefreshTabState }) {
       els.contextSyncBtn.disabled = true;
       els.contextSyncBtn.textContent = SP_COPY.apply.syncPortalRunning;
       try {
-        await handlePortalProfileSync(null);
+        const res = await handlePortalProfileSync(null);
+        const syncMsg = res?.syncNote || SP_COPY.tabState.portalSyncDoneBody;
         appendFeedCard({
           title: SP_COPY.tabState.portalSyncDoneTitle,
-          bodyHtml: `<p class="small">${escapeHtml(SP_COPY.tabState.portalSyncDoneBody)}</p>`,
+          bodyHtml: `<p class="small">${escapeHtml(syncMsg)}</p>`,
           tone: 'ok'
         });
       } catch (err) {

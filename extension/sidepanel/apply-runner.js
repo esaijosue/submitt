@@ -122,6 +122,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
   let jobUrl = '';
   let usageTotal = { provider: '', model: '', inputTokens: 0, outputTokens: 0, costUsd: 0 };
   let lastJobMeta = { title: '', company: '', matchScore: 0, url: '' };
+  let cachedJobContext = null;
   const history = [];
   let userResponse = '';
   let pendingLearnedFact = null;
@@ -207,6 +208,15 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
 
       jobUrl = jobUrl || obs.digest?.url || obs.digest?.fullUrl || '';
       lastJobMeta.url = jobUrl;
+      if (!cachedJobContext && obs.digest?.pageKind === 'job_offer') {
+        cachedJobContext = {
+          title: obs.digest.heading || obs.digest.title || '',
+          company: obs.digest.company || '',
+          location: obs.digest.location || '',
+          salary: obs.digest.salary || '',
+          summary: obs.digest.jobSummary || obs.digest.textDigest || ''
+        };
+      }
 
       const reviewBeforeSubmit = Boolean(els.batchAutoSendCheck?.checked ?? true);
       const stepPayload = await apiFetch(state.apiBase, state.token, ENDPOINTS.agentStep, {
@@ -227,7 +237,8 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
             outlineText: obs.outlineText,
             refs: obs.refs,
             imageBase64: obs.imageBase64,
-            digest: obs.digest
+            digest: obs.digest,
+            jobContext: cachedJobContext
           }
         })
       });
