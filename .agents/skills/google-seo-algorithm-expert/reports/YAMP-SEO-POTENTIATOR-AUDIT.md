@@ -1,0 +1,316 @@
+# YAMP — Auditoría Dual & Potenciador SEO (#1 Ranking Blueprint — 2026-12-02)
+Base auditada: `https://yamp.la` | Score Técnico & On-Page: **99/100** | URLs en `sitemap.xml`: **246** | TTFB medio: **358 ms**
+
+## 1. Capa 2A — Salud del Código Fuente `src/` (Solo Lectura)
+- Herramientas reales en `routes.ts`: **38** | Artículos en `postsData.json`: **45** | `robots.ts` declara sitemap: **SÍ**
+- Faltantes en `sitemap.ts`: **0 (OK)**
+- Sin `alternates` (canonical/hreflang): **0 (OK)**
+- Sin JSON-LD `WebApplication`: **0 (OK)**
+- Sin `BreadcrumbList` JSON-LD: **0/38** (Cobertura completa)
+- Bloqueadas al entrar por `<PremiumOverlay />`: **0 (OK — Acceso abierto)**
+- Herramientas sin enlace desde blog/BlogClient: **0/38** **0 (OK)**
+
+## 2. Capa 2B — Auditoría HTTP En Vivo (`https://yamp.la`)
+- `/robots.txt`: 200 OK | `/sitemap.xml`: HTTP 200 (246 URLs)
+- Páginas auditadas: **246** | Thin Content SSR (`< 250w`): **0** | **Leaks cross-idioma (200 sin 308):** **0** | `hreflang` rotos: **0**
+
+### Prueba de Fugas Cross-Idioma (Debe ser HTTP 308 -> slug localizado):
+- `https://yamp.la/en/unir-pdf` -> HTTP **308** (Location: `/en/merge-pdf`) (OK)
+- `https://yamp.la/pt/unir-pdf` -> HTTP **308** (Location: `/pt/juntar-pdf`) (OK)
+- `https://yamp.la/en/comprimir-pdf` -> HTTP **308** (Location: `/en/compress-pdf`) (OK)
+- `https://yamp.la/en/dividir-pdf` -> HTTP **308** (Location: `/en/split-pdf`) (OK)
+- `https://yamp.la/en/pdf-a-word` -> HTTP **308** (Location: `/en/pdf-to-word`) (OK)
+- `https://yamp.la/pt/pdf-a-word` -> HTTP **308** (Location: `/pt/pdf-para-word`) (OK)
+
+### Páginas E-E-A-T de Confianza:
+- `https://yamp.la/es/seguridad`: HTTP 200 (253ms)
+- `https://yamp.la/es/privacidad`: HTTP 200 (228ms)
+- `https://yamp.la/es/contacto`: HTTP 200 (665ms)
+- `https://yamp.la/es/business`: HTTP 200 (680ms)
+- `https://yamp.la/es/precios`: HTTP 200 (691ms)
+
+### Detalle por URL Auditada:
+- `https://yamp.la/en`: HTTP 200 (453ms) | SSR **1094w** | H1:1 H2:36 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **OK**
+- `https://yamp.la/es`: HTTP 200 (456ms) | SSR **1165w** | H1:1 H2:36 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **OK**
+- `https://yamp.la/pt`: HTTP 200 (879ms) | SSR **1127w** | H1:1 H2:36 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **OK**
+- `https://yamp.la/en/blog`: HTTP 200 (883ms) | SSR **1627w** | H1:1 H2:31 | Schema: `SIN_SCHEMA` | Links int: 76 | Estado: **OK**
+- `https://yamp.la/es/blog`: HTTP 200 (910ms) | SSR **2416w** | H1:1 H2:46 | Schema: `SIN_SCHEMA` | Links int: 91 | Estado: **OK**
+- `https://yamp.la/pt/blog`: HTTP 200 (906ms) | SSR **1673w** | H1:1 H2:31 | Schema: `SIN_SCHEMA` | Links int: 76 | Estado: **OK**
+- `https://yamp.la/en/blog/yamp-chrome-extension-pdf-tools-in-your-browser`: HTTP 200 (470ms) | SSR **811w** | H1:1 H2:9 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/extension-chrome-yamp-herramientas-pdf-en-tu-navegador`: HTTP 200 (328ms) | SSR **874w** | H1:1 H2:9 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/extensao-chrome-yamp-ferramentas-pdf-no-navegador`: HTTP 200 (318ms) | SSR **856w** | H1:1 H2:9 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/local-pdf-tools-without-uploading-files-to-servers`: HTTP 200 (328ms) | SSR **1193w** | H1:1 H2:10 | Schema: `Article+FAQPage` | Links int: 48 | Estado: **OK**
+- `https://yamp.la/es/blog/herramientas-pdf-en-local-sin-subir-archivos-a-servidores`: HTTP 200 (322ms) | SSR **1302w** | H1:1 H2:10 | Schema: `Article+FAQPage` | Links int: 48 | Estado: **OK**
+- `https://yamp.la/pt/blog/ferramentas-pdf-locais-sem-enviar-arquivos-para-servidores`: HTTP 200 (321ms) | SSR **1229w** | H1:1 H2:10 | Schema: `Article+FAQPage` | Links int: 48 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-collect-client-documents-into-one-pdf`: HTTP 200 (343ms) | SSR **1248w** | H1:1 H2:9 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-recibir-documentos-de-clientes-y-armar-expediente-pdf`: HTTP 200 (359ms) | SSR **1398w** | H1:1 H2:9 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-receber-documentos-de-clientes-em-um-pdf`: HTTP 200 (341ms) | SSR **1365w** | H1:1 H2:9 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/free-smallpdf-alternatives-no-daily-limits`: HTTP 200 (351ms) | SSR **1289w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/alternativas-smallpdf-gratis-sin-limites-diarios`: HTTP 200 (360ms) | SSR **1441w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/alternativas-smallpdf-gratis-sem-limite-diario`: HTTP 200 (360ms) | SSR **1334w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-compare-two-pdf-versions-online`: HTTP 200 (284ms) | SSR **1148w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-comparar-dos-versiones-de-un-pdf`: HTTP 200 (285ms) | SSR **1218w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-comparar-duas-versoes-de-um-pdf`: HTTP 200 (280ms) | SSR **1168w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-ocr-scanned-pdf-free-in-browser`: HTTP 200 (283ms) | SSR **986w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-convertir-pdf-escaneado-a-texto-ocr`: HTTP 200 (286ms) | SSR **1117w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-fazer-ocr-em-pdf-escaneado-gratis`: HTTP 200 (285ms) | SSR **1041w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/ilovepdf-alternatives-merge-word-excel-pdf`: HTTP 200 (263ms) | SSR **1429w** | H1:1 H2:8 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/alternativas-ilovepdf-unir-word-excel-y-pdf`: HTTP 200 (275ms) | SSR **1576w** | H1:1 H2:8 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/alternativas-ilovepdf-juntar-word-excel-pdf`: HTTP 200 (268ms) | SSR **1491w** | H1:1 H2:8 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-merge-excel-and-pdf-without-cutting-columns`: HTTP 200 (272ms) | SSR **609w** | H1:1 H2:6 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-unir-excel-y-pdf-sin-cortar-columnas`: HTTP 200 (274ms) | SSR **668w** | H1:1 H2:6 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-juntar-excel-e-pdf-sem-cortar-colunas`: HTTP 200 (271ms) | SSR **643w** | H1:1 H2:6 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-merge-and-compress-pdf-for-government-portals`: HTTP 200 (267ms) | SSR **810w** | H1:1 H2:8 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-unir-pdf-y-reducir-peso-mesa-de-partes-virtual`: HTTP 200 (283ms) | SSR **980w** | H1:1 H2:8 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-juntar-e-comprimir-pdf-para-protocolo-digital`: HTTP 200 (270ms) | SSR **859w** | H1:1 H2:8 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-combine-word-excel-images-and-pdf-into-one-file`: HTTP 200 (274ms) | SSR **1169w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-juntar-word-excel-imagenes-y-pdf-en-un-archivo`: HTTP 200 (277ms) | SSR **1298w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-juntar-word-excel-imagens-e-pdf-em-um-unico-pdf`: HTTP 200 (276ms) | SSR **1206w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-remove-pdf-password-to-print-or-share`: HTTP 200 (342ms) | SSR **1489w** | H1:1 H2:12 | Schema: `TechArticle+FAQPage` | Links int: 50 | Estado: **OK**
+- `https://yamp.la/es/blog/como-quitar-la-contrasena-de-un-pdf-para-imprimirlo-o-enviarlo`: HTTP 200 (360ms) | SSR **1651w** | H1:1 H2:12 | Schema: `TechArticle+FAQPage` | Links int: 50 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-tirar-senha-de-pdf-para-imprimir-ou-compartilhar`: HTTP 200 (339ms) | SSR **1576w** | H1:1 H2:12 | Schema: `TechArticle+FAQPage` | Links int: 50 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-combine-word-and-pdf-into-one-document`: HTTP 200 (347ms) | SSR **1417w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-armar-un-expediente-uniendo-word-y-pdf`: HTTP 200 (360ms) | SSR **1595w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-juntar-word-e-pdf-em-um-so-documento`: HTTP 200 (361ms) | SSR **1470w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-turn-phone-photos-into-one-pdf`: HTTP 200 (362ms) | SSR **1542w** | H1:1 H2:8 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-pasar-fotos-del-celular-a-un-solo-pdf`: HTTP 200 (374ms) | SSR **1683w** | H1:1 H2:8 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-juntar-fotos-do-celular-em-um-so-pdf`: HTTP 200 (368ms) | SSR **1595w** | H1:1 H2:8 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-compress-pdf-for-email-or-upload`: HTTP 200 (371ms) | SSR **1347w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-comprimir-pdf-para-correo-o-tramites`: HTTP 200 (371ms) | SSR **1466w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-comprimir-pdf-para-email-ou-governo`: HTTP 200 (369ms) | SSR **1392w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-sign-pdf-document-online-free`: HTTP 200 (298ms) | SSR **1670w** | H1:1 H2:9 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-firmar-un-documento-pdf-online-gratis`: HTTP 200 (309ms) | SSR **1823w** | H1:1 H2:9 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-assinar-documento-pdf-online-gratis`: HTTP 200 (301ms) | SSR **1742w** | H1:1 H2:9 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/combinar-varios-word-y-pdf`: HTTP 200 (305ms) | SSR **1132w** | H1:1 H2:8 | Schema: `BlogPosting` | Links int: 49 | Estado: **incomplete_hreflang(es)**
+- `https://yamp.la/en/blog/best-tools-to-merge-pdf-and-word`: HTTP 200 (308ms) | SSR **642w** | H1:1 H2:3 | Schema: `Article+BreadcrumbList` | Links int: 47 | Estado: **OK**
+- `https://yamp.la/es/blog/programas-para-unir-pdf-y-word`: HTTP 200 (304ms) | SSR **730w** | H1:1 H2:3 | Schema: `Article+BreadcrumbList` | Links int: 47 | Estado: **OK**
+- `https://yamp.la/pt/blog/melhores-programas-para-juntar-pdf-e-word`: HTTP 200 (637ms) | SSR **632w** | H1:1 H2:3 | Schema: `Article+BreadcrumbList` | Links int: 47 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-insert-pdf-into-word`: HTTP 200 (667ms) | SSR **576w** | H1:1 H2:4 | Schema: `Article+BreadcrumbList` | Links int: 47 | Estado: **OK**
+- `https://yamp.la/es/blog/insertar-pdf-en-word`: HTTP 200 (639ms) | SSR **683w** | H1:1 H2:4 | Schema: `Article+BreadcrumbList` | Links int: 47 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-inserir-pdf-no-word`: HTTP 200 (644ms) | SSR **589w** | H1:1 H2:4 | Schema: `Article+BreadcrumbList` | Links int: 47 | Estado: **OK**
+- `https://yamp.la/en/blog/merge-pdf-and-word-in-one-click`: HTTP 200 (651ms) | SSR **509w** | H1:1 H2:3 | Schema: `Article+BreadcrumbList` | Links int: 47 | Estado: **OK**
+- `https://yamp.la/es/blog/juntar-pdf-y-word-en-1-clic`: HTTP 200 (652ms) | SSR **642w** | H1:1 H2:3 | Schema: `Article+BreadcrumbList` | Links int: 47 | Estado: **OK**
+- `https://yamp.la/pt/blog/juntar-pdf-e-word-em-1-clique`: HTTP 200 (453ms) | SSR **508w** | H1:1 H2:3 | Schema: `Article+BreadcrumbList` | Links int: 47 | Estado: **OK**
+- `https://yamp.la/es/blog/como-agregar-numeros-de-pagina-a-un-pdf`: HTTP 200 (462ms) | SSR **1116w** | H1:1 H2:8 | Schema: `Article` | Links int: 49 | Estado: **meta_desc_len_166, incomplete_hreflang(es)**
+- `https://yamp.la/es/blog/como-proteger-fotos-con-marca-de-agua`: HTTP 200 (646ms) | SSR **1415w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **title_len_71, incomplete_hreflang(es)**
+- `https://yamp.la/en/blog/how-to-convert-pdf-pages-to-jpg`: HTTP 200 (460ms) | SSR **724w** | H1:1 H2:8 | Schema: `Article` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-extraer-paginas-pdf-a-jpg`: HTTP 200 (659ms) | SSR **803w** | H1:1 H2:8 | Schema: `Article` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-converter-paginas-pdf-para-jpg`: HTTP 200 (460ms) | SSR **710w** | H1:1 H2:8 | Schema: `Article` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-convert-excel-to-pdf-on-one-page`: HTTP 200 (503ms) | SSR **783w** | H1:1 H2:8 | Schema: `Article` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-convertir-excel-a-pdf-una-pagina`: HTTP 200 (328ms) | SSR **886w** | H1:1 H2:8 | Schema: `Article` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-converter-excel-para-pdf-em-uma-pagina`: HTTP 200 (312ms) | SSR **787w** | H1:1 H2:8 | Schema: `Article` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-eliminar-pagina-de-un-pdf`: HTTP 200 (511ms) | SSR **1080w** | H1:1 H2:6 | Schema: `Article` | Links int: 49 | Estado: **incomplete_hreflang(es)**
+- `https://yamp.la/es/blog/como-rotar-pdf-escaneado`: HTTP 200 (299ms) | SSR **630w** | H1:1 H2:3 | Schema: `Article` | Links int: 47 | Estado: **incomplete_hreflang(es)**
+- `https://yamp.la/es/blog/webp-vs-jpg-vs-png-cual-usar`: HTTP 200 (523ms) | SSR **863w** | H1:1 H2:8 | Schema: `Article` | Links int: 50 | Estado: **title_len_75, incomplete_hreflang(es)**
+- `https://yamp.la/en/blog/how-to-permanently-redact-text-in-pdf`: HTTP 200 (353ms) | SSR **849w** | H1:1 H2:8 | Schema: `Article+BreadcrumbList` | Links int: 50 | Estado: **OK**
+- `https://yamp.la/es/blog/como-censurar-tachar-texto-pdf`: HTTP 200 (537ms) | SSR **1012w** | H1:1 H2:8 | Schema: `Article+BreadcrumbList` | Links int: 50 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-censurar-e-ocultar-texto-em-pdf`: HTTP 200 (350ms) | SSR **828w** | H1:1 H2:8 | Schema: `Article+BreadcrumbList` | Links int: 50 | Estado: **OK**
+- `https://yamp.la/es/blog/pdf-no-se-puede-imprimir-o-copiar`: HTTP 200 (353ms) | SSR **588w** | H1:1 H2:3 | Schema: `Article` | Links int: 47 | Estado: **title_len_82, incomplete_hreflang(es)**
+- `https://yamp.la/en/blog/how-to-repair-corrupted-pdf-file`: HTTP 200 (558ms) | SSR **647w** | H1:1 H2:6 | Schema: `Article+BreadcrumbList` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-reparar-archivo-pdf-corrupto`: HTTP 200 (352ms) | SSR **747w** | H1:1 H2:6 | Schema: `Article+BreadcrumbList` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-reparar-arquivo-pdf-corrompido`: HTTP 200 (326ms) | SSR **644w** | H1:1 H2:6 | Schema: `Article+BreadcrumbList` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-unir-pdf-y-word-sin-perder-formato`: HTTP 200 (334ms) | SSR **894w** | H1:1 H2:5 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **incomplete_hreflang(es)**
+- `https://yamp.la/en/blog/how-to-merge-multiple-pdf-files-online`: HTTP 200 (329ms) | SSR **765w** | H1:1 H2:5 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-unir-multiples-archivos-pdf-online`: HTTP 200 (545ms) | SSR **847w** | H1:1 H2:5 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-juntar-varios-arquivos-pdf-online`: HTTP 200 (341ms) | SSR **775w** | H1:1 H2:5 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-split-pdf-and-extract-pages`: HTTP 200 (480ms) | SSR **945w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-dividir-pdf-y-extraer-paginas`: HTTP 200 (468ms) | SSR **1117w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-dividir-pdf-e-extrair-paginas`: HTTP 200 (280ms) | SSR **937w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-organizar-ordenar-paginas-pdf`: HTTP 200 (472ms) | SSR **1551w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 50 | Estado: **incomplete_hreflang(es)**
+- `https://yamp.la/en/blog/how-to-compress-pdf-under-100kb`: HTTP 200 (273ms) | SSR **844w** | H1:1 H2:6 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-comprimir-pdf-a-menos-de-100kb`: HTTP 200 (283ms) | SSR **971w** | H1:1 H2:6 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-comprimir-pdf-para-menos-de-100kb`: HTTP 200 (279ms) | SSR **851w** | H1:1 H2:6 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/por-que-los-pdf-pesan-mucho-y-como-optimizar`: HTTP 200 (372ms) | SSR **903w** | H1:1 H2:4 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **incomplete_hreflang(es)**
+- `https://yamp.la/en/blog/how-to-convert-pdf-to-editable-word`: HTTP 200 (381ms) | SSR **1126w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-convertir-pdf-a-word-editable`: HTTP 200 (374ms) | SSR **1294w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-converter-pdf-para-word-editavel`: HTTP 200 (382ms) | SSR **1085w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-convert-word-to-pdf-without-formatting-errors`: HTTP 200 (384ms) | SSR **1179w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-convertir-word-a-pdf-sin-errores`: HTTP 200 (578ms) | SSR **1337w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-converter-word-para-pdf-sem-erros`: HTTP 200 (354ms) | SSR **1123w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-convert-pdf-to-editable-excel`: HTTP 200 (370ms) | SSR **730w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-convertir-pdf-a-excel-editable`: HTTP 200 (356ms) | SSR **868w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-converter-pdf-para-excel-editavel`: HTTP 200 (362ms) | SSR **728w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-convertir-powerpoint-a-pdf`: HTTP 200 (369ms) | SSR **1226w** | H1:1 H2:6 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **incomplete_hreflang(es)**
+- `https://yamp.la/en/blog/how-to-password-protect-a-pdf`: HTTP 200 (363ms) | SSR **898w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-proteger-pdf-con-contrasena`: HTTP 200 (377ms) | SSR **1003w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-proteger-pdf-com-senha`: HTTP 200 (384ms) | SSR **921w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/en/blog/how-to-unlock-password-protected-pdf`: HTTP 200 (371ms) | SSR **723w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-desbloquear-pdf-protegido`: HTTP 200 (377ms) | SSR **824w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/pt/blog/como-desbloquear-pdf-com-senha`: HTTP 200 (384ms) | SSR **743w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **OK**
+- `https://yamp.la/es/blog/como-poner-marca-de-agua-en-pdf`: HTTP 200 (381ms) | SSR **1541w** | H1:1 H2:9 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **incomplete_hreflang(es)**
+- `https://yamp.la/es/blog/como-comprimir-imagenes-jpg-png-sin-perder-calidad`: HTTP 200 (269ms) | SSR **1444w** | H1:1 H2:7 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **title_len_70, meta_desc_len_169, incomplete_hreflang(es)**
+- `https://yamp.la/es/blog/como-convertir-fotos-jpg-a-pdf`: HTTP 200 (280ms) | SSR **1418w** | H1:1 H2:6 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **meta_desc_len_173, incomplete_hreflang(es)**
+- `https://yamp.la/es/blog/como-redimensionar-y-recortar-imagenes-online`: HTTP 200 (276ms) | SSR **1825w** | H1:1 H2:8 | Schema: `Article+FAQPage` | Links int: 49 | Estado: **title_len_83, incomplete_hreflang(es)**
+- `https://yamp.la/en/merge-pdf`: HTTP 200 (278ms) | SSR **164w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/unir-pdf`: HTTP 200 (277ms) | SSR **177w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/juntar-pdf`: HTTP 200 (274ms) | SSR **173w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/compress-pdf`: HTTP 200 (295ms) | SSR **152w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/comprimir-pdf`: HTTP 200 (303ms) | SSR **160w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/comprimir-pdf`: HTTP 200 (298ms) | SSR **157w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/pdf-to-word`: HTTP 200 (299ms) | SSR **156w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/pdf-a-word`: HTTP 200 (302ms) | SSR **168w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/pdf-para-word`: HTTP 200 (301ms) | SSR **163w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/jpg-to-pdf`: HTTP 200 (265ms) | SSR **162w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/jpg-a-pdf`: HTTP 200 (273ms) | SSR **176w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/jpg-para-pdf`: HTTP 200 (270ms) | SSR **173w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/merge-pdf-and-word`: HTTP 200 (286ms) | SSR **155w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/unir-pdf-y-word`: HTTP 200 (284ms) | SSR **165w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/juntar-word-e-pdf`: HTTP 200 (271ms) | SSR **164w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/compress-image`: HTTP 200 (252ms) | SSR **153w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/comprimir-imagen`: HTTP 200 (260ms) | SSR **163w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/comprimir-imagem`: HTTP 200 (255ms) | SSR **159w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/resize-image`: HTTP 200 (256ms) | SSR **154w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/redimensionar-imagen`: HTTP 200 (261ms) | SSR **162w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/redimensionar-imagem`: HTTP 200 (261ms) | SSR **160w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/rotate-image`: HTTP 200 (258ms) | SSR **153w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/rotar-imagen`: HTTP 200 (268ms) | SSR **162w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/girar-imagem`: HTTP 200 (263ms) | SSR **160w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/crop-image`: HTTP 200 (268ms) | SSR **154w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/recortar-imagen`: HTTP 200 (272ms) | SSR **162w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/cortar-imagem`: HTTP 200 (269ms) | SSR **158w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/convert-image`: HTTP 200 (258ms) | SSR **157w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/convertir-imagen`: HTTP 200 (273ms) | SSR **169w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/converter-imagem`: HTTP 200 (258ms) | SSR **166w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/watermark-image`: HTTP 200 (267ms) | SSR **150w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/marca-de-agua-imagen`: HTTP 200 (262ms) | SSR **164w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/marca-dagua-imagem`: HTTP 200 (267ms) | SSR **160w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/split-pdf`: HTTP 200 (250ms) | SSR **162w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/dividir-pdf`: HTTP 200 (258ms) | SSR **173w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/dividir-pdf`: HTTP 200 (252ms) | SSR **170w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/word-to-pdf`: HTTP 200 (299ms) | SSR **150w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/word-a-pdf`: HTTP 200 (261ms) | SSR **160w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/word-para-pdf`: HTTP 200 (260ms) | SSR **160w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/pdf-to-jpg`: HTTP 200 (297ms) | SSR **155w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/pdf-a-jpg`: HTTP 200 (300ms) | SSR **167w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/pdf-para-jpg`: HTTP 200 (327ms) | SSR **163w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/pdf-to-excel`: HTTP 200 (306ms) | SSR **156w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/pdf-excel`: HTTP 200 (306ms) | SSR **167w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/pdf-para-excel`: HTTP 200 (305ms) | SSR **164w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/excel-to-pdf`: HTTP 200 (258ms) | SSR **156w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/excel-a-pdf`: HTTP 200 (273ms) | SSR **166w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/excel-para-pdf`: HTTP 200 (260ms) | SSR **165w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/pdf-to-powerpoint`: HTTP 200 (263ms) | SSR **149w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/pdf-powerpoint`: HTTP 200 (281ms) | SSR **159w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/pdf-para-powerpoint`: HTTP 200 (264ms) | SSR **160w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/ppt-to-pdf`: HTTP 200 (261ms) | SSR **150w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/ppt-a-pdf`: HTTP 200 (263ms) | SSR **162w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/ppt-para-pdf`: HTTP 200 (260ms) | SSR **158w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/delete-pdf-pages`: HTTP 200 (276ms) | SSR **162w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/eliminar-paginas`: HTTP 200 (262ms) | SSR **174w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/remover-paginas-pdf`: HTTP 200 (262ms) | SSR **172w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/organize-pdf`: HTTP 200 (273ms) | SSR **166w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/ordenar-pdf`: HTTP 200 (284ms) | SSR **177w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/organizar-pdf`: HTTP 200 (279ms) | SSR **175w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/rotate-pdf`: HTTP 200 (281ms) | SSR **166w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/rotar-pdf`: HTTP 200 (290ms) | SSR **175w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/girar-pdf`: HTTP 200 (291ms) | SSR **175w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/protect-pdf`: HTTP 200 (281ms) | SSR **152w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/proteger-pdf`: HTTP 200 (279ms) | SSR **164w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/proteger-pdf`: HTTP 200 (280ms) | SSR **162w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/unlock-pdf`: HTTP 200 (291ms) | SSR **155w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/desbloquear-pdf`: HTTP 200 (281ms) | SSR **164w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/desbloquear-pdf`: HTTP 200 (296ms) | SSR **163w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/page-numbers`: HTTP 200 (266ms) | SSR **163w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/numeros-de-pagina`: HTTP 200 (274ms) | SSR **176w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/numeros-de-pagina`: HTTP 200 (266ms) | SSR **173w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/watermark-pdf`: HTTP 200 (272ms) | SSR **165w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/marca-de-agua`: HTTP 200 (277ms) | SSR **178w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/marca-dagua-pdf`: HTTP 200 (276ms) | SSR **174w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/sign-pdf`: HTTP 200 (281ms) | SSR **154w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/firmar-pdf`: HTTP 200 (286ms) | SSR **163w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/assinar-pdf`: HTTP 200 (284ms) | SSR **159w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/redact-pdf`: HTTP 200 (293ms) | SSR **149w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/censurar-pdf`: HTTP 200 (291ms) | SSR **160w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/censurar-pdf`: HTTP 200 (285ms) | SSR **159w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/crop-pdf`: HTTP 200 (284ms) | SSR **161w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/recortar-pdf`: HTTP 200 (368ms) | SSR **173w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/cortar-pdf`: HTTP 200 (363ms) | SSR **170w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/flatten-pdf`: HTTP 200 (372ms) | SSR **160w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/aplanar-pdf`: HTTP 200 (367ms) | SSR **172w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/achatar-pdf`: HTTP 200 (373ms) | SSR **169w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/pdf-metadata`: HTTP 200 (372ms) | SSR **161w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/metadatos-pdf`: HTTP 200 (385ms) | SSR **174w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/metadados-pdf`: HTTP 200 (377ms) | SSR **167w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/compile-documents`: HTTP 200 (385ms) | SSR **167w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/compilar-documentos`: HTTP 200 (382ms) | SSR **179w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/compilar-documentos`: HTTP 200 (383ms) | SSR **176w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/request-documents`: HTTP 200 (269ms) | SSR **177w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/pedir-documentos`: HTTP 200 (275ms) | SSR **189w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/solicitar-documentos`: HTTP 200 (270ms) | SSR **185w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/ocr-pdf`: HTTP 200 (272ms) | SSR **164w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/ocr-pdf`: HTTP 200 (276ms) | SSR **175w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/ocr-pdf`: HTTP 200 (274ms) | SSR **171w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/repair-pdf`: HTTP 200 (1030ms) | SSR **162w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/reparar-pdf`: HTTP 200 (1035ms) | SSR **177w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/reparar-pdf`: HTTP 200 (1030ms) | SSR **169w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/compare-pdf`: HTTP 200 (1031ms) | SSR **182w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/comparar-pdf`: HTTP 200 (1033ms) | SSR **197w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/comparar-pdf`: HTTP 200 (1048ms) | SSR **190w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/grayscale-pdf`: HTTP 200 (312ms) | SSR **164w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/escala-de-grises-pdf`: HTTP 200 (300ms) | SSR **178w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/pdf-preto-e-branco`: HTTP 200 (296ms) | SSR **176w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/markdown-to-pdf`: HTTP 200 (297ms) | SSR **214w** | H1:1 H2:1 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/markdown-a-pdf`: HTTP 200 (307ms) | SSR **240w** | H1:1 H2:1 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/markdown-para-pdf`: HTTP 200 (306ms) | SSR **232w** | H1:1 H2:1 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/pdf-to-pdfa`: HTTP 200 (361ms) | SSR **165w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/es/pdf-a-pdfa`: HTTP 200 (364ms) | SSR **176w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/pt/pdf-para-pdfa`: HTTP 200 (361ms) | SSR **175w** | H1:1 H2:0 | Schema: `WebApplication+BreadcrumbList` | Links int: 40 | Estado: **OK**
+- `https://yamp.la/en/pricing`: HTTP 200 (660ms) | SSR **795w** | H1:1 H2:2 | Schema: `SIN_SCHEMA` | Links int: 48 | Estado: **missing_webapp_schema**
+- `https://yamp.la/es/precios`: HTTP 200 (464ms) | SSR **853w** | H1:1 H2:2 | Schema: `SIN_SCHEMA` | Links int: 48 | Estado: **OK**
+- `https://yamp.la/pt/precos`: HTTP 200 (466ms) | SSR **847w** | H1:1 H2:2 | Schema: `SIN_SCHEMA` | Links int: 48 | Estado: **missing_webapp_schema**
+- `https://yamp.la/en/contact`: HTTP 200 (258ms) | SSR **313w** | H1:1 H2:1 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/es/contacto`: HTTP 200 (272ms) | SSR **331w** | H1:1 H2:1 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/pt/contato`: HTTP 200 (258ms) | SSR **326w** | H1:1 H2:1 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/en/business`: HTTP 200 (263ms) | SSR **382w** | H1:1 H2:3 | Schema: `SIN_SCHEMA` | Links int: 48 | Estado: **missing_webapp_schema**
+- `https://yamp.la/es/business`: HTTP 200 (264ms) | SSR **421w** | H1:1 H2:3 | Schema: `SIN_SCHEMA` | Links int: 48 | Estado: **missing_webapp_schema**
+- `https://yamp.la/pt/empresas`: HTTP 200 (271ms) | SSR **408w** | H1:1 H2:3 | Schema: `SIN_SCHEMA` | Links int: 48 | Estado: **missing_webapp_schema**
+- `https://yamp.la/en/privacy`: HTTP 200 (282ms) | SSR **523w** | H1:1 H2:6 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/es/privacidad`: HTTP 200 (291ms) | SSR **545w** | H1:1 H2:6 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/pt/privacidade`: HTTP 200 (285ms) | SSR **538w** | H1:1 H2:6 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/en/terms`: HTTP 200 (288ms) | SSR **537w** | H1:1 H2:5 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/es/terminos`: HTTP 200 (292ms) | SSR **582w** | H1:1 H2:5 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/pt/termos`: HTTP 200 (289ms) | SSR **578w** | H1:1 H2:5 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/en/security`: HTTP 200 (275ms) | SSR **408w** | H1:1 H2:1 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/es/seguridad`: HTTP 200 (289ms) | SSR **440w** | H1:1 H2:1 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/pt/seguranca`: HTTP 200 (285ms) | SSR **450w** | H1:1 H2:1 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/en/refunds`: HTTP 200 (287ms) | SSR **439w** | H1:1 H2:4 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/es/reembolsos`: HTTP 200 (289ms) | SSR **489w** | H1:1 H2:4 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+- `https://yamp.la/pt/reembolsos`: HTTP 200 (294ms) | SSR **466w** | H1:1 H2:4 | Schema: `SIN_SCHEMA` | Links int: 47 | Estado: **missing_webapp_schema**
+
+## 3. Comparativa En Vivo vs #1 Actual en Google (SERP Benchmark)
+### Herramienta `unir-pdf`:
+- **YAMP** (`https://yamp.la/es/unir-pdf`): **177w** SSR | 0 H2 | Schema: `WebApplication+BreadcrumbList` | TTFB 277ms
+- **iLovePDF** (`https://www.ilovepdf.com/es/unir_pdf` HTTP 200): **372w** SSR | 1 H2 | Schema: `none` | TTFB 419ms
+- **Smallpdf** (`https://smallpdf.com/es/unir-pdf` HTTP 200): **1209w** SSR | 7 H2 | Schema: `Organization+SoftwareApplication,WebApplication+BreadcrumbList+HowTo+FAQPage` | TTFB 258ms
+### Herramienta `comprimir-pdf`:
+- **YAMP** (`https://yamp.la/es/comprimir-pdf`): **160w** SSR | 0 H2 | Schema: `WebApplication+BreadcrumbList` | TTFB 303ms
+- **iLovePDF** (`https://www.ilovepdf.com/es/comprimir_pdf` HTTP 200): **368w** SSR | 1 H2 | Schema: `none` | TTFB 151ms
+- **Smallpdf** (`https://smallpdf.com/es/comprimir-pdf` HTTP 200): **1511w** SSR | 10 H2 | Schema: `Organization+SoftwareApplication,WebApplication+BreadcrumbList+HowTo+FAQPage` | TTFB 55ms
+### Herramienta `pdf-a-word`:
+- **YAMP** (`https://yamp.la/es/pdf-a-word`): **168w** SSR | 0 H2 | Schema: `WebApplication+BreadcrumbList` | TTFB 302ms
+- **iLovePDF** (`https://www.ilovepdf.com/es/pdf_a_word` HTTP 200): **465w** SSR | 1 H2 | Schema: `none` | TTFB 159ms
+- **Smallpdf** (`https://smallpdf.com/es/pdf-a-word` HTTP 200): **1155w** SSR | 7 H2 | Schema: `Organization+SoftwareApplication,WebApplication+BreadcrumbList+HowTo+FAQPage` | TTFB 44ms
+
+## 4. Oportunidades Programáticas Long-Tail & Autoridad (Para Conquistar Top 3 Rápido)
+- [CUBIERTO] **Comprimir PDF a peso exacto (100KB / 200KB / 500KB / 1MB / 2MB)** | Competencia: Media | Impacto: Muy Alto
+- [CUBIERTO] **Landings comparativas directas (Alternativa a iLovePDF / Smallpdf / Adobe)** | Competencia: Baja-Media | Impacto: Muy Alto
+- [CUBIERTO] **OCR PDF gratis (texto buscable en escaneados)** | Competencia: Media | Impacto: Muy Alto
+- [CUBIERTO] **PDF a Word manteniendo tablas sin cajas flotantes** | Competencia: Media | Impacto: Alto
+- [CUBIERTO] **Reparar PDF dañado / archivo no abre** | Competencia: Baja | Impacto: Alto
+- [CUBIERTO] **Convertir a PDF/A para trámites oficiales** | Competencia: Baja | Impacto: Alto
+- [CUBIERTO] **Comparar dos contratos PDF (resaltar diferencias)** | Competencia: Baja | Impacto: Alto
+- [CUBIERTO] **Extensión Chrome / Edge (tráfico directo + backlink Chrome Web Store)** | Competencia: N/A (Off-page) | Impacto: Crítico (Autoridad + Navboost)
+
+## 5. Top Herramientas con Mayor Respaldo de Enlaces Internos
+- `unir-pdf`: **13** referencias en blog/hub
+- `compilar-documentos`: **10** referencias en blog/hub
+- `comprimir-pdf`: **8** referencias en blog/hub
+- `dividir-pdf`: **8** referencias en blog/hub
+- `ordenar-pdf`: **8** referencias en blog/hub
+- `rotar-pdf`: **8** referencias en blog/hub
+- `ocr-pdf`: **7** referencias en blog/hub
+- `excel-a-pdf`: **5** referencias en blog/hub
+- `censurar-pdf`: **5** referencias en blog/hub
+- `pdf-a-word`: **4** referencias en blog/hub
+- `unir-pdf-y-word`: **4** referencias en blog/hub
+- `jpg-a-pdf`: **4** referencias en blog/hub

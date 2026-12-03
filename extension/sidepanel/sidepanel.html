@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Submitt</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span id="portalBadge" class="portal-badge hidden">
+          <img id="portalLogoImg" class="portal-logo-img" alt="" />
+        </span>
+        <span id="portalPill" class="pill pill-neutral">Sin portal</span>
+        <span id="creditsPill" class="pill pill-accent hidden">0 créd.</span>
+      </div>
+      <div class="topbar-meta">
+        <button id="refreshTabBtn" class="icon-btn hidden" title="Actualizar" aria-label="Actualizar">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
+        <button id="toggleSettingsBtn" class="icon-btn hidden" title="Ajustes" aria-label="Ajustes">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.11H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button id="openWebBtn" class="icon-btn" title="Mi Cuenta" aria-label="Mi Cuenta">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- LOGIN / REGISTRO -->
+    <main id="authView" class="view view-centered hidden">
+      <section class="auth-panel">
+        <div class="auth-brand-wrap">
+          <img src="../icons/LogoSubmittBlue.png" alt="Submitt" class="sp-brand-logo logo-light" />
+          <img src="../icons/LogoSubmittWhite.png" alt="Submitt" class="sp-brand-logo logo-dark" />
+        </div>
+        <h1 id="spAuthTitle" class="serif-title">Entra a tu cuenta</h1>
+
+        <div class="segmented" role="tablist">
+          <button type="button" id="spTabLogin" class="seg-btn active">Entrar</button>
+          <button type="button" id="registerBtn" class="seg-btn">Crear cuenta</button>
+        </div>
+
+        <form id="authForm" class="stack">
+          <label class="field">
+            <span>Correo</span>
+            <input type="email" id="authEmail" placeholder="nombre@correo.com" required />
+          </label>
+          <label class="field">
+            <span>Contraseña</span>
+            <input type="password" id="authPassword" minlength="6" placeholder="••••••••" required />
+          </label>
+          <button type="submit" id="loginSubmitBtn" class="btn btn-dark full">Continuar</button>
+        </form>
+
+        <div class="auth-alt">
+          <button id="webSyncBtn" type="button" class="text-link">Conectar desde el navegador</button>
+        </div>
+        <p id="authError" class="error-text hidden"></p>
+      </section>
+    </main>
+
+    <!-- SUBIR CV PDF -->
+    <main id="onboardingView" class="view view-centered hidden">
+      <section class="auth-panel">
+        <h1 class="serif-title">Sube tu CV</h1>
+
+        <label class="dropzone" id="cvDropzone">
+          <input type="file" id="cvFileInput" accept=".pdf,application/pdf" hidden />
+          <svg id="cvDropIcon" class="svg-icon dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span id="cvDropSpinner" class="spinner dropzone-spinner hidden"></span>
+          <span id="cvDropTitle" class="dropzone-title">Elegir archivo PDF</span>
+          <span id="cvDropSub" class="dropzone-sub">Solo formato PDF · Máx. 5 MB</span>
+        </label>
+
+        <p id="cvStatus" class="status-banner hidden"></p>
+        <button id="cancelOnboardingBtn" type="button" class="btn btn-ghost full hidden">Volver</button>
+      </section>
+    </main>
+
+    <!-- PANEL DE AJUSTES -->
+    <main id="settingsView" class="view hidden">
+      <div class="row between">
+        <strong id="profileSummaryTag" class="settings-heading">Perfil y filtros</strong>
+        <button id="closeSettingsBtn" class="btn btn-ghost btn-sm">Volver</button>
+      </div>
+
+      <section class="card cv-mini-card">
+        <div class="row between cv-mini-row">
+          <div class="cv-mini-meta">
+            <div id="spCvFileName" class="cv-mini-title">CV cargado</div>
+            <div id="spCvSummary" class="muted small cv-mini-sub"></div>
+          </div>
+          <div class="row cv-mini-actions">
+            <button id="spViewPdfBtn" class="btn btn-secondary btn-sm hidden">Ver PDF</button>
+            <button id="reuploadCvBtn" class="btn btn-ghost btn-sm">Cambiar</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card stack">
+        <div class="field">
+          <span>Apariencia</span>
+          <div class="theme-switch" data-theme-switcher aria-label="Apariencia">
+            <button type="button" class="theme-opt" data-theme-val="system">Sistema</button>
+            <button type="button" class="theme-opt" data-theme-val="light">Claro</button>
+            <button type="button" class="theme-opt" data-theme-val="dark">Oscuro</button>
+          </div>
+        </div>
+        <div class="row">
+          <label class="field flex-1">
+            <span>Sueldo (S/)</span>
+            <input type="number" id="prefSalary" placeholder="ej. 3000" />
+          </label>
+          <label class="field flex-1">
+            <span>Ciudad</span>
+            <input type="text" id="prefDistrict" placeholder="Tu ciudad" />
+          </label>
+        </div>
+        <div class="row">
+          <label class="field flex-1">
+            <span>Disponibilidad</span>
+            <input type="text" id="prefAvailability" placeholder="Inmediata" />
+          </label>
+          <label class="field flex-1">
+            <span>Match mín. %</span>
+            <input type="number" id="prefMinMatch" min="0" max="100" value="55" />
+          </label>
+        </div>
+        <label class="field">
+          <span>Excluir palabras</span>
+          <input type="text" id="prefExcluded" placeholder="prácticas, ad honorem" />
+        </label>
+        <button id="savePrefsBtn" class="btn btn-primary full save-btn-offset">Guardar</button>
+        <p id="prefsMsg" class="muted small hidden"></p>
+      </section>
+
+      <button id="spLogoutBtn" class="btn btn-ghost full">Cerrar sesión</button>
+    </main>
+
+    <!-- ESPACIO PRINCIPAL -->
+    <main id="workspaceView" class="view hidden">
+      <section id="noPortalState" class="empty-state hidden">
+        <h2 class="serif-title empty-title">Abre un portal de empleo</h2>
+        <p class="muted small empty-sub">Inicia sesión en tu portal y selecciona una oferta.</p>
+        <div class="stack empty-actions">
+          <a class="btn btn-portal full" href="https://pe.computrabajo.com/empleos-en-lima" target="_blank" rel="noreferrer">
+            <img src="../icons/portals/computrabajo.svg" alt="Computrabajo" class="portal-btn-logo" />
+          </a>
+          <a class="btn btn-portal full" href="https://www.bumeran.com.pe/empleos.html" target="_blank" rel="noreferrer">
+            <img src="../icons/portals/bumeran.svg" alt="Bumeran" class="portal-btn-logo" />
+          </a>
+        </div>
+      </section>
+
+      <section id="jobCard" class="card job-card hidden">
+        <div class="job-head">
+          <div class="job-meta-col">
+            <div id="contextStateLabel" class="eyebrow">Aviso seleccionado</div>
+            <h2 id="contextTitle" class="job-title"></h2>
+            <div id="contextSub" class="muted small"></div>
+          </div>
+          <div id="matchBadge" class="match-badge hidden">--%</div>
+        </div>
+
+        <button id="applyCurrentBtn" class="btn btn-primary full hidden">Postular a este aviso</button>
+      </section>
+
+      <section id="batchCard" class="card batch-card hidden">
+        <div class="row between batch-head">
+          <div>
+            <div class="eyebrow">Postular en lote</div>
+            <span id="batchTitle" class="batch-title">Ofertas de la lista</span>
+          </div>
+          <button id="stopRunBtn" class="btn btn-ghost btn-sm hidden">Detener</button>
+        </div>
+        <p id="batchSub" class="muted small">Evalúa cada oferta con tu CV y llena el formulario por ti.</p>
+        <label class="check-row">
+          <input type="checkbox" id="batchAutoSendCheck" />
+          <span>Enviar sin confirmar si no faltan datos y cumple tu Match</span>
+        </label>
+        <button id="runListBtn" class="btn btn-secondary full">Postular a la lista</button>
+      </section>
+
+      <section id="workspaceCvStrip" class="cv-strip hidden">
+        <span id="workspaceCvName" class="cv-strip-name">CV</span>
+        <button id="workspaceViewPdfBtn" type="button" class="text-link">Ver PDF</button>
+      </section>
+
+      <section id="feedContainer" class="feed"></section>
+    </main>
+  </div>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

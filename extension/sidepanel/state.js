@@ -1,0 +1,123 @@
+import { DEFAULT_API_BASE, MSG_TYPES } from '../shared/constants.js';
+
+export const els = {
+  authView: document.getElementById('authView'),
+  onboardingView: document.getElementById('onboardingView'),
+  settingsView: document.getElementById('settingsView'),
+  workspaceView: document.getElementById('workspaceView'),
+
+  portalBadge: document.getElementById('portalBadge'),
+  portalLogoImg: document.getElementById('portalLogoImg'),
+  portalPill: document.getElementById('portalPill'),
+  creditsPill: document.getElementById('creditsPill'),
+  refreshTabBtn: document.getElementById('refreshTabBtn'),
+  toggleSettingsBtn: document.getElementById('toggleSettingsBtn'),
+  closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+  openWebBtn: document.getElementById('openWebBtn'),
+
+  authForm: document.getElementById('authForm'),
+  authEmail: document.getElementById('authEmail'),
+  authPassword: document.getElementById('authPassword'),
+  spTabLogin: document.getElementById('spTabLogin'),
+  spAuthTitle: document.getElementById('spAuthTitle'),
+  registerBtn: document.getElementById('registerBtn'),
+  webSyncBtn: document.getElementById('webSyncBtn'),
+  authError: document.getElementById('authError'),
+
+  cvFileInput: document.getElementById('cvFileInput'),
+  cvDropIcon: document.getElementById('cvDropIcon'),
+  cvDropSpinner: document.getElementById('cvDropSpinner'),
+  cvDropTitle: document.getElementById('cvDropTitle'),
+  cvDropSub: document.getElementById('cvDropSub'),
+  cvStatus: document.getElementById('cvStatus'),
+  cancelOnboardingBtn: document.getElementById('cancelOnboardingBtn'),
+
+  noPortalState: document.getElementById('noPortalState'),
+  jobCard: document.getElementById('jobCard'),
+  batchCard: document.getElementById('batchCard'),
+  batchTitle: document.getElementById('batchTitle'),
+  batchAutoSendCheck: document.getElementById('batchAutoSendCheck'),
+
+  contextStateLabel: document.getElementById('contextStateLabel'),
+  contextTitle: document.getElementById('contextTitle'),
+  contextSub: document.getElementById('contextSub'),
+  matchBadge: document.getElementById('matchBadge'),
+  applyCurrentBtn: document.getElementById('applyCurrentBtn'),
+  runListBtn: document.getElementById('runListBtn'),
+  stopRunBtn: document.getElementById('stopRunBtn'),
+
+  prefSalary: document.getElementById('prefSalary'),
+  prefDistrict: document.getElementById('prefDistrict'),
+  prefAvailability: document.getElementById('prefAvailability'),
+  prefMinMatch: document.getElementById('prefMinMatch'),
+  prefExcluded: document.getElementById('prefExcluded'),
+  savePrefsBtn: document.getElementById('savePrefsBtn'),
+  reuploadCvBtn: document.getElementById('reuploadCvBtn'),
+  spCvFileName: document.getElementById('spCvFileName'),
+  spCvSummary: document.getElementById('spCvSummary'),
+  spViewPdfBtn: document.getElementById('spViewPdfBtn'),
+  workspaceCvStrip: document.getElementById('workspaceCvStrip'),
+  workspaceCvName: document.getElementById('workspaceCvName'),
+  workspaceViewPdfBtn: document.getElementById('workspaceViewPdfBtn'),
+  prefsMsg: document.getElementById('prefsMsg'),
+  profileSummaryTag: document.getElementById('profileSummaryTag'),
+  spLogoutBtn: document.getElementById('spLogoutBtn'),
+
+  feedContainer: document.getElementById('feedContainer')
+};
+
+export const state = {
+  apiBase: DEFAULT_API_BASE,
+  token: null,
+  user: null,
+  profile: null,
+  preferences: null,
+  cvFileName: null,
+  hasPdf: false,
+  activeTab: null,
+  tabInfo: null,
+  isRunning: false,
+  abortBatch: false,
+  refreshSeq: 0,
+  sessionSeq: 0,
+  batchResolveWaiter: null,
+  batchAbortController: null
+};
+
+export function showView(name) {
+  els.authView.classList.toggle('hidden', name !== 'auth');
+  els.onboardingView.classList.toggle('hidden', name !== 'onboarding');
+  els.settingsView.classList.toggle('hidden', name !== 'settings');
+  els.workspaceView.classList.toggle('hidden', name !== 'workspace');
+
+  if (els.cancelOnboardingBtn) {
+    els.cancelOnboardingBtn.classList.toggle('hidden', !(name === 'onboarding' && state.profile));
+  }
+
+  const loggedIn = Boolean(state.user) && (name === 'workspace' || name === 'settings' || (name === 'onboarding' && state.profile));
+  els.refreshTabBtn.classList.toggle('hidden', name !== 'workspace');
+  els.toggleSettingsBtn.classList.toggle('hidden', !loggedIn);
+}
+
+export async function sendTabCommand(tabId, portal, payload) {
+  return chrome.runtime.sendMessage({
+    type: MSG_TYPES.tabCommand,
+    tabId,
+    portal,
+    payload
+  });
+}
+
+export function resetSessionState() {
+  state.token = null;
+  state.user = null;
+  state.profile = null;
+  state.preferences = null;
+  state.cvFileName = null;
+  state.hasPdf = false;
+  state.tabInfo = null;
+  els.creditsPill.classList.add('hidden');
+  els.creditsPill.textContent = '0';
+  els.workspaceCvStrip?.classList.add('hidden');
+  els.feedContainer.innerHTML = '';
+}

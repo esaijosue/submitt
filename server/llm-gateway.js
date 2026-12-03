@@ -1,0 +1,518 @@
+import { ALLOWED_LLM_PROVIDERS, MESSAGES } from './constants/messages.es.js';
+import { httpError } from './http/errors.js';
+
+const MODEL_RATES_USD_PER_1M = {
+  'google/gemini-2.5-flash-lite': { input: 0.10, output: 0.40 },
+  'google/gemini-2.5-flash': { input: 0.30, output: 2.50 },
+  'openai/gpt-4o-mini': { input: 0.15, output: 0.60 },
+  'deepseek/deepseek-v4.1-flash': { input: 0.09, output: 0.20 },
+  'deepseek/deepseek-v4.1-flash:floor': { input: 0.05, output: 0.18 },
+  'anthropic/claude-3-5-haiku': { input: 0.80, output: 4.00 },
+  'gemini-2.5-flash-lite': { input: 0.10, output: 0.40 },
+  'gemini-2.5-flash': { input: 0.30, output: 2.50 },
+  'claude-haiku-4-5-20251001': { input: 0.80, output: 4.00 },
+  'claude-3-5-haiku-latest': { input: 0.80, output: 4.00 },
+  'gpt-4o-mini': { input: 0.15, output: 0.60 },
+  'deepseek-chat': { input: 0.14, output: 0.28 },
+  'local_heuristic': { input: 0, output: 0 }
+};
+
+const SKILL_DICTIONARY = [
+  'excel', 'power bi', 'sql', 'python', 'javascript', 'typescript', 'react', 'node',
+  'sap', 'erp', 'contabilidad', 'ventas', 'logistica', 'almacen', 'marketing', 'ingles',
+  'autocad', 'photoshop', 'figma', 'scrum', 'java', 'php', 'laravel', 'flutter'
+];
+
+export function estimateCostUsd(model, inputTokens, outputTokens) {
+  const rate = MODEL_RATES_USD_PER_1M[model] || { input: 0.15, output: 0.60 };
+  const cost = (inputTokens / 1_000_000) * rate.input + (outputTokens / 1_000_000) * rate.output;
+  return Number(cost.toFixed(6));
+}
+
+function estimateTokens(text) {
+  return Math.max(1, Math.ceil(String(text || '').length / 4));
+}
+
+export function safeJsonParse(rawText) {
+  const cleaned = String(rawText || '')
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```$/i, '')
+    .trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw httpError.unprocessable(MESSAGES.llm.invalidJsonResponse);
+  }
+}
+
+async function postJsonWithTimeout(url, headers, body, label, timeoutMs = 30000) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  const raw = await res.text();
+  let data = {};
+  try {
+    data = raw ? JSON.parse(raw) : {};
+  } catch {
+    throw httpError.unprocessable(MESSAGES.llm.providerInvalidResponse(label, res.status));
+  }
+  if (!res.ok) {
+    throw httpError.unprocessable(data.error?.message || MESSAGES.llm.providerHttpError(label, res.status));
+  }
+  return data;
+}
+
+function resolveApiKey(provider, config) {
+  if (config?.apiKeys?.[provider]) return config.apiKeys[provider];
+  const envMap = {
+    openrouter: 'OPENROUTER_API_KEY',
+    gemini: 'GEMINI_API_KEY',
+    anthropic: 'ANTHROPIC_API_KEY',
+    openai: 'OPENAI_API_KEY',
+    openai_compatible: 'CUSTOM_LLM_API_KEY'
+  };
+  const keyName = envMap[provider];
+  return keyName ? (process.env[keyName] || '') : '';
+}
+
+const PROVIDER_HANDLERS = {
+  async openrouter({ model, llmConfig, systemPrompt, userPrompt, pdfBase64, timeoutMs, appUrl, apiKey }) {
+    if (!apiKey) throw httpError.badRequest(MESSAGES.llm.missingApiKey('OPENROUTER_API_KEY'));
+    const userContent = pdfBase64
+      ? [
+          { type: 'text', text: userPrompt },
+          {
+            type: 'file',
+            file: {
+              filename: MESSAGES.profile.defaultFileName,
+              file_data: `data:application/pdf;base64,${pdfBase64}`
+            }
+          }
+        ]
+      : userPrompt;
+
+    const data = await postJsonWithTimeout(
+      'https://openrouter.ai/api/v1/chat/completions',
+      {
+        Authorization: `Bearer ${apiKey}`,
+        'HTTP-Referer': appUrl,
+        'X-Title': 'Submitt'
+      },
+      {
+        model,
+        temperature: llmConfig.temperature ?? 0.2,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userContent }
+        ]
+      },
+      'OpenRouter',
+      timeoutMs
+    );
+
+    const text = data.choices?.[0]?.message?.content || '{}';
+    return {
+      parsed: safeJsonParse(text),
+      inputTokens: data.usage?.prompt_tokens || estimateTokens(systemPrompt + userPrompt),
+      outputTokens: data.usage?.completion_tokens || estimateTokens(text),
+      providerCost: typeof data.usage?.cost === 'number' ? data.usage.cost : null
+    };
+  },
+
+  async gemini({ model, llmConfig, systemPrompt, userPrompt, pdfBase64, timeoutMs, apiKey }) {
+    if (!apiKey) throw httpError.badRequest(MESSAGES.llm.missingApiKey('GEMINI_API_KEY'));
+    const parts = [{ text: `${systemPrompt}\n\n${userPrompt}` }];
+    if (pdfBase64) {
+      parts.push({ inline_data: { mime_type: 'application/pdf', data: pdfBase64 } });
+    }
+
+    const data = await postJsonWithTimeout(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      { 'x-goog-api-key': apiKey },
+      {
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          temperature: llmConfig.temperature ?? 0.2,
+          responseMimeType: 'application/json'
+        }
+      },
+      'Gemini',
+      timeoutMs
+    );
+
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    return {
+      parsed: safeJsonParse(text),
+      inputTokens: data.usageMetadata?.promptTokenCount || estimateTokens(systemPrompt + userPrompt),
+      outputTokens: data.usageMetadata?.candidatesTokenCount || estimateTokens(text)
+    };
+  },
+
+  async anthropic({ model, llmConfig, systemPrompt, userPrompt, pdfBase64, timeoutMs, apiKey }) {
+    if (!apiKey) throw httpError.badRequest(MESSAGES.llm.missingApiKey('ANTHROPIC_API_KEY'));
+    const content = [];
+    if (pdfBase64) {
+      content.push({
+        type: 'document',
+        source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 }
+      });
+    }
+    content.push({ type: 'text', text: userPrompt });
+
+    const data = await postJsonWithTimeout(
+      'https://api.anthropic.com/v1/messages',
+      {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01'
+      },
+      {
+        model,
+        max_tokens: 2048,
+        temperature: llmConfig.temperature ?? 0.2,
+        system: systemPrompt,
+        messages: [{ role: 'user', content }]
+      },
+      'Anthropic',
+      timeoutMs
+    );
+
+    const text = data.content?.map((c) => c.text || '').join('') || '{}';
+    return {
+      parsed: safeJsonParse(text),
+      inputTokens: data.usage?.input_tokens || estimateTokens(systemPrompt + userPrompt),
+      outputTokens: data.usage?.output_tokens || estimateTokens(text)
+    };
+  },
+
+  async openaiCompatible({ provider, model, llmConfig, systemPrompt, userPrompt, pdfBase64, timeoutMs, runtimeConfig, apiKey }) {
+    if (pdfBase64) {
+      throw httpError.unprocessable(MESSAGES.llm.multimodalUnsupported(provider));
+    }
+    const isCustom = provider === 'openai_compatible';
+    const resolvedKey = apiKey || (isCustom ? 'local' : '');
+    const baseUrl = (
+      isCustom
+        ? (llmConfig.baseUrl || runtimeConfig?.llmDefaults?.baseUrl || process.env.CUSTOM_LLM_BASE_URL || '')
+        : 'https://api.openai.com/v1'
+    ).replace(/\/$/, '');
+
+    if (!resolvedKey && !isCustom) throw httpError.badRequest(MESSAGES.llm.missingApiKey('OPENAI_API_KEY'));
+    if (isCustom && !baseUrl) throw httpError.badRequest(MESSAGES.llm.missingCustomBaseUrl);
+
+    const data = await postJsonWithTimeout(
+      `${baseUrl}/chat/completions`,
+      { Authorization: `Bearer ${resolvedKey}` },
+      {
+        model,
+        temperature: llmConfig.temperature ?? 0.2,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
+        ]
+      },
+      'OpenAI-compatible',
+      timeoutMs
+    );
+
+    const text = data.choices?.[0]?.message?.content || '{}';
+    return {
+      parsed: safeJsonParse(text),
+      inputTokens: data.usage?.prompt_tokens || estimateTokens(systemPrompt + userPrompt),
+      outputTokens: data.usage?.completion_tokens || estimateTokens(text)
+    };
+  }
+};
+
+function assertValidProvider(provider, runtimeConfig) {
+  const isProd = runtimeConfig ? runtimeConfig.isProd : process.env.NODE_ENV === 'production';
+  if (!ALLOWED_LLM_PROVIDERS.includes(provider)) {
+    throw httpError.badRequest(MESSAGES.llm.unsupportedProvider(provider));
+  }
+  if (provider === 'local_heuristic' && isProd) {
+    throw httpError.badRequest(MESSAGES.llm.heuristicDisabledProd);
+  }
+}
+
+async function callProvider({ llmConfig, systemPrompt, userPrompt, pdfBase64, runtimeConfig }) {
+  const provider = llmConfig.provider || 'openrouter';
+  const model = llmConfig.model || 'google/gemini-2.5-flash-lite';
+  assertValidProvider(provider, runtimeConfig);
+
+  const handler = provider === 'openai' || provider === 'openai_compatible'
+    ? PROVIDER_HANDLERS.openaiCompatible
+    : PROVIDER_HANDLERS[provider];
+
+  const out = await handler({
+    provider,
+    model,
+    llmConfig,
+    systemPrompt,
+    userPrompt,
+    pdfBase64,
+    runtimeConfig,
+    timeoutMs: runtimeConfig?.externalTimeoutMs || 30000,
+    appUrl: runtimeConfig?.appUrl || 'http://localhost:6200',
+    apiKey: resolveApiKey(provider, runtimeConfig)
+  });
+
+  return { ...out, model, provider };
+}
+
+function parseCvHeuristic(rawText) {
+  const hCopy = MESSAGES.llm.heuristic;
+  const lines = String(rawText || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const emailMatch = rawText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  const phoneMatch = rawText.match(/(?:\+?51\s*)?(9\d{2}[\s-]?\d{3}[\s-]?\d{3})/);
+  const yearsMatch = rawText.match(/(\d{1,2})\s*\+?\s*a[ñn]os\s+de\s+experiencia/i);
+
+  const lower = rawText.toLowerCase();
+  const skills = SKILL_DICTIONARY.filter((s) => lower.includes(s));
+  const nameCandidate = lines[0] && lines[0].length <= 60 && !lines[0].includes('@') ? lines[0] : '';
+
+  return {
+    fullName: nameCandidate,
+    email: emailMatch ? emailMatch[0] : '',
+    phone: phoneMatch ? phoneMatch[1].replace(/[^\d]/g, '') : '',
+    location: lower.includes('lima') ? hCopy.limaLocation : (lower.includes('arequipa') ? hCopy.arequipaLocation : ''),
+    headline: lines[1] ? lines[1].slice(0, 90) : '',
+    yearsExperience: yearsMatch ? Number(yearsMatch[1]) : null,
+    skills,
+    languages: lower.includes('ingles') || lower.includes('inglés')
+      ? [hCopy.nativeSpanish, hCopy.englishLang]
+      : [hCopy.nativeSpanish],
+    summary: lines.slice(0, 6).join(' ').slice(0, 420),
+    education: '',
+    recentExperience: lines.slice(2, 10).join(' | ').slice(0, 500)
+  };
+}
+
+function classifyFieldAnswer(field, profile, prefs, job) {
+  const hCopy = MESSAGES.llm.heuristic;
+  const label = `${field.label || ''} ${field.placeholder || ''}`.toLowerCase();
+
+  if (/(sueldo|salario|pretensi[oó]n|remuneraci[oó]n|expectativa)/.test(label)) {
+    if (prefs.expectedSalaryPen) {
+      return {
+        value: field.type === 'number' ? String(prefs.expectedSalaryPen) : `S/ ${prefs.expectedSalaryPen}`,
+        needsUserInput: false,
+        reason: hCopy.defaultSalaryReason
+      };
+    }
+    return { value: null, needsUserInput: true, reason: hCopy.missingDataReason };
+  }
+
+  if (/(tel[eé]fono|celular|whatsapp|m[oó]vil)/.test(label)) {
+    const value = profile.phone || null;
+    return { value, needsUserInput: !value, reason: value ? hCopy.phoneFoundReason : hCopy.phoneMissingReason };
+  }
+
+  if (/(correo|email|e-mail)/.test(label)) {
+    const value = profile.email || null;
+    return { value, needsUserInput: !value, reason: value ? hCopy.emailFoundReason : hCopy.emailMissingReason };
+  }
+
+  if (/(distrito|ciudad|reside|vives|ubicaci[oó]n|direcci[oó]n)/.test(label)) {
+    const value = prefs.district || profile.location || null;
+    return { value, needsUserInput: !value, reason: value ? hCopy.locationFoundReason : hCopy.locationMissingReason };
+  }
+
+  if (/(disponibilidad|inmediata|cu[aá]ndo puedes|incorporaci[oó]n)/.test(label)) {
+    return { value: prefs.availability || 'Inmediata', needsUserInput: false, reason: hCopy.availabilityConfiguredReason };
+  }
+
+  if (/(licencia|brevete|conducir)/.test(label)) {
+    return prefs.driverLicense
+      ? { value: prefs.driverLicense, needsUserInput: false, reason: hCopy.licenseConfiguredReason }
+      : { value: null, needsUserInput: true, reason: hCopy.licenseMissingReason };
+  }
+
+  if (/(a[ñn]os.*experiencia|tiempo.*experiencia)/.test(label)) {
+    if (profile.yearsExperience !== null && profile.yearsExperience !== undefined) {
+      return { value: String(profile.yearsExperience), needsUserInput: false, reason: hCopy.experienceFoundReason };
+    }
+    return { value: null, needsUserInput: true, reason: hCopy.experienceMissingReason };
+  }
+
+  if (field.type === 'select' || field.type === 'radio') {
+    const opts = field.options || [];
+    if (/(per[uú]|lima|disponib|mayor de edad|acepto|s[ií])/.test(label)) {
+      const yesOpt = opts.find((o) => /^s[ií]\b/i.test(o.label));
+      if (yesOpt) {
+        return { value: yesOpt.value, needsUserInput: false, reason: hCopy.affirmativeOptionReason };
+      }
+    }
+    if (opts.length) {
+      return { value: null, needsUserInput: true, reason: hCopy.selectExactOptionReason };
+    }
+  }
+
+  if (field.type === 'textarea' || field.type === 'text') {
+    const skillsTxt = (profile.skills || []).slice(0, 4).join(', ');
+    const expTxt = profile.yearsExperience
+      ? hCopy.yearsExperienceText(profile.yearsExperience)
+      : hCopy.practicalExperienceText;
+    return {
+      value: hCopy.summaryAnswer(expTxt, skillsTxt, job.title),
+      needsUserInput: false,
+      reason: hCopy.summaryDraftReason
+    };
+  }
+
+  return { value: null, needsUserInput: true, reason: hCopy.missingDataReason };
+}
+
+function answerFormHeuristic(profile, prefs, job, fields) {
+  const jobText = `${job.title || ''} ${job.description || ''}`.toLowerCase();
+  const profileSkills = (profile.skills || []).map((s) => s.toLowerCase());
+  const matched = profileSkills.filter((s) => jobText.includes(s));
+
+  const tokensInJob = jobText.split(/[^a-záéíóúñ0-9]+/i).filter((w) => w.length > 4);
+  const uniqueJobWords = [...new Set(tokensInJob)].slice(0, 25);
+  const profileCorpus = JSON.stringify(profile).toLowerCase();
+  const wordHits = uniqueJobWords.filter((w) => profileCorpus.includes(w));
+
+  const baseScore = profileSkills.length > 0
+    ? Math.round(45 + (matched.length / Math.max(1, Math.min(profileSkills.length, 5))) * 35 + (wordHits.length / Math.max(1, uniqueJobWords.length)) * 20)
+    : Math.round(45 + (wordHits.length / Math.max(1, uniqueJobWords.length)) * 45);
+  const matchScore = Math.max(20, Math.min(96, baseScore));
+
+  const answers = (fields || []).map((field) => ({
+    fieldId: field.id,
+    label: field.label,
+    ...classifyFieldAnswer(field, profile, prefs, job)
+  }));
+
+  return { matchScore, missingRequirements: [], answers };
+}
+
+function normalizeParsedProfile(raw) {
+  const data = raw && typeof raw === 'object' ? raw : {};
+  return {
+    fullName: String(data.fullName || ''),
+    email: String(data.email || ''),
+    phone: String(data.phone || ''),
+    location: String(data.location || ''),
+    headline: String(data.headline || ''),
+    yearsExperience: Number.isFinite(Number(data.yearsExperience)) ? Number(data.yearsExperience) : null,
+    skills: Array.isArray(data.skills) ? data.skills.map(String) : [],
+    languages: Array.isArray(data.languages) ? data.languages.map(String) : [],
+    summary: String(data.summary || '').slice(0, 420),
+    education: String(data.education || ''),
+    recentExperience: String(data.recentExperience || '')
+  };
+}
+
+function normalizePrepareResult(raw, fields) {
+  const data = raw && typeof raw === 'object' ? raw : {};
+  const labelMap = new Map((fields || []).map((f) => [f.id, f.label]));
+  const score = Number(data.matchScore);
+  const matchScore = Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : 50;
+  const answers = Array.isArray(data.answers)
+    ? data.answers.map((a) => ({
+        fieldId: String(a.fieldId || ''),
+        label: a.label || labelMap.get(a.fieldId) || '',
+        value: a.value ?? null,
+        needsUserInput: Boolean(a.needsUserInput || a.value === null || a.value === ''),
+        reason: String(a.reason || '')
+      }))
+    : [];
+
+  return {
+    matchScore,
+    missingRequirements: Array.isArray(data.missingRequirements) ? data.missingRequirements.map(String) : [],
+    answers
+  };
+}
+
+export async function parseCvWithGateway({ rawText, pdfBase64, llmConfig, runtimeConfig }) {
+  const provider = llmConfig.provider || 'openrouter';
+  assertValidProvider(provider, runtimeConfig);
+
+  if (provider === 'local_heuristic') {
+    return {
+      profile: parseCvHeuristic(rawText || ''),
+      usage: { provider: 'local_heuristic', model: 'local_heuristic', inputTokens: 0, outputTokens: 0, costUsd: 0 }
+    };
+  }
+
+  const userPrompt = rawText
+    ? MESSAGES.llm.cvPromptWithText(rawText.slice(0, 9000))
+    : MESSAGES.llm.cvPromptAttachment;
+
+  const res = await callProvider({
+    llmConfig,
+    systemPrompt: MESSAGES.llm.cvSystemPrompt,
+    userPrompt,
+    pdfBase64,
+    runtimeConfig
+  });
+  const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
+  return {
+    profile: normalizeParsedProfile(res.parsed),
+    usage: { ...res, costUsd }
+  };
+}
+
+export async function prepareApplicationWithGateway({ profile, prefs, job, fields, extraInstruction, llmConfig, runtimeConfig }) {
+  const provider = llmConfig.provider || 'openrouter';
+  assertValidProvider(provider, runtimeConfig);
+
+  if (provider === 'local_heuristic') {
+    return {
+      result: answerFormHeuristic(profile, prefs, job, fields),
+      usage: { provider: 'local_heuristic', model: 'local_heuristic', inputTokens: 0, outputTokens: 0, costUsd: 0 }
+    };
+  }
+
+  const compactProfile = {
+    nombre: profile.fullName,
+    ubicacion: prefs.district || profile.location,
+    titular: profile.headline,
+    aniosExperiencia: profile.yearsExperience,
+    habilidades: (profile.skills || []).slice(0, 15),
+    idiomas: profile.languages || [],
+    resumen: profile.summary,
+    experienciaReciente: profile.recentExperience,
+    educacion: profile.education,
+    pretensionSalarialPen: prefs.expectedSalaryPen || null,
+    disponibilidad: prefs.availability || 'Inmediata',
+    licenciaConducir: prefs.driverLicense || null
+  };
+
+  const compactJob = {
+    titulo: String(job.title || '').slice(0, 140),
+    empresa: String(job.company || '').slice(0, 100),
+    descripcion: String(job.description || '').slice(0, llmConfig.maxInputCharsJob || 3500)
+  };
+
+  const userPrompt = JSON.stringify({
+    perfil: compactProfile,
+    aviso: compactJob,
+    camposFormulario: fields,
+    instruccionExtraUsuario: extraInstruction || ''
+  });
+
+  const res = await callProvider({
+    llmConfig,
+    systemPrompt: MESSAGES.llm.applySystemPrompt,
+    userPrompt,
+    runtimeConfig
+  });
+  const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
+  return {
+    result: normalizePrepareResult(res.parsed, fields),
+    usage: { ...res, costUsd }
+  };
+}

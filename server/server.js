@@ -1,0 +1,119 @@
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getRuntimeConfig } from './config.js';
+import { getRepo } from './db/index.js';
+import { MESSAGES } from './constants/messages.es.js';
+import { httpError } from './http/errors.js';
+import { corsHeadersFor, handleRouteError, sendJson } from './http/response.js';
+import { createRateLimiter } from './http/rate-limit.js';
+import { serveStaticAsset } from './http/static.js';
+import { handleAuthRoutes } from './routes/auth.routes.js';
+import { handleProfileRoutes } from './routes/profile.routes.js';
+import { handleApplyRoutes } from './routes/apply.routes.js';
+import { handleBillingRoutes } from './routes/billing.routes.js';
+import { handlePortalsRoutes } from './routes/portals.routes.js';
+import { handleAdminRoutes } from './routes/admin.routes.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const STATIC_MOUNTS = [
+  { prefix: '/vendor/pdfjs/', dir: path.resolve(__dirname, '../node_modules/pdfjs-dist/build') },
+  { prefix: '/public/', dir: path.resolve(__dirname, '../public') },
+  { prefix: '/', dir: path.resolve(__dirname, '../web') }
+];
+
+export async function createAppServer() {
+  const config = getRuntimeConfig();
+  const repo = await getRepo(config);
+
+  const authLimiter = createRateLimiter({ maxRequests: config.rateLimits.authPerMinute, windowMs: 60_000 });
+  const cvLimiter = createRateLimiter({ maxRequests: config.rateLimits.cvUploadPerHour, windowMs: 3_600_000 });
+  const checkoutLimiter = createRateLimiter({ maxRequests: config.rateLimits.checkoutPerMinute, windowMs: 60_000 });
+  const telemetryLimiter = createRateLimiter({ maxRequests: config.rateLimits.telemetryPerMinute, windowMs: 60_000 });
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, corsHeadersFor(req, config));
+        res.end();
+        return;
+      }
+
+      let url;
+      try {
+        url = new URL(req.url || '/', 'http://localhost');
+      } catch {
+        throw httpError.badRequest(MESSAGES.server.invalidRequestUrl);
+      }
+      const pathname = url.pathname;
+
+      if (!pathname.startsWith('/api/')) {
+        await serveStaticAsset(pathname, res, STATIC_MOUNTS);
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/health') {
+        const settings = await repo.getSettings();
+        sendJson(req, res, 200, {
+          ok: true,
+          dbEngine: repo.engine,
+          llmProvider: settings.llm.provider,
+          llmModel: settings.llm.model
+        }, config);
+        return;
+      }
+
+      const routeCtx = {
+        req,
+        res,
+        pathname,
+        repo,
+        config,
+        authLimiter,
+        cvLimiter,
+        checkoutLimiter,
+        telemetryLimiter
+      };
+      const handlers = [
+        handleAuthRoutes,
+        handleProfileRoutes,
+        handleApplyRoutes,
+        handleBillingRoutes,
+        handlePortalsRoutes,
+        handleAdminRoutes
+      ];
+
+      for (const handler of handlers) {
+        if (await handler(routeCtx)) return;
+      }
+
+      throw httpError.notFound(MESSAGES.server.routeNotFound);
+    } catch (err) {
+      handleRouteError(req, res, err, config);
+    }
+  });
+
+  server.repo = repo;
+  return server;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const config = getRuntimeConfig();
+  const server = await createAppServer();
+  server.listen(config.port, () => {
+    console.log(`Submitt activo en http://localhost:${config.port} (env=${process.env.NODE_ENV || 'development'})`);
+  });
+
+  const shutdown = () => {
+    const forceTimer = setTimeout(() => process.exit(1), 5000);
+    forceTimer.unref();
+    server.closeIdleConnections?.();
+    server.close(async () => {
+      await server.repo?.close?.().catch(() => {});
+      clearTimeout(forceTimer);
+      process.exit(0);
+    });
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}

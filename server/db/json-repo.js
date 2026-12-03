@@ -1,0 +1,282 @@
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { MESSAGES } from '../constants/messages.es.js';
+import { httpError } from '../http/errors.js';
+import { newId, makePasswordHash } from '../auth/password.js';
+import {
+  BOOTSTRAP_ADMIN_LIMITS,
+  FIRST_USER_BOOTSTRAP_LIMITS,
+  MAX_PREPARE_CACHE_ENTRIES,
+  MAX_TELEMETRY_ALERTS,
+  computeMetricsSummary,
+  defaultPlans,
+  defaultPortalConfigs,
+  defaultSettings
+} from './defaults.js';
+
+export async function createLocalJsonRepo(config) {
+  const dataDir = config.dataDir;
+  const storePath = path.join(dataDir, 'store.json');
+
+  async function buildInitialState() {
+    const now = new Date().toISOString();
+    const users = [];
+    if (config.adminBootstrap.email && config.adminBootstrap.password) {
+      users.push({
+        id: newId('usr'),
+        email: config.adminBootstrap.email,
+        fullName: BOOTSTRAP_ADMIN_LIMITS.fullName,
+        passwordHash: await makePasswordHash(config.adminBootstrap.password),
+        role: BOOTSTRAP_ADMIN_LIMITS.role,
+        planId: BOOTSTRAP_ADMIN_LIMITS.planId,
+        creditsBalance: BOOTSTRAP_ADMIN_LIMITS.creditsBalance,
+        dailyLimit: BOOTSTRAP_ADMIN_LIMITS.dailyLimit,
+        status: 'active',
+        createdAt: now
+      });
+    }
+    return {
+      settings: defaultSettings(config),
+      plans: defaultPlans(),
+      portalConfigs: defaultPortalConfigs(now),
+      users,
+      profiles: {},
+      applications: [],
+      payments: [],
+      telemetryAlerts: [],
+      prepareCache: {}
+    };
+  }
+
+  let cache = null;
+  let writeQueue = Promise.resolve();
+
+  function persist() {
+    const payload = JSON.stringify(cache, null, 2);
+    const nextWrite = writeQueue
+      .catch(() => {})
+      .then(async () => {
+        await fsp.mkdir(dataDir, { recursive: true });
+        const tmp = `${storePath}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+        await fsp.writeFile(tmp, payload, 'utf8');
+        await fsp.rename(tmp, storePath);
+      });
+    writeQueue = nextWrite;
+    return nextWrite;
+  }
+
+  async function load() {
+    if (cache) return cache;
+    await fsp.mkdir(dataDir, { recursive: true });
+    if (!fs.existsSync(storePath)) {
+      cache = await buildInitialState();
+      await persist();
+      return cache;
+    }
+    const raw = await fsp.readFile(storePath, 'utf8');
+    cache = JSON.parse(raw);
+    return cache;
+  }
+
+  await load();
+
+  return {
+    engine: 'local_json',
+    async close() {
+      await writeQueue.catch(() => {});
+    },
+    async getSettings() {
+      return (await load()).settings;
+    },
+    async updateLlmSettings(llmPatch) {
+      const s = await load();
+      s.settings.llm = { ...s.settings.llm, ...llmPatch };
+      await persist();
+      return s.settings.llm;
+    },
+    async getPlans() {
+      return (await load()).plans;
+    },
+    async getPortalConfigs() {
+      return (await load()).portalConfigs;
+    },
+    async updatePortalConfig(portal, { selectors, enabled }) {
+      const s = await load();
+      const cur = s.portalConfigs[portal];
+      if (!cur) return null;
+      cur.selectors = { ...cur.selectors, ...(selectors || {}) };
+      if (typeof enabled === 'boolean') cur.enabled = enabled;
+      cur.version += 1;
+      cur.updatedAt = new Date().toISOString();
+      await persist();
+      return cur;
+    },
+    async findUserByEmail(email) {
+      return (await load()).users.find((u) => u.email === email) || null;
+    },
+    async findUserById(id) {
+      return (await load()).users.find((u) => u.id === id) || null;
+    },
+    async countUsers() {
+      return (await load()).users.length;
+    },
+    async createUserWithBootstrap({ id, email, fullName, passwordHash, freePlan }) {
+      const s = await load();
+      if (s.users.some((u) => u.email === email)) {
+        throw httpError.conflict(MESSAGES.auth.emailAlreadyRegistered);
+      }
+      const isFirstUser = s.users.length === 0;
+      const user = {
+        id,
+        email,
+        fullName,
+        passwordHash,
+        role: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.role : 'user',
+        planId: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
+        creditsBalance: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
+        dailyLimit: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
+        status: 'active',
+        createdAt: new Date().toISOString()
+      };
+      s.users.push(user);
+      await persist();
+      return user;
+    },
+    async deductOneCredit(userId) {
+      const s = await load();
+      const u = s.users.find((x) => x.id === userId);
+      if (!u || u.creditsBalance <= 0) return null;
+      u.creditsBalance -= 1;
+      await persist();
+      return u.creditsBalance;
+    },
+    async adjustUserCredits(userId, delta, { planId, status } = {}) {
+      const s = await load();
+      const u = s.users.find((x) => x.id === userId);
+      if (!u) return null;
+      u.creditsBalance = Math.max(0, u.creditsBalance + Math.trunc(delta));
+      if (planId) u.planId = planId;
+      if (status) u.status = status;
+      await persist();
+      return u;
+    },
+    async getProfile(userId) {
+      return (await load()).profiles[userId] || null;
+    },
+    async upsertProfile(userId, profileData) {
+      const s = await load();
+      s.profiles[userId] = { ...profileData, updatedAt: new Date().toISOString() };
+      await persist();
+      return s.profiles[userId];
+    },
+    async countApplicationsToday(userId) {
+      const s = await load();
+      const todayUtc = new Date().toISOString().slice(0, 10);
+      return s.applications.filter(
+        (a) => a.userId === userId && String(a.appliedAt || '').startsWith(todayUtc) && a.status !== 'skipped'
+      ).length;
+    },
+    async findAppliedByUrl(userId, jobUrl) {
+      if (!jobUrl) return null;
+      return (await load()).applications.find((a) => a.userId === userId && a.jobUrl === jobUrl && a.status !== 'skipped') || null;
+    },
+    async getPrepareCache(key) {
+      return (await load()).prepareCache[key] || null;
+    },
+    async setPrepareCache(key, result) {
+      const s = await load();
+      s.prepareCache[key] = result;
+      const keys = Object.keys(s.prepareCache);
+      if (keys.length > MAX_PREPARE_CACHE_ENTRIES) {
+        const toDelete = keys.slice(0, keys.length - MAX_PREPARE_CACHE_ENTRIES);
+        for (const k of toDelete) delete s.prepareCache[k];
+      }
+      await persist();
+    },
+    async createApplication(app) {
+      const s = await load();
+      s.applications.unshift(app);
+      await persist();
+      return app;
+    },
+    async listApplications(userId) {
+      const apps = (await load()).applications.filter((a) => a.userId === userId);
+      return [...apps].sort((a, b) => String(b.appliedAt || '').localeCompare(String(a.appliedAt || '')));
+    },
+    async updateApplicationStatus(id, userId, status) {
+      const s = await load();
+      const item = s.applications.find((a) => a.id === id && a.userId === userId);
+      if (!item) return null;
+      item.status = status;
+      await persist();
+      return item;
+    },
+    async createPayment(p) {
+      const s = await load();
+      s.payments.unshift(p);
+      await persist();
+      return p;
+    },
+    async findPaymentById(id) {
+      return (await load()).payments.find((p) => p.id === id) || null;
+    },
+    async reviewPayment(id, action) {
+      if (action !== 'approve' && action !== 'reject') {
+        return { error: 'invalid_action' };
+      }
+      const s = await load();
+      const pay = s.payments.find((p) => p.id === id);
+      if (!pay) return { error: 'not_found' };
+      if (pay.status === 'approved') return { error: 'already_approved' };
+      if (action === 'approve') {
+        pay.status = 'approved';
+        const u = s.users.find((x) => x.id === pay.userId);
+        if (u) {
+          const plan = s.plans.find((p) => p.id === pay.planId);
+          u.creditsBalance += pay.creditsGranted;
+          u.planId = pay.planId;
+          if (plan?.dailyLimit) {
+            u.dailyLimit = Math.max(u.dailyLimit || 0, plan.dailyLimit);
+          }
+        }
+      } else {
+        pay.status = 'rejected';
+      }
+      await persist();
+      return { payment: pay };
+    },
+    async addTelemetryAlert(alert) {
+      const s = await load();
+      s.telemetryAlerts.unshift(alert);
+      s.telemetryAlerts = s.telemetryAlerts.slice(0, MAX_TELEMETRY_ALERTS);
+      await persist();
+    },
+    async getAdminOverview() {
+      const s = await load();
+      const usageStats = s.applications.reduce(
+        (acc, a) => {
+          acc.totalApplications += 1;
+          acc.totalCostUsd += Number(a.usage?.costUsd || 0);
+          acc.totalInputTokens += Number(a.usage?.inputTokens || 0);
+          acc.totalOutputTokens += Number(a.usage?.outputTokens || 0);
+          return acc;
+        },
+        { totalApplications: 0, totalCostUsd: 0, totalInputTokens: 0, totalOutputTokens: 0 }
+      );
+      const revenuePen = s.payments
+        .filter((p) => p.status === 'approved')
+        .reduce((acc, p) => acc + Number(p.amount || 0), 0);
+
+      return {
+        metrics: computeMetricsSummary(usageStats, revenuePen, s.users.length, s.settings.usdToPen),
+        settings: s.settings,
+        users: s.users,
+        payments: s.payments,
+        portalConfigs: s.portalConfigs,
+        telemetryAlerts: s.telemetryAlerts
+      };
+    }
+  };
+}

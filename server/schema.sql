@@ -1,0 +1,97 @@
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS plans (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  price_pen NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  price_usd NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  credits INT NOT NULL DEFAULT 0,
+  daily_limit INT NOT NULL DEFAULT 10,
+  billing_type TEXT NOT NULL DEFAULT 'one_time',
+  description TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS portal_configs (
+  portal TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  version INT NOT NULL DEFAULT 1,
+  selectors JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  full_name TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user',
+  plan_id TEXT NOT NULL DEFAULT 'free',
+  credits_balance INT NOT NULL DEFAULT 5,
+  daily_limit INT NOT NULL DEFAULT 5,
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS candidate_profiles (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  file_name TEXT NOT NULL DEFAULT '',
+  extraction_method TEXT NOT NULL DEFAULT 'text',
+  raw_text TEXT NOT NULL DEFAULT '',
+  pdf_base64 TEXT NOT NULL DEFAULT '',
+  structured JSONB NOT NULL,
+  preferences JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE candidate_profiles ADD COLUMN IF NOT EXISTS pdf_base64 TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS applications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  portal TEXT NOT NULL,
+  job_url TEXT NOT NULL,
+  job_title TEXT NOT NULL,
+  company_name TEXT NOT NULL DEFAULT '',
+  match_score INT NOT NULL DEFAULT 0,
+  answers JSONB NOT NULL DEFAULT '[]'::jsonb,
+  status TEXT NOT NULL DEFAULT 'applied',
+  usage JSONB NOT NULL DEFAULT '{}'::jsonb,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_applications_user_url ON applications(user_id, job_url);
+CREATE INDEX IF NOT EXISTS idx_applications_user_date ON applications(user_id, applied_at DESC);
+
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_email TEXT NOT NULL,
+  plan_id TEXT NOT NULL,
+  plan_name TEXT NOT NULL,
+  method TEXT NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'PEN',
+  amount NUMERIC(10, 2) NOT NULL,
+  credits_granted INT NOT NULL,
+  reference_code TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS prepare_cache (
+  cache_key TEXT PRIMARY KEY,
+  result JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS telemetry_alerts (
+  id TEXT PRIMARY KEY,
+  portal TEXT NOT NULL,
+  issue TEXT NOT NULL,
+  url TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

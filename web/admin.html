@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — Submitt</title>
+  <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="shell" data-page="admin">
+  <aside class="sidebar">
+    <div>
+      <div class="sidebar-top">
+        <a class="wordmark" href="/admin.html">
+          <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
+          <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+        </a>
+        <button type="button" id="sidebarToggleBtn" class="sidebar-toggle-btn" title="Contraer barra lateral" aria-label="Contraer barra lateral">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+      </div>
+
+      <nav class="side-nav" aria-label="Administración">
+        <button type="button" class="nav-item active" data-tab="overview" title="Resumen">
+          <span class="nav-item-left">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <span class="nav-label">Resumen</span>
+          </span>
+        </button>
+        <button type="button" class="nav-item" data-tab="payments" title="Pagos">
+          <span class="nav-item-left">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+            <span class="nav-label">Pagos</span>
+          </span>
+        </button>
+        <button type="button" class="nav-item" data-tab="system" title="Modelo y portales">
+          <span class="nav-item-left">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.11H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="nav-label">Modelo y portales</span>
+          </span>
+        </button>
+        <a class="nav-item" href="/account.html" title="Mi Cuenta">
+          <span class="nav-item-left">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+            <span class="nav-label">Mi Cuenta</span>
+          </span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="side-foot">
+      <div id="accountPopover" class="account-popover hidden">
+        <div class="popover-row-static">
+          <span>Tema</span>
+          <div class="theme-icon-group" data-theme-switcher>
+            <button type="button" class="theme-icon-btn" data-theme-val="light" title="Claro" aria-label="Claro">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            </button>
+            <button type="button" class="theme-icon-btn" data-theme-val="system" title="Sistema" aria-label="Sistema">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            </button>
+            <button type="button" class="theme-icon-btn" data-theme-val="dark" title="Oscuro" aria-label="Oscuro">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="popover-sep"></div>
+        <button id="logoutBtn" type="button" class="popover-item">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Cerrar sesión</span>
+        </button>
+      </div>
+
+      <button type="button" id="accountMenuBtn" class="account-trigger">
+        <span class="user-chip">
+          <span class="avatar">AD</span>
+          <span class="user-info-text small admin-role-label">Admin</span>
+        </span>
+        <svg class="svg-icon muted account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-pane">
+    <section id="tab-overview">
+      <div class="pane-head">
+        <h1 class="pane-title">Resumen</h1>
+      </div>
+
+      <section class="stats-row" id="adminStats"></section>
+      <p id="adminActionMsg" class="notice hidden mb-md"></p>
+
+      <div class="panel panel-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Usuario</th>
+              <th>Plan</th>
+              <th>Saldo</th>
+              <th>Estado</th>
+              <th>Créditos</th>
+            </tr>
+          </thead>
+          <tbody id="adminUsersBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-payments" class="hidden">
+      <div class="pane-head">
+        <h1 class="pane-title">Pagos</h1>
+      </div>
+
+      <div class="panel">
+        <div id="adminPaymentsList" class="stack"></div>
+      </div>
+    </section>
+
+    <section id="tab-system" class="hidden">
+      <div class="pane-head">
+        <h1 class="pane-title">Modelo y portales</h1>
+      </div>
+
+      <div class="panel stack">
+        <div class="panel-head"><h2 class="panel-title">Proveedor LLM</h2></div>
+        <div class="grid-2">
+          <label class="field">
+            <span>Proveedor</span>
+            <select id="llmProvider">
+              <option value="openrouter">OpenRouter (google/gemini-2.5-flash-lite)</option>
+              <option value="gemini">Google Gemini (directo)</option>
+              <option value="anthropic">Anthropic Claude (directo)</option>
+              <option value="openai">OpenAI (directo)</option>
+              <option value="openai_compatible">Compatible OpenAI / propio</option>
+              <option value="local_heuristic">local_heuristic (solo dev)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Modelo</span>
+            <input type="text" id="llmModel" />
+          </label>
+        </div>
+        <label class="field">
+          <span>Base URL</span>
+          <input type="text" id="llmBaseUrl" placeholder="Opcional" />
+        </label>
+        <div class="row">
+          <button id="saveLlmBtn" class="btn btn-primary">Guardar modelo</button>
+          <p id="llmMsg" class="notice ok hidden m-0"></p>
+        </div>
+      </div>
+
+      <div class="panel stack">
+        <div class="panel-head"><h2 class="panel-title">Selectores remotos</h2></div>
+        <div class="grid-2">
+          <div class="stack">
+            <label class="field">
+              <span>Computrabajo</span>
+              <textarea id="selComputrabajo" rows="9" class="mono"></textarea>
+            </label>
+            <button class="btn btn-secondary save-portal-btn" data-portal="computrabajo">Actualizar</button>
+          </div>
+          <div class="stack">
+            <label class="field">
+              <span>Bumeran</span>
+              <textarea id="selBumeran" rows="9" class="mono"></textarea>
+            </label>
+            <button class="btn btn-secondary save-portal-btn" data-portal="bumeran">Actualizar</button>
+          </div>
+        </div>
+        <p id="portalSaveMsg" class="notice ok hidden"></p>
+      </div>
+
+      <div class="panel stack">
+        <div class="panel-head"><h2 class="panel-title">Alertas de selectores</h2></div>
+        <div id="adminTelemetryList" class="stack"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

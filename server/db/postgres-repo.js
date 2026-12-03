@@ -1,0 +1,480 @@
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { MESSAGES } from '../constants/messages.es.js';
+import { httpError } from '../http/errors.js';
+import { newId, makePasswordHash } from '../auth/password.js';
+import {
+  BOOTSTRAP_ADMIN_LIMITS,
+  FIRST_USER_BOOTSTRAP_LIMITS,
+  MAX_PREPARE_CACHE_ENTRIES,
+  MAX_TELEMETRY_ALERTS,
+  computeMetricsSummary,
+  defaultPlans,
+  defaultPortalConfigs,
+  defaultSettings
+} from './defaults.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SCHEMA_PATH = path.resolve(__dirname, '../schema.sql');
+
+const mapUser = (r) => r && ({
+  id: r.id,
+  email: r.email,
+  fullName: r.full_name,
+  passwordHash: r.password_hash,
+  role: r.role,
+  planId: r.plan_id,
+  creditsBalance: r.credits_balance,
+  dailyLimit: r.daily_limit,
+  status: r.status,
+  createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+});
+
+const mapProfile = (r) => r && ({
+  fileName: r.file_name,
+  extractionMethod: r.extraction_method,
+  rawText: r.raw_text,
+  pdfBase64: r.pdf_base64 || '',
+  structured: r.structured,
+  preferences: r.preferences,
+  updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : r.updated_at
+});
+
+const mapApp = (r) => ({
+  id: r.id,
+  userId: r.user_id,
+  portal: r.portal,
+  jobUrl: r.job_url,
+  jobTitle: r.job_title,
+  companyName: r.company_name,
+  matchScore: r.match_score,
+  answers: r.answers,
+  status: r.status,
+  usage: r.usage,
+  appliedAt: r.applied_at instanceof Date ? r.applied_at.toISOString() : r.applied_at
+});
+
+const mapPayment = (r) => ({
+  id: r.id,
+  userId: r.user_id,
+  userEmail: r.user_email,
+  planId: r.plan_id,
+  planName: r.plan_name,
+  method: r.method,
+  currency: r.currency,
+  amount: Number(r.amount),
+  creditsGranted: r.credits_granted,
+  referenceCode: r.reference_code,
+  status: r.status,
+  createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+});
+
+const mapAlert = (r) => ({
+  id: r.id,
+  portal: r.portal,
+  issue: r.issue,
+  url: r.url,
+  createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+});
+
+const mapPortalConfig = (r) => r && ({
+  portal: r.portal,
+  label: r.label,
+  enabled: r.enabled,
+  version: r.version,
+  selectors: r.selectors,
+  updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : r.updated_at
+});
+
+export async function createPostgresRepo(config) {
+  const { Pool } = pg;
+  const pool = new Pool({
+    connectionString: config.databaseUrl,
+    max: 15,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 5000
+  });
+  pool.on('error', (err) => {
+    console.error('[submitt:pg-pool]', err.message);
+  });
+
+  const schemaSql = await fsp.readFile(SCHEMA_PATH, 'utf8');
+  await pool.query(schemaSql);
+
+  const now = new Date().toISOString();
+  const defaults = defaultSettings(config);
+
+  await Promise.all([
+    pool.query(
+      `INSERT INTO settings (key, value) VALUES ('app', $1::jsonb) ON CONFLICT (key) DO NOTHING`,
+      [JSON.stringify(defaults)]
+    ),
+    ...defaultPlans().map((p) =>
+      pool.query(
+        `INSERT INTO plans (id, name, price_pen, price_usd, credits, daily_limit, billing_type, description)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING`,
+        [p.id, p.name, p.pricePen, p.priceUsd, p.credits, p.dailyLimit, p.billingType, p.description]
+      )
+    ),
+    ...Object.values(defaultPortalConfigs(now)).map((cfg) =>
+      pool.query(
+        `INSERT INTO portal_configs (portal, label, enabled, version, selectors, updated_at)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6) ON CONFLICT (portal) DO NOTHING`,
+        [cfg.portal, cfg.label, cfg.enabled, cfg.version, JSON.stringify(cfg.selectors), cfg.updatedAt]
+      )
+    )
+  ]);
+
+  if (config.adminBootstrap.email && config.adminBootstrap.password) {
+    const hash = await makePasswordHash(config.adminBootstrap.password);
+    await pool.query(
+      `INSERT INTO users (id, email, full_name, password_hash, role, plan_id, credits_balance, daily_limit, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active')
+       ON CONFLICT (email) DO NOTHING`,
+      [
+        newId('usr'),
+        config.adminBootstrap.email,
+        BOOTSTRAP_ADMIN_LIMITS.fullName,
+        hash,
+        BOOTSTRAP_ADMIN_LIMITS.role,
+        BOOTSTRAP_ADMIN_LIMITS.planId,
+        BOOTSTRAP_ADMIN_LIMITS.creditsBalance,
+        BOOTSTRAP_ADMIN_LIMITS.dailyLimit
+      ]
+    );
+  }
+
+  return {
+    engine: 'postgres',
+    async close() {
+      await pool.end();
+    },
+    async getSettings() {
+      const { rows } = await pool.query(`SELECT value FROM settings WHERE key = 'app'`);
+      return rows[0]?.value || defaultSettings(config);
+    },
+    async updateLlmSettings(llmPatch) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rows } = await client.query(`SELECT value FROM settings WHERE key = 'app' FOR UPDATE`);
+        const current = rows[0]?.value || defaultSettings(config);
+        current.llm = { ...current.llm, ...llmPatch };
+        await client.query(
+          `INSERT INTO settings (key, value, updated_at) VALUES ('app', $1::jsonb, NOW())
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+          [JSON.stringify(current)]
+        );
+        await client.query('COMMIT');
+        return current.llm;
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+    async getPlans() {
+      const { rows } = await pool.query(`SELECT * FROM plans ORDER BY price_pen ASC`);
+      return rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        pricePen: Number(r.price_pen),
+        priceUsd: Number(r.price_usd),
+        credits: r.credits,
+        dailyLimit: r.daily_limit,
+        billingType: r.billing_type,
+        description: r.description
+      }));
+    },
+    async getPortalConfigs() {
+      const { rows } = await pool.query(`SELECT * FROM portal_configs`);
+      const out = {};
+      for (const r of rows) out[r.portal] = mapPortalConfig(r);
+      return out;
+    },
+    async updatePortalConfig(portal, { selectors, enabled }) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rows: curRows } = await client.query(
+          `SELECT * FROM portal_configs WHERE portal = $1 FOR UPDATE`,
+          [portal]
+        );
+        const cur = curRows[0];
+        if (!cur) {
+          await client.query('ROLLBACK');
+          return null;
+        }
+        const nextSelectors = { ...cur.selectors, ...(selectors || {}) };
+        const nextEnabled = typeof enabled === 'boolean' ? enabled : cur.enabled;
+        const { rows } = await client.query(
+          `UPDATE portal_configs SET selectors = $1::jsonb, enabled = $2, version = version + 1, updated_at = NOW()
+           WHERE portal = $3 RETURNING *`,
+          [JSON.stringify(nextSelectors), nextEnabled, portal]
+        );
+        await client.query('COMMIT');
+        return mapPortalConfig(rows[0]);
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+    async findUserByEmail(email) {
+      const { rows } = await pool.query(`SELECT * FROM users WHERE email = $1`, [email]);
+      return mapUser(rows[0]);
+    },
+    async findUserById(id) {
+      const { rows } = await pool.query(`SELECT * FROM users WHERE id = $1`, [id]);
+      return mapUser(rows[0]);
+    },
+    async countUsers() {
+      const { rows } = await pool.query(`SELECT COUNT(*)::int AS c FROM users`);
+      return rows[0].c;
+    },
+    async createUserWithBootstrap({ id, email, fullName, passwordHash, freePlan }) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SELECT pg_advisory_xact_lock(90421001)`);
+        const existing = await client.query(`SELECT 1 FROM users WHERE email = $1`, [email]);
+        if (existing.rows.length) {
+          await client.query('ROLLBACK');
+          throw httpError.conflict(MESSAGES.auth.emailAlreadyRegistered);
+        }
+        const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS c FROM users`);
+        const isFirstUser = countRows[0].c === 0;
+        const { rows } = await client.query(
+          `INSERT INTO users (id, email, full_name, password_hash, role, plan_id, credits_balance, daily_limit, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active') RETURNING *`,
+          [
+            id,
+            email,
+            fullName,
+            passwordHash,
+            isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.role : 'user',
+            isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
+            isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
+            isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit
+          ]
+        );
+        await client.query('COMMIT');
+        return mapUser(rows[0]);
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        if (err.code === '23505') {
+          throw httpError.conflict(MESSAGES.auth.emailAlreadyRegistered);
+        }
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+    async deductOneCredit(userId) {
+      const { rows } = await pool.query(
+        `UPDATE users SET credits_balance = credits_balance - 1
+         WHERE id = $1 AND credits_balance > 0 RETURNING credits_balance`,
+        [userId]
+      );
+      return rows[0] ? rows[0].credits_balance : null;
+    },
+    async adjustUserCredits(userId, delta, { planId, status } = {}) {
+      const { rows } = await pool.query(
+        `UPDATE users
+         SET credits_balance = GREATEST(0, credits_balance + $1),
+             plan_id = COALESCE($2, plan_id),
+             status = COALESCE($3, status)
+         WHERE id = $4 RETURNING *`,
+        [Math.trunc(delta), planId || null, status || null, userId]
+      );
+      return mapUser(rows[0]);
+    },
+    async getProfile(userId) {
+      const { rows } = await pool.query(`SELECT * FROM candidate_profiles WHERE user_id = $1`, [userId]);
+      return mapProfile(rows[0]);
+    },
+    async upsertProfile(userId, profileData) {
+      const { rows } = await pool.query(
+        `INSERT INTO candidate_profiles (user_id, file_name, extraction_method, raw_text, pdf_base64, structured, preferences, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, NOW())
+         ON CONFLICT (user_id) DO UPDATE SET
+           file_name = EXCLUDED.file_name,
+           extraction_method = EXCLUDED.extraction_method,
+           raw_text = EXCLUDED.raw_text,
+           pdf_base64 = EXCLUDED.pdf_base64,
+           structured = EXCLUDED.structured,
+           preferences = EXCLUDED.preferences,
+           updated_at = NOW()
+         RETURNING *`,
+        [
+          userId,
+          profileData.fileName || MESSAGES.profile.defaultFileName,
+          profileData.extractionMethod || 'text',
+          profileData.rawText || '',
+          profileData.pdfBase64 || '',
+          JSON.stringify(profileData.structured || {}),
+          JSON.stringify(profileData.preferences || {})
+        ]
+      );
+      return mapProfile(rows[0]);
+    },
+    async countApplicationsToday(userId) {
+      const { rows } = await pool.query(
+        `SELECT COUNT(*)::int AS c FROM applications
+         WHERE user_id = $1
+           AND (applied_at AT TIME ZONE 'UTC')::date = (NOW() AT TIME ZONE 'UTC')::date
+           AND status <> 'skipped'`,
+        [userId]
+      );
+      return rows[0].c;
+    },
+    async findAppliedByUrl(userId, jobUrl) {
+      if (!jobUrl) return null;
+      const { rows } = await pool.query(
+        `SELECT * FROM applications WHERE user_id = $1 AND job_url = $2 AND status <> 'skipped' LIMIT 1`,
+        [userId, jobUrl]
+      );
+      return rows[0] ? mapApp(rows[0]) : null;
+    },
+    async getPrepareCache(key) {
+      const { rows } = await pool.query(`SELECT result FROM prepare_cache WHERE cache_key = $1`, [key]);
+      return rows[0]?.result || null;
+    },
+    async setPrepareCache(key, result) {
+      await pool.query(
+        `INSERT INTO prepare_cache (cache_key, result, created_at) VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (cache_key) DO UPDATE SET result = EXCLUDED.result, created_at = NOW()`,
+        [key, JSON.stringify(result)]
+      );
+      await pool.query(
+        `DELETE FROM prepare_cache WHERE cache_key IN (
+           SELECT cache_key FROM prepare_cache ORDER BY created_at DESC OFFSET $1
+         )`,
+        [MAX_PREPARE_CACHE_ENTRIES]
+      );
+    },
+    async createApplication(app) {
+      const { rows } = await pool.query(
+        `INSERT INTO applications (id, user_id, portal, job_url, job_title, company_name, match_score, answers, status, usage)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10::jsonb) RETURNING *`,
+        [app.id, app.userId, app.portal, app.jobUrl, app.jobTitle, app.companyName, app.matchScore, JSON.stringify(app.answers), app.status, JSON.stringify(app.usage)]
+      );
+      return mapApp(rows[0]);
+    },
+    async listApplications(userId) {
+      const { rows } = await pool.query(`SELECT * FROM applications WHERE user_id = $1 ORDER BY applied_at DESC`, [userId]);
+      return rows.map(mapApp);
+    },
+    async updateApplicationStatus(id, userId, status) {
+      const { rows } = await pool.query(
+        `UPDATE applications SET status = $1 WHERE id = $2 AND user_id = $3 RETURNING *`,
+        [status, id, userId]
+      );
+      return rows[0] ? mapApp(rows[0]) : null;
+    },
+    async createPayment(p) {
+      const { rows } = await pool.query(
+        `INSERT INTO payments (id, user_id, user_email, plan_id, plan_name, method, currency, amount, credits_granted, reference_code, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
+        [p.id, p.userId, p.userEmail, p.planId, p.planName, p.method, p.currency, p.amount, p.creditsGranted, p.referenceCode, p.status]
+      );
+      return mapPayment(rows[0]);
+    },
+    async findPaymentById(id) {
+      const { rows } = await pool.query(`SELECT * FROM payments WHERE id = $1`, [id]);
+      return rows[0] ? mapPayment(rows[0]) : null;
+    },
+    async reviewPayment(id, action) {
+      if (action !== 'approve' && action !== 'reject') {
+        return { error: 'invalid_action' };
+      }
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rows: payRows } = await client.query(`SELECT * FROM payments WHERE id = $1 FOR UPDATE`, [id]);
+        const pay = payRows[0];
+        if (!pay) { await client.query('ROLLBACK'); return { error: 'not_found' }; }
+        if (pay.status === 'approved') { await client.query('ROLLBACK'); return { error: 'already_approved' }; }
+
+        const nextStatus = action === 'approve' ? 'approved' : 'rejected';
+        const { rows: updRows } = await client.query(`UPDATE payments SET status = $1 WHERE id = $2 RETURNING *`, [nextStatus, id]);
+        if (action === 'approve') {
+          const { rows: planRows } = await client.query(`SELECT daily_limit FROM plans WHERE id = $1`, [pay.plan_id]);
+          const planDailyLimit = planRows[0]?.daily_limit ?? null;
+          await client.query(
+            `UPDATE users
+             SET credits_balance = credits_balance + $1,
+                 plan_id = $2,
+                 daily_limit = COALESCE(GREATEST(daily_limit, $3), daily_limit)
+             WHERE id = $4`,
+            [pay.credits_granted, pay.plan_id, planDailyLimit, pay.user_id]
+          );
+        }
+        await client.query('COMMIT');
+        return { payment: mapPayment(updRows[0]) };
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+    async addTelemetryAlert(alert) {
+      await pool.query(
+        `INSERT INTO telemetry_alerts (id, portal, issue, url) VALUES ($1, $2, $3, $4)`,
+        [alert.id, alert.portal, alert.issue, alert.url]
+      );
+      await pool.query(
+        `DELETE FROM telemetry_alerts WHERE id IN (
+           SELECT id FROM telemetry_alerts ORDER BY created_at DESC OFFSET $1
+         )`,
+        [MAX_TELEMETRY_ALERTS]
+      );
+    },
+    async getAdminOverview() {
+      const [settings, usersRes, userCountRes, appAggRes, payAggRes, paysRes, portalConfigs, alertsRes] = await Promise.all([
+        this.getSettings(),
+        pool.query(`SELECT * FROM users ORDER BY created_at DESC LIMIT 200`),
+        pool.query(`SELECT COUNT(*)::int AS total_users FROM users`),
+        pool.query(`
+          SELECT
+            COUNT(*)::int AS total_applications,
+            COALESCE(SUM(COALESCE((usage->>'inputTokens')::bigint, 0)), 0)::bigint AS total_input_tokens,
+            COALESCE(SUM(COALESCE((usage->>'outputTokens')::bigint, 0)), 0)::bigint AS total_output_tokens,
+            COALESCE(SUM(COALESCE((usage->>'costUsd')::double precision, 0)), 0)::double precision AS total_cost_usd
+          FROM applications
+        `),
+        pool.query(`SELECT COALESCE(SUM(amount) FILTER (WHERE status = 'approved'), 0)::double precision AS revenue_pen FROM payments`),
+        pool.query(`SELECT * FROM payments ORDER BY created_at DESC LIMIT 200`),
+        this.getPortalConfigs(),
+        pool.query(`SELECT * FROM telemetry_alerts ORDER BY created_at DESC LIMIT $1`, [MAX_TELEMETRY_ALERTS])
+      ]);
+
+      const agg = appAggRes.rows[0] || {};
+      const metrics = computeMetricsSummary(
+        {
+          totalApplications: agg.total_applications,
+          totalInputTokens: agg.total_input_tokens,
+          totalOutputTokens: agg.total_output_tokens,
+          totalCostUsd: agg.total_cost_usd
+        },
+        payAggRes.rows[0]?.revenue_pen || 0,
+        userCountRes.rows[0]?.total_users || 0,
+        settings.usdToPen
+      );
+
+      return {
+        metrics,
+        settings,
+        users: usersRes.rows.map(mapUser),
+        payments: paysRes.rows.map(mapPayment),
+        portalConfigs,
+        telemetryAlerts: alertsRes.rows.map(mapAlert)
+      };
+    }
+  };
+}

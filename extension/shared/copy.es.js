@@ -1,0 +1,100 @@
+export const SP_COPY = {
+  common: {
+    httpError: (status) => `Error (${status})`,
+    creditsSuffix: (n) => `${n} créd.`,
+    noPortal: 'Sin portal',
+    saved: 'Guardado.',
+    defaultAvailability: 'Inmediata',
+    profileTitle: 'Perfil'
+  },
+  auth: {
+    loginHeading: 'Entra a tu cuenta',
+    registerHeading: 'Crea tu cuenta'
+  },
+  cv: {
+    uploadingTitle: 'Subiendo y analizando CV...',
+    idleTitle: 'Elegir archivo PDF',
+    uploadingSub: 'Esto toma unos segundos',
+    idleSub: 'Solo formato PDF · Máx. 5 MB',
+    invalidFormat: 'Formato no válido. Solo se acepta PDF (.pdf).',
+    tooLarge: 'El PDF supera el límite de 5 MB.',
+    readError: 'No se pudo leer el archivo PDF local.',
+    processingFile: (name) => `Procesando ${name}...`,
+    uploadDone: '✓ Listo — CV cargado correctamente',
+    feedDoneTitle: '✓ CV cargado',
+    feedDoneBody: (escapedName) => `${escapedName} listo para postular.`,
+    loadedLabel: 'CV cargado',
+    skillsSummary: (skills) => `Habilidades: ${skills}`,
+    profileReady: 'Perfil listo',
+    viewPdf: 'Ver PDF',
+    viewCv: 'Ver CV'
+  },
+  tabState: {
+    captchaLabel: 'Verificación del portal',
+    captchaTitle: 'Completa el CAPTCHA en la página',
+    captchaSub: 'Luego pulsa ↻ arriba para continuar.',
+    loginLabel: 'Portal sin sesión',
+    loginTitle: 'Inicia sesión en el portal',
+    loginSub: 'Usa tu propia cuenta de empleo.',
+    disabledLabel: 'Portal en mantenimiento',
+    disabledTitle: 'Este portal está deshabilitado temporalmente',
+    disabledSub: 'Puedes reactivarlo desde Administración.',
+    alreadyAppliedLabel: 'Ya postulado',
+    applyFormLabel: 'Formulario abierto',
+    selectedJobLabel: 'Aviso seleccionado',
+    defaultJobTitle: 'Oferta laboral',
+    fillFormBtn: 'Llenar formulario',
+    applyBtn: 'Postular a este aviso',
+    batchCountTitle: (count) => `${count} ofertas en esta página`,
+    batchSingleBtn: 'Postular a 1 oferta',
+    batchMultiBtn: (limit) => `Postular a las ${limit} ofertas`,
+    readyLabel: 'Listo',
+    readyTitle: 'Elige una oferta o busca un puesto',
+    reloadLabel: 'Recarga pendiente',
+    reloadTitle: 'Recarga esta pestaña (F5)',
+    reloadSub: 'Solo una vez tras actualizar la extensión.'
+  },
+  apply: {
+    readError: 'No se pudo leer el aviso.',
+    clickApplyError: 'No se pudo pulsar Postularme.',
+    captchaTitle: 'Verificación requerida',
+    captchaBody: 'Completa el CAPTCHA en la página y vuelve a intentar.',
+    alreadyAppliedTitle: 'Ya postulado',
+    alreadyAppliedBeforeTitle: 'Ya postulado antes',
+    sentTitle: 'Postulación enviada',
+    sentWithScoreTitle: (score) => `Postulación enviada · ${score}%`,
+    skippedLowMatchTitle: (score) => `Omitido · Match ${score}%`,
+    missingLabel: (reqs) => `Falta: ${reqs.join(', ')}`,
+    defaultQuestionLabel: (idx) => `Pregunta ${idx}`,
+    noExtraQuestions: 'Sin preguntas adicionales. Listo para enviar.',
+    confirmTitle: (score) => `Confirmar envío · Match ${score}%`,
+    confirmPlaceholder: 'Completa este dato...',
+    confirmSendBtn: 'Enviar postulación',
+    skipBtn: 'Omitir',
+    manualSubmitTitle: 'Envío manual requerido',
+    manualSubmitBody: 'Pulsa Enviar directamente en el portal y luego elige Omitir si quieres continuar.',
+    actionFailedTitle: 'No se pudo completar'
+  },
+  batch: {
+    filteredTitle: 'Cola filtrada',
+    filteredBody: (fitCount, visibleCount) => `${fitCount} ofertas aptas de ${visibleCount} visibles.`,
+    stoppedTitle: 'Detenido',
+    stoppedBody: 'Lote detenido.',
+    evaluating: (idx, total) => `Evaluando ${idx} de ${total}`,
+    waitingConfirm: (idx, total) => `Esperando confirmación · ${idx} de ${total}`,
+    safeCooldown: (nextIdx, total) => `Pausa segura antes de ${nextIdx} de ${total}`,
+    pausedTitle: 'Lote en pausa',
+    pausedCaptchaBody: 'Completa el CAPTCHA en el portal para continuar.'
+  },
+  portals: {
+    applyBtnMissing: 'No se encontró el botón Postularme en la oferta.',
+    submitBtnMissing: 'No se encontró el botón de envío.',
+    defaultFieldLabel: 'Pregunta'
+  },
+  background: {
+    unsupportedAction: 'Acción no soportada',
+    genericError: 'Error en background',
+    unknownMessage: 'Mensaje desconocido',
+    contentScriptError: 'Error en content script'
+  }
+};

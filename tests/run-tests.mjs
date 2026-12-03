@@ -1,0 +1,312 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'submitt-test-'));
+process.env.SUBMITT_DATA_DIR = tmpDataDir;
+process.env.NODE_ENV = 'development';
+process.env.LLM_PROVIDER = 'local_heuristic';
+process.env.LLM_MODEL = 'local_heuristic';
+delete process.env.DATABASE_URL;
+
+const { createAppServer } = await import('../server/server.js');
+const { timingSafeEqualHex } = await import('../server/auth/jwt.js');
+const { makePasswordHash, verifyPassword } = await import('../server/auth/password.js');
+const { buildPrepareCacheKey } = await import('../server/routes/apply.routes.js');
+const { escapeHtml } = await import('../extension/shared/dom-utils.js');
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function collectJsFiles(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'vendor' || entry.name.startsWith('.')) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectJsFiles(full, out);
+    } else if (entry.name.endsWith('.js') || entry.name.endsWith('.mjs')) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+// 1. Validar manifest.json, iconos y scope seguro de web_accessible_resources
+const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/manifest.json'), 'utf8'));
+assert.equal(manifest.manifest_version, 3);
+assert.equal(manifest.name, 'Submitt');
+assert.ok(manifest.permissions.includes('sidePanel'));
+for (const size of ['16', '32', '48', '128']) {
+  assert.ok(fs.existsSync(path.join(ROOT, 'extension', manifest.icons[size])), `Falta icono ${size}`);
+}
+const warMatches = manifest.web_accessible_resources?.[0]?.matches || [];
+assert.ok(!warMatches.includes('<all_urls>'), 'web_accessible_resources no debe exponer <all_urls>');
+
+// 2. Validar sintaxis JS de todos los archivos del proyecto automáticamente
+const allJsFiles = [
+  ...collectJsFiles(path.join(ROOT, 'server')),
+  ...collectJsFiles(path.join(ROOT, 'web')),
+  ...collectJsFiles(path.join(ROOT, 'extension')),
+  ...collectJsFiles(path.join(ROOT, 'tests'))
+];
+for (const filePath of allJsFiles) {
+  execFileSync(process.execPath, ['--check', filePath]);
+}
+console.log(`✓ Sintaxis JS (${allJsFiles.length} archivos) y Manifest V3 validados`);
+
+// 3. Pruebas unitarias de utilidades críticas
+assert.equal(timingSafeEqualHex('abcd', 'ab'), false);
+assert.equal(timingSafeEqualHex('abcd', 'abcd'), true);
+
+const pwHash = await makePasswordHash('clave1234');
+assert.equal(await verifyPassword('clave1234', pwHash), true);
+assert.equal(await verifyPassword('otra', pwHash), false);
+assert.equal(await verifyPassword('clave1234', 'scrypt:malformed'), false);
+
+assert.equal(escapeHtml(`"a'b<c>&`), '&quot;a&#39;b&lt;c&gt;&amp;');
+
+const keyA = buildPrepareCacheKey({
+  userId: 'u1',
+  jobUrl: 'https://x.test/1',
+  fields: [{ id: 'f1', label: 'Sueldo' }],
+  extraInstruction: '',
+  profileUpdatedAt: '2026-01-01T00:00:00Z',
+  preferences: { expectedSalaryPen: 3000 }
+});
+const keyB = buildPrepareCacheKey({
+  userId: 'u1',
+  jobUrl: 'https://x.test/1',
+  fields: [{ id: 'f1', label: 'Sueldo' }],
+  extraInstruction: '',
+  profileUpdatedAt: '2026-01-01T00:00:00Z',
+  preferences: { expectedSalaryPen: 4500 }
+});
+assert.notEqual(keyA, keyB, 'cacheKey debe invalidar cuando cambian preferencias');
+console.log('✓ Pruebas unitarias de seguridad, hashing y caché verificadas');
+
+// 4. Pruebas de integración HTTP (happy path + casos negativos y autorización)
+const server = await createAppServer();
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const { port } = server.address();
+const BASE = `http://127.0.0.1:${port}`;
+
+async function req(urlPath, opts = {}) {
+  const res = await fetch(`${BASE}${urlPath}`, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) }
+  });
+  const data = await res.json();
+  return { status: res.status, data };
+}
+
+try {
+  const health = await req('/api/health');
+  assert.equal(health.status, 200);
+  assert.equal(health.data.ok, true);
+
+  // JSON malformado debe retornar 400 y nunca 500
+  const badJsonRes = await fetch(`${BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{broken-json'
+  });
+  assert.equal(badJsonRes.status, 400);
+
+  // URL o path malformado nunca tumba el proceso
+  const badUrlRes = await fetch(`${BASE}/%E0%A4%A`);
+  assert.equal(badUrlRes.status, 400);
+
+  // Path traversal estático bloqueado
+  const traversal = await fetch(`${BASE}/public/../server/config.js`);
+  assert.equal(traversal.status, 404);
+
+  // Primer usuario registrado es admin; segundo usuario es candidato normal con 5 créditos
+  const adminReg = await req('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'fundador@submitt.pe', password: 'claveSegura99', fullName: 'Fundador' })
+  });
+  assert.equal(adminReg.status, 201);
+  assert.equal(adminReg.data.user.role, 'admin');
+  const adminToken = adminReg.data.token;
+
+  const reg = await req('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'postulante@prueba.pe', password: 'password123', fullName: 'Ana Pérez' })
+  });
+  assert.equal(reg.status, 201);
+  assert.equal(reg.data.user.role, 'user');
+  assert.equal(reg.data.user.creditsBalance, 5);
+  assert.equal(reg.data.user.dailyLimit, 5);
+  const userToken = reg.data.token;
+
+  // Usuario normal no puede acceder a /api/admin/*
+  const forbiddenAdmin = await req('/api/admin/overview', {
+    headers: { Authorization: `Bearer ${userToken}` }
+  });
+  assert.equal(forbiddenAdmin.status, 403);
+
+  // Rechazar formatos distintos a PDF
+  const badCv = await req('/api/profile/cv', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      fileName: 'cv.docx',
+      pdfBase64: Buffer.from('PK\x03\x04fake-docx').toString('base64')
+    })
+  });
+  assert.equal(badCv.status, 400);
+
+  // Subida de PDF real con /usr/bin/pdftotext
+  const pdfStream = 'BT /F1 12 Tf 72 720 Td (Ana Perez - Analista de Operaciones con 4 anos de experiencia en SAP, Excel y Power BI en Lima Peru.) Tj ET';
+  const rawPdf = `%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n4 0 obj << /Length ${pdfStream.length} >> stream\n${pdfStream}\nendstream\nendobj\n5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\nxref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000241 00000 n \n0000000405 00000 n \ntrailer << /Size 6 /Root 1 0 R >>\nstartxref\n475\n%%EOF`;
+
+  const cvRes = await req('/api/profile/cv', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      fileName: 'ana-cv.pdf',
+      pdfBase64: Buffer.from(rawPdf).toString('base64')
+    })
+  });
+  assert.equal(cvRes.status, 200);
+  assert.equal(cvRes.data.extractionMethod, 'pdftotext');
+  assert.equal(cvRes.data.hasPdf, true);
+  assert.ok(cvRes.data.profile.skills.includes('sap'));
+  assert.equal(cvRes.data.profile.yearsExperience, 4);
+
+  const pdfFileRes = await fetch(`${BASE}/api/profile/cv/file`, {
+    headers: { Authorization: `Bearer ${userToken}` }
+  });
+  assert.equal(pdfFileRes.status, 200);
+  assert.equal(pdfFileRes.headers.get('content-type'), 'application/pdf');
+  const pdfBytes = Buffer.from(await pdfFileRes.arrayBuffer());
+  assert.equal(pdfBytes.subarray(0, 4).toString('ascii'), '%PDF');
+
+  // Sanitización de PATCH/PUT perfil contra tipos inválidos (nunca corromper arrays)
+  const badProfileTypes = await req('/api/profile', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      profile: { skills: 'not-an-array' },
+      preferences: { expectedSalaryPen: 3500, district: 'Miraflores', excludedKeywords: 999 }
+    })
+  });
+  assert.equal(badProfileTypes.status, 200);
+  assert.ok(Array.isArray(badProfileTypes.data.profile.skills));
+  assert.ok(Array.isArray(badProfileTypes.data.preferences.excludedKeywords));
+  assert.equal(badProfileTypes.data.preferences.expectedSalaryPen, 3500);
+
+  const prep = await req('/api/apply/prepare', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      job: {
+        portal: 'computrabajo',
+        url: 'https://pe.computrabajo.com/ofertas-de-trabajo/oferta-123',
+        title: 'Analista de Operaciones y Logística',
+        company: 'Andes SAC',
+        description: 'Buscamos analista con experiencia en SAP, Excel y Power BI en Lima.'
+      },
+      fields: [
+        { id: 'f1', type: 'number', label: 'Pretensión salarial mensual', required: true },
+        { id: 'f2', type: 'text', label: '¿Tienes licencia de conducir A-I?', required: true },
+        { id: 'f3', type: 'textarea', label: 'Resume tu experiencia en logística', required: true }
+      ]
+    })
+  });
+  assert.equal(prep.status, 200);
+  assert.equal(prep.data.creditsBalance, 4);
+  assert.ok(prep.data.result.matchScore >= 60);
+
+  const f1 = prep.data.result.answers.find((a) => a.fieldId === 'f1');
+  const f2 = prep.data.result.answers.find((a) => a.fieldId === 'f2');
+  const f3 = prep.data.result.answers.find((a) => a.fieldId === 'f3');
+  assert.equal(f1.value, '3500');
+  assert.equal(f2.value, null);
+  assert.equal(f2.needsUserInput, true);
+  assert.ok(f3.value.length > 20);
+
+  const logRes = await req('/api/apply/log', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      portal: 'computrabajo',
+      jobUrl: 'https://pe.computrabajo.com/ofertas-de-trabajo/oferta-123',
+      jobTitle: 'Analista de Operaciones y Logística',
+      companyName: 'Andes SAC',
+      matchScore: prep.data.result.matchScore,
+      answers: prep.data.result.answers,
+      usage: { inputTokens: 'not-a-number', costUsd: -5 },
+      status: 'applied'
+    })
+  });
+  assert.equal(logRes.status, 201);
+  assert.equal(logRes.data.application.usage.inputTokens, 0);
+  assert.equal(logRes.data.application.usage.costUsd, 0);
+  const appId = logRes.data.application.id;
+
+  // Protección IDOR y estado inválido
+  const idorPatch = await req(`/api/applications/${appId}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ status: 'interview' })
+  });
+  assert.equal(idorPatch.status, 404);
+
+  const badStatusPatch = await req(`/api/applications/${appId}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({ status: 'invalid_state' })
+  });
+  assert.equal(badStatusPatch.status, 400);
+
+  // Pago + actualización de créditos Y dailyLimit al aprobar
+  const checkout = await req('/api/billing/checkout', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({ planId: 'pack_30', method: 'mercadopago' })
+  });
+  assert.equal(checkout.status, 200);
+  const payId = checkout.data.payment.id;
+
+  const badAction = await req(`/api/admin/payments/${payId}/review`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ action: 'aprobar_typo' })
+  });
+  assert.equal(badAction.status, 400);
+
+  const approve = await req(`/api/admin/payments/${payId}/review`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ action: 'approve' })
+  });
+  assert.equal(approve.status, 200);
+  assert.equal(approve.data.payment.status, 'approved');
+
+  const doubleApprove = await req(`/api/admin/payments/${payId}/review`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ action: 'approve' })
+  });
+  assert.equal(doubleApprove.status, 400);
+
+  const meAfter = await req('/api/auth/me', {
+    headers: { Authorization: `Bearer ${userToken}` }
+  });
+  assert.equal(meAfter.data.user.creditsBalance, 34);
+  assert.equal(meAfter.data.user.dailyLimit, 20);
+
+  const overview = await req('/api/admin/overview', {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(overview.status, 200);
+  assert.equal(overview.data.metrics.revenuePen, 15);
+
+  console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Caché) verificado');
+} finally {
+  server.close();
+  fs.rmSync(tmpDataDir, { recursive: true, force: true });
+}

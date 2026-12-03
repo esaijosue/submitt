@@ -1,0 +1,215 @@
+{
+  "version": "2.0.0",
+  "owner": "yamp.la",
+  "feeds": [
+    {
+      "key": "docs_updates",
+      "name": "Google Search Documentation Updates RSS",
+      "url": "https://developers.google.com/search/updates/search_docs_updates.rss",
+      "type": "xml_feed"
+    },
+    {
+      "key": "search_blog",
+      "name": "Google Search Central Official Blog",
+      "url": "https://feeds.feedburner.com/blogspot/amDG",
+      "type": "xml_feed"
+    },
+    {
+      "key": "search_status_incidents",
+      "name": "Google Search Status Dashboard (Core / Spam / Indexing Rollouts)",
+      "url": "https://status.search.google.com/incidents.json",
+      "type": "incidents_json"
+    },
+    {
+      "key": "seroundtable",
+      "name": "Search Engine Roundtable (Daily Algorithm Volatility & Google Confirmations)",
+      "url": "https://www.seroundtable.com/index.xml",
+      "type": "xml_feed"
+    }
+  ],
+  "head_watch": [
+    {
+      "key": "quality_rater_guidelines_pdf",
+      "name": "Google Search Quality Rater Guidelines (Official E-E-A-T PDF)",
+      "url": "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf"
+    }
+  ],
+  "official_docs": [
+    {
+      "key": "search-essentials",
+      "pillar": "Foundations",
+      "name": "Google Search Essentials (Technical + Spam + Key Best Practices)",
+      "url": "https://developers.google.com/search/docs/essentials?hl=en"
+    },
+    {
+      "key": "seo-starter-guide",
+      "pillar": "Foundations",
+      "name": "SEO Starter Guide (Official Google Playbook)",
+      "url": "https://developers.google.com/search/docs/fundamentals/seo-starter-guide?hl=en"
+    },
+    {
+      "key": "creating-helpful-content",
+      "pillar": "Content & E-E-A-T",
+      "name": "Creating Helpful, Reliable, People-First Content",
+      "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content?hl=en"
+    },
+    {
+      "key": "ranking-systems-guide",
+      "pillar": "Algorithms",
+      "name": "A Guide to Google Search Ranking Systems",
+      "url": "https://developers.google.com/search/docs/appearance/ranking-systems-guide?hl=en"
+    },
+    {
+      "key": "spam-policies",
+      "pillar": "Compliance & Risk",
+      "name": "Spam Policies for Google Web Search",
+      "url": "https://developers.google.com/search/docs/essentials/spam-policies?hl=en"
+    },
+    {
+      "key": "ai-features",
+      "pillar": "AI Overviews & AI Mode",
+      "name": "AI Features and Your Website",
+      "url": "https://developers.google.com/search/docs/appearance/ai-features?hl=en"
+    },
+    {
+      "key": "localized-versions",
+      "pillar": "International SEO (ES/EN/PT)",
+      "name": "Localized Versions (hreflang) & Multi-Regional Sites",
+      "url": "https://developers.google.com/search/docs/specialty/international/localized-versions?hl=en"
+    },
+    {
+      "key": "managing-multi-regional-sites",
+      "pillar": "International SEO (ES/EN/PT)",
+      "name": "Managing Multi-Regional and Multilingual Sites",
+      "url": "https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites?hl=en"
+    },
+    {
+      "key": "how-search-works",
+      "pillar": "Crawling & Indexing",
+      "name": "In-Depth Guide to How Google Search Works",
+      "url": "https://developers.google.com/search/docs/fundamentals/how-search-works?hl=en"
+    },
+    {
+      "key": "sitemaps-overview",
+      "pillar": "Crawling & Discovery",
+      "name": "Learn About Sitemaps",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview?hl=en"
+    },
+    {
+      "key": "consolidate-duplicate-urls",
+      "pillar": "Canonicals & Indexing",
+      "name": "How to Specify a Canonical URL",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls?hl=en"
+    },
+    {
+      "key": "robots-meta-tag",
+      "pillar": "Crawling & Indexing",
+      "name": "Robots Meta Tag, data-nosnippet, and X-Robots-Tag",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag?hl=en"
+    },
+    {
+      "key": "javascript-seo-basics",
+      "pillar": "Rendering & Next.js SSR",
+      "name": "Understand JavaScript SEO Basics",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics?hl=en"
+    },
+    {
+      "key": "intro-structured-data",
+      "pillar": "Structured Data",
+      "name": "Intro to How Structured Data Markup Works",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data?hl=en"
+    },
+    {
+      "key": "software-app-schema",
+      "pillar": "Structured Data (SaaS Tools)",
+      "name": "Software App (SoftwareApplication / WebApplication) Structured Data",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/software-app?hl=en"
+    },
+    {
+      "key": "faqpage-schema",
+      "pillar": "Structured Data",
+      "name": "FAQPage Structured Data Guidelines",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/faqpage?hl=en"
+    },
+    {
+      "key": "breadcrumb-schema",
+      "pillar": "Structured Data",
+      "name": "Breadcrumb (BreadcrumbList) Structured Data",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/breadcrumb?hl=en"
+    },
+    {
+      "key": "core-web-vitals",
+      "pillar": "Page Experience",
+      "name": "Understanding Core Web Vitals and Google Search Results",
+      "url": "https://developers.google.com/search/docs/appearance/core-web-vitals?hl=en"
+    },
+    {
+      "key": "page-experience",
+      "pillar": "Page Experience",
+      "name": "Understanding Page Experience in Google Search Results",
+      "url": "https://developers.google.com/search/docs/appearance/page-experience?hl=en"
+    },
+    {
+      "key": "title-link",
+      "pillar": "SERP CTR & Appearance",
+      "name": "Influencing Your Title Links in Search Results",
+      "url": "https://developers.google.com/search/docs/appearance/title-link?hl=en"
+    },
+    {
+      "key": "snippet",
+      "pillar": "SERP CTR & Appearance",
+      "name": "Control Your Snippets in Search Results",
+      "url": "https://developers.google.com/search/docs/appearance/snippet?hl=en"
+    },
+    {
+      "key": "google-discover",
+      "pillar": "Discover & Traffic Expansion",
+      "name": "Google Discover and Your Website",
+      "url": "https://developers.google.com/search/docs/appearance/google-discover?hl=en"
+    }
+  ],
+  "yamp_live_targets": [
+    "https://yamp.la/es",
+    "https://yamp.la/en",
+    "https://yamp.la/pt",
+    "https://yamp.la/es/unir-pdf",
+    "https://yamp.la/en/merge-pdf",
+    "https://yamp.la/pt/juntar-pdf",
+    "https://yamp.la/es/comprimir-pdf",
+    "https://yamp.la/es/pdf-a-word",
+    "https://yamp.la/es/word-a-pdf",
+    "https://yamp.la/es/unir-pdf-y-word",
+    "https://yamp.la/es/dividir-pdf",
+    "https://yamp.la/es/editar-pdf",
+    "https://yamp.la/es/firmar-pdf",
+    "https://yamp.la/es/jpg-a-pdf",
+    "https://yamp.la/es/precios",
+    "https://yamp.la/es/blog"
+  ],
+  "serp_benchmark_pairs": [
+    {
+      "tool": "unir-pdf",
+      "yampUrl": "https://yamp.la/es/unir-pdf",
+      "competitors": [
+        { "name": "iLovePDF", "url": "https://www.ilovepdf.com/es/unir_pdf" },
+        { "name": "Smallpdf", "url": "https://smallpdf.com/es/unir-pdf" }
+      ]
+    },
+    {
+      "tool": "comprimir-pdf",
+      "yampUrl": "https://yamp.la/es/comprimir-pdf",
+      "competitors": [
+        { "name": "iLovePDF", "url": "https://www.ilovepdf.com/es/comprimir_pdf" },
+        { "name": "Smallpdf", "url": "https://smallpdf.com/es/comprimir-pdf" }
+      ]
+    },
+    {
+      "tool": "pdf-a-word",
+      "yampUrl": "https://yamp.la/es/pdf-a-word",
+      "competitors": [
+        { "name": "iLovePDF", "url": "https://www.ilovepdf.com/es/pdf_a_word" },
+        { "name": "Smallpdf", "url": "https://smallpdf.com/es/pdf-a-word" }
+      ]
+    }
+  ]
+}

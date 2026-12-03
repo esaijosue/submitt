@@ -1,0 +1,298 @@
+import {
+  APP_STATUS_OPTIONS,
+  ENDPOINTS,
+  MSG_TYPES,
+  PORTAL_LOGOS,
+  ROUTES
+} from '../config.js';
+import { WEB_COPY } from '../copy.es.js';
+import { ApiError, apiFetch, clearToken, getToken } from '../api.js';
+import {
+  escapeHtml,
+  formatDatePe,
+  readFileAsDataUrl,
+  sanitizeUrl,
+  setNotice,
+  validatePdfFile,
+  withButtonBusy
+} from '../dom.js';
+import { createPdfViewer } from '../pdf-viewer.js';
+
+function renderPlansHtml(plans) {
+  return plans
+    .filter((pl) => pl.pricePen > 0)
+    .map((pl) => `
+      <div class="panel mb-0">
+        <div class="row between mb-xs">
+          <strong>${escapeHtml(pl.name)}</strong>
+          <span class="pill pill-accent">${WEB_COPY.common.currencyPrefix}${pl.pricePen}</span>
+        </div>
+        <p class="muted small plan-desc">${escapeHtml(pl.description)}</p>
+        <button class="btn btn-secondary btn-sm buy-plan-btn" data-plan="${escapeHtml(pl.id)}">
+          ${WEB_COPY.billing.payButton}
+        </button>
+      </div>
+    `)
+    .join('');
+}
+
+function renderApplicationsRowsHtml(applications) {
+  if (!applications.length) {
+    return `<tr><td colspan="6" class="muted">${WEB_COPY.apps.emptyTable}</td></tr>`;
+  }
+
+  return applications
+    .map((a) => {
+      const portalLogo = PORTAL_LOGOS[a.portal] || PORTAL_LOGOS.computrabajo;
+      const optionsHtml = APP_STATUS_OPTIONS
+        .map((st) => `<option value="${st}" ${a.status === st ? 'selected' : ''}>${WEB_COPY.apps.statuses[st]}</option>`)
+        .join('');
+      const answersHtml = (a.answers || [])
+        .map((q) => `<div><strong>${escapeHtml(q.label)}:</strong> ${escapeHtml(q.value)}</div>`)
+        .join('') || WEB_COPY.common.emptyValue;
+
+      return `
+        <tr>
+          <td class="small muted">${formatDatePe(a.appliedAt)}</td>
+          <td><span class="logo-pill"><img src="${portalLogo}" alt="${escapeHtml(a.portal)}" class="portal-logo-img" /></span></td>
+          <td>
+            <a href="${escapeHtml(sanitizeUrl(a.jobUrl))}" target="_blank" rel="noreferrer" class="job-title-link">
+              ${escapeHtml(a.jobTitle)}
+            </a>
+            <div class="small muted">${escapeHtml(a.companyName)}</div>
+          </td>
+          <td><span class="pill pill-ok">${a.matchScore || 0}%</span></td>
+          <td>
+            <select class="app-status-select" data-id="${escapeHtml(a.id)}" data-prev-status="${escapeHtml(a.status)}">
+              ${optionsHtml}
+            </select>
+          </td>
+          <td class="small">
+            <details>
+              <summary class="details-summary">${(a.answers || []).length}</summary>
+              ${answersHtml}
+            </details>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+}
+
+function updateHeaderAndAvatar(me) {
+  document.getElementById('userEmailPill').textContent = me.user.email;
+  const popEmail = document.getElementById('popoverUserEmail');
+  if (popEmail) popEmail.textContent = me.user.email;
+
+  const avatarEl = document.getElementById('userAvatar');
+  if (avatarEl) {
+    const srcName = (me.profile?.fullName || me.user.fullName || me.user.email || WEB_COPY.common.defaultAvatar).trim();
+    avatarEl.textContent = srcName.slice(0, 2).toUpperCase();
+  }
+
+  document.getElementById('creditsPill').textContent = `${me.user.creditsBalance}`;
+  document.getElementById('dailyCounterPill').textContent = `${me.todayCount} / ${me.user.dailyLimit}`;
+  if (me.user.role === 'admin') {
+    document.getElementById('adminLink')?.classList.remove('hidden');
+  }
+}
+
+function hydrateProfileForm(me) {
+  const p = me.profile || {};
+  const prefs = me.preferences || {};
+  document.getElementById('profName').value = p.fullName || me.user.fullName || '';
+  document.getElementById('profYears').value = p.yearsExperience ?? '';
+  document.getElementById('profSalary').value = prefs.expectedSalaryPen ?? '';
+  document.getElementById('profDistrict').value = prefs.district || '';
+  document.getElementById('profAvailability').value = prefs.availability || WEB_COPY.common.defaultAvailability;
+  document.getElementById('profLicense').value = prefs.driverLicense || '';
+  document.getElementById('profSkills').value = (p.skills || []).join(', ');
+
+  if (me.profile) {
+    document.getElementById('cvFileNameLabel').textContent = me.cvFileName || WEB_COPY.cv.loadedTitle;
+    document.getElementById('cvUpdatedLabel').textContent = WEB_COPY.cv.skillsCount((p.skills || []).length);
+  }
+}
+
+function setWebCvUploadUI(loading, text = '', tone = 'ok') {
+  const icon = document.getElementById('cvBannerIcon');
+  const spinner = document.getElementById('cvBannerSpinner');
+  const btnText = document.getElementById('webCvBtnText');
+  const input = document.getElementById('webCvInput');
+  const status = document.getElementById('cvUploadStatus');
+
+  icon?.classList.toggle('hidden', loading);
+  spinner?.classList.toggle('hidden', !loading);
+  if (input) input.disabled = loading;
+  if (btnText) btnText.textContent = loading ? WEB_COPY.cv.uploadingBtn : WEB_COPY.cv.uploadBtn;
+  setNotice(status, text, tone);
+}
+
+export function initAccountPage() {
+  if (!getToken()) {
+    window.location.href = ROUTES.home;
+    return;
+  }
+
+  let lastAccountData = null;
+  let cvNoticeTimer = null;
+  let pendingInitialPdfView = new URLSearchParams(window.location.search).get('view') === 'pdf';
+  const pdfViewer = createPdfViewer({ getAccountData: () => lastAccountData });
+  pdfViewer.bindEvents();
+
+  const plansEl = document.getElementById('plansContainer');
+  const tbody = document.getElementById('appsTableBody');
+
+  // Delegación única en contenedores
+  plansEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('.buy-plan-btn');
+    if (!btn) return;
+    const msg = document.getElementById('billingMsg');
+    withButtonBusy(btn, async () => {
+      setNotice(msg, '');
+      try {
+        const out = await apiFetch(ENDPOINTS.billingCheckout, {
+          method: 'POST',
+          body: JSON.stringify({ planId: btn.dataset.plan, method: 'mercadopago' })
+        });
+        if (out.checkoutUrl) {
+          window.location.href = out.checkoutUrl;
+          return;
+        }
+        setNotice(msg, out.message, 'ok');
+      } catch (err) {
+        setNotice(msg, err.message, 'err');
+      }
+    });
+  });
+
+  tbody.addEventListener('change', async (e) => {
+    const sel = e.target.closest('.app-status-select');
+    if (!sel) return;
+    const prevStatus = sel.dataset.prevStatus || 'applied';
+    sel.disabled = true;
+    try {
+      await apiFetch(ENDPOINTS.applicationStatus(sel.dataset.id), {
+        method: 'PATCH',
+        body: JSON.stringify({ status: sel.value })
+      });
+      sel.dataset.prevStatus = sel.value;
+    } catch {
+      sel.value = prevStatus;
+    } finally {
+      sel.disabled = false;
+    }
+  });
+
+  async function refreshAccountData() {
+    try {
+      const [me, appsRes, plansRes] = await Promise.all([
+        apiFetch(ENDPOINTS.me),
+        apiFetch(ENDPOINTS.applications),
+        apiFetch(ENDPOINTS.billingPlans)
+      ]);
+      lastAccountData = me;
+
+      updateHeaderAndAvatar(me);
+      hydrateProfileForm(me);
+
+      const previewBtn = document.getElementById('togglePdfPreviewBtn');
+      const previewWrap = document.getElementById('pdfPreviewWrap');
+      const hasAnyCv = Boolean(me.hasPdf || me.cvRawText || me.profile);
+      if (previewBtn) {
+        previewBtn.classList.toggle('hidden', !hasAnyCv);
+        previewBtn.textContent = me.hasPdf ? WEB_COPY.cv.viewPdf : WEB_COPY.cv.viewCv;
+        if (!hasAnyCv && previewWrap) previewWrap.classList.add('hidden');
+        if (hasAnyCv && pendingInitialPdfView) {
+          pendingInitialPdfView = false;
+          const url = new URL(window.location.href);
+          url.searchParams.delete('view');
+          history.replaceState(null, '', url.pathname + url.search);
+          pdfViewer.openPreview(true);
+        }
+      }
+
+      plansEl.innerHTML = renderPlansHtml(plansRes.plans || []);
+      tbody.innerHTML = renderApplicationsRowsHtml(appsRes.applications || []);
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        clearToken();
+        window.location.href = ROUTES.home;
+        return;
+      }
+      tbody.innerHTML = `<tr><td colspan="6" class="small muted">${escapeHtml(err.message || WEB_COPY.common.unexpectedError)}</td></tr>`;
+    }
+  }
+
+  document.getElementById('webCvInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const check = validatePdfFile(file);
+    if (!check.ok) {
+      setWebCvUploadUI(false, check.error, 'err');
+      e.target.value = '';
+      return;
+    }
+
+    clearTimeout(cvNoticeTimer);
+    setWebCvUploadUI(true, WEB_COPY.cv.uploadingNotice(file.name), '');
+    try {
+      const pdfBase64 = await readFileAsDataUrl(file);
+      await apiFetch(ENDPOINTS.profileCv, {
+        method: 'POST',
+        body: JSON.stringify({ fileName: file.name, pdfBase64 })
+      });
+      setWebCvUploadUI(false, WEB_COPY.cv.uploadedNotice(file.name), 'ok');
+      window.postMessage({ type: MSG_TYPES.profileUpdated }, window.location.origin);
+      await refreshAccountData();
+      cvNoticeTimer = setTimeout(() => document.getElementById('cvUploadStatus')?.classList.add('hidden'), 4000);
+    } catch (err) {
+      setWebCvUploadUI(false, err.message, 'err');
+    } finally {
+      e.target.value = '';
+    }
+  });
+
+  const saveProfileBtn = document.getElementById('saveProfileBtn');
+  saveProfileBtn.addEventListener('click', () => {
+    const msg = document.getElementById('profileMsg');
+    withButtonBusy(saveProfileBtn, async () => {
+      try {
+        const res = await apiFetch(ENDPOINTS.profile, {
+          method: 'PUT',
+          body: JSON.stringify({
+            profile: {
+              fullName: document.getElementById('profName').value.trim(),
+              yearsExperience: document.getElementById('profYears').value ? Number(document.getElementById('profYears').value) : null,
+              skills: document.getElementById('profSkills').value.split(',').map((s) => s.trim()).filter(Boolean)
+            },
+            preferences: {
+              expectedSalaryPen: document.getElementById('profSalary').value ? Number(document.getElementById('profSalary').value) : null,
+              district: document.getElementById('profDistrict').value.trim(),
+              availability: document.getElementById('profAvailability').value.trim(),
+              driverLicense: document.getElementById('profLicense').value.trim() || null
+            }
+          })
+        });
+        if (lastAccountData) {
+          lastAccountData.profile = res.profile;
+          lastAccountData.preferences = res.preferences;
+          updateHeaderAndAvatar(lastAccountData);
+        }
+        setNotice(msg, WEB_COPY.common.saved, 'ok');
+        window.postMessage({ type: MSG_TYPES.profileUpdated }, window.location.origin);
+      } catch (err) {
+        setNotice(msg, err.message, 'err');
+      }
+    });
+  });
+
+  window.addEventListener('message', (event) => {
+    if (event.source === window && event.data?.type === MSG_TYPES.webRefresh) {
+      refreshAccountData();
+    }
+  });
+
+  refreshAccountData();
+}

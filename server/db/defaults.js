@@ -1,0 +1,121 @@
+import { MESSAGES } from '../constants/messages.es.js';
+
+export const BOOTSTRAP_ADMIN_LIMITS = {
+  fullName: MESSAGES.admin.defaultAdminName,
+  role: 'admin',
+  planId: 'pro_150',
+  creditsBalance: 999,
+  dailyLimit: 50
+};
+
+export const FIRST_USER_BOOTSTRAP_LIMITS = {
+  role: 'admin',
+  planId: 'pro_150',
+  creditsBalance: 200,
+  dailyLimit: 50
+};
+
+export const MAX_TELEMETRY_ALERTS = 50;
+export const MAX_PREPARE_CACHE_ENTRIES = 500;
+
+export function buildDefaultPreferences(config) {
+  return {
+    ...config.defaultPreferences,
+    excludedKeywords: [...config.defaultPreferences.excludedKeywords]
+  };
+}
+
+export function defaultPlans() {
+  return [
+    {
+      id: 'free',
+      name: 'Prueba gratuita',
+      pricePen: 0,
+      priceUsd: 0,
+      credits: 5,
+      dailyLimit: 5,
+      billingType: 'one_time',
+      description: '5 postulaciones asistidas para probar con tu CV real.'
+    },
+    {
+      id: 'pack_30',
+      name: 'Pack 30 postulaciones',
+      pricePen: 15,
+      priceUsd: 4,
+      credits: 30,
+      dailyLimit: 20,
+      billingType: 'one_time',
+      description: 'Pago único por Yape o tarjeta vía Mercado Pago. No caducan.'
+    },
+    {
+      id: 'pro_150',
+      name: 'Plan Activo (150/mes)',
+      pricePen: 35,
+      priceUsd: 9.5,
+      credits: 150,
+      dailyLimit: 30,
+      billingType: 'monthly',
+      description: 'Ideal si postulas a diario en Computrabajo y Bumeran.'
+    }
+  ];
+}
+
+export function defaultPortalConfigs(now = new Date().toISOString()) {
+  return {
+    computrabajo: {
+      portal: 'computrabajo',
+      label: 'Computrabajo',
+      enabled: true,
+      version: 1,
+      updatedAt: now,
+      selectors: {
+        jobCards: 'article.box_offer, article[data-id], .box_offer',
+        jobCardLink: 'a.js-o-link, h2 a, a[href*="/ofertas-de-trabajo/"]',
+        jobTitle: 'h1, .title_offer, h1.fwB',
+        companyName: '.fc_aux a, a.dIB.fs16, [data-company], .info_company a',
+        jobDescription: '.box_detail, .bWord, div[div-link="offer-description"]',
+        applyButton: 'a#btn_apply, button#btn_apply, a.b_primary[href*="postular"], button.b_primary, [data-testid="apply-button"], a[onclick*="postular"]',
+        submitButton: 'button[type="submit"], input[type="submit"], button.b_primary',
+        captchaIndicators: '.cf-turnstile, iframe[src*="challenges.cloudflare.com"], iframe[src*="recaptcha"], #cf-wrapper'
+      }
+    },
+    bumeran: {
+      portal: 'bumeran',
+      label: 'Bumeran',
+      enabled: true,
+      version: 1,
+      updatedAt: now,
+      selectors: {
+        jobCards: '#listado-avisos > div, [data-testid="job-card"], a[href*="/empleos/"]',
+        jobCardLink: 'a[href*="/empleos/"]',
+        jobTitle: 'h1',
+        companyName: 'a[href*="/empresas/"], h2, [data-testid="company-name"]',
+        jobDescription: '#ficha-detalle, [data-testid="job-description"]',
+        applyButton: 'button[data-testid="apply-button"], button#postularme, button:not([disabled])',
+        applyButtonTextMatch: ['postularme', 'postular', 'enviar postulación'],
+        submitButton: 'button[type="submit"]',
+        captchaIndicators: '.cf-turnstile, iframe[src*="challenges.cloudflare.com"], iframe[src*="recaptcha"]'
+      }
+    }
+  };
+}
+
+export function defaultSettings(config) {
+  return {
+    usdToPen: config.usdToPen,
+    llm: { ...config.llmDefaults }
+  };
+}
+
+export function computeMetricsSummary(usageStats, paymentRevenuePen, totalUsers, usdToPen) {
+  const totalCostUsd = Number(usageStats.totalCostUsd || 0);
+  return {
+    totalUsers: Number(totalUsers || 0),
+    totalApplications: Number(usageStats.totalApplications || 0),
+    totalInputTokens: Number(usageStats.totalInputTokens || 0),
+    totalOutputTokens: Number(usageStats.totalOutputTokens || 0),
+    totalCostUsd: Number(totalCostUsd.toFixed(6)),
+    totalCostPen: Number((totalCostUsd * usdToPen).toFixed(4)),
+    revenuePen: Number(paymentRevenuePen || 0)
+  };
+}

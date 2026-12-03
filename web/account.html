@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mi Cuenta — Submitt</title>
+  <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="shell" data-page="account">
+  <aside class="sidebar">
+    <div>
+      <div class="sidebar-top">
+        <a class="wordmark" href="/account.html">
+          <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
+          <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+        </a>
+        <button type="button" id="sidebarToggleBtn" class="sidebar-toggle-btn" title="Contraer barra lateral" aria-label="Contraer barra lateral">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+      </div>
+
+      <nav class="side-nav" aria-label="Navegación">
+        <button type="button" class="nav-item active" data-tab="apps" title="Postulaciones">
+          <span class="nav-item-left">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+            <span class="nav-label">Postulaciones</span>
+          </span>
+        </button>
+        <button type="button" class="nav-item" data-tab="profile" title="Perfil y CV">
+          <span class="nav-item-left">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+            <span class="nav-label">Perfil y CV</span>
+          </span>
+        </button>
+        <button type="button" class="nav-item" data-tab="billing" title="Créditos">
+          <span class="nav-item-left">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+            <span class="nav-label">Créditos</span>
+          </span>
+          <span id="creditsPill" class="pill pill-accent nav-badge">0</span>
+        </button>
+        <a id="adminLink" class="nav-item hidden" href="/admin.html" title="Admin">
+          <span class="nav-item-left">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 2l3 3h4v4l3 3-3 3v4h-4l-3 3-3-3H5v-4l-3-3 3-3V5h4z"/></svg>
+            <span class="nav-label">Admin</span>
+          </span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="side-foot">
+      <div id="accountPopover" class="account-popover hidden">
+        <div id="popoverUserEmail" class="small muted popover-user-email"></div>
+        <div class="popover-sep"></div>
+        <div class="popover-row-static">
+          <span>Tema</span>
+          <div class="theme-icon-group" data-theme-switcher>
+            <button type="button" class="theme-icon-btn" data-theme-val="light" title="Claro" aria-label="Claro">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            </button>
+            <button type="button" class="theme-icon-btn" data-theme-val="system" title="Sistema" aria-label="Sistema">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            </button>
+            <button type="button" class="theme-icon-btn" data-theme-val="dark" title="Oscuro" aria-label="Oscuro">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="popover-sep"></div>
+        <button id="logoutBtn" type="button" class="popover-item">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Cerrar sesión</span>
+        </button>
+      </div>
+
+      <button type="button" id="accountMenuBtn" class="account-trigger">
+        <div class="user-chip">
+          <span id="userAvatar" class="avatar">U</span>
+          <div class="user-info-text">
+            <div class="user-meta" id="userEmailPill"></div>
+            <div class="small muted">Hoy: <span id="dailyCounterPill">0 / 0</span></div>
+          </div>
+        </div>
+        <svg class="svg-icon muted account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-pane">
+    <!-- TAB: POSTULACIONES -->
+    <section id="tab-apps">
+      <div class="pane-head">
+        <h1 class="pane-title">Postulaciones</h1>
+      </div>
+
+      <div class="panel panel-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Portal</th>
+              <th>Puesto</th>
+              <th>Match</th>
+              <th>Estado</th>
+              <th>Respuestas</th>
+            </tr>
+          </thead>
+          <tbody id="appsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB: PERFIL Y CV -->
+    <section id="tab-profile" class="hidden">
+      <div class="pane-head">
+        <h1 class="pane-title">Perfil y CV</h1>
+      </div>
+
+      <div class="cv-banner">
+        <div class="cv-file-meta">
+          <div class="cv-icon-box">
+            <svg id="cvBannerIcon" class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+            <span id="cvBannerSpinner" class="spinner hidden"></span>
+          </div>
+          <div>
+            <div class="cv-file-name" id="cvFileNameLabel">Curriculum Vitae (PDF)</div>
+            <div class="small muted" id="cvUpdatedLabel">Solo formato PDF · Máx. 5 MB</div>
+          </div>
+        </div>
+        <div class="row gap-sm">
+          <button type="button" id="togglePdfPreviewBtn" class="btn btn-ghost btn-sm hidden">Ver PDF</button>
+          <a id="pdfDownloadLink" href="#" download="cv.pdf" class="btn btn-ghost btn-sm hidden">Descargar</a>
+          <label id="webCvLabel" class="btn btn-secondary btn-sm">
+            <input type="file" id="webCvInput" accept=".pdf,application/pdf" hidden />
+            <span id="webCvBtnText">Subir PDF</span>
+          </label>
+        </div>
+      </div>
+
+      <p id="cvUploadStatus" class="notice hidden mb-md"></p>
+
+      <div class="panel stack">
+        <div class="grid-2">
+          <label class="field">
+            <span>Nombre completo</span>
+            <input type="text" id="profName" />
+          </label>
+          <label class="field">
+            <span>Años de experiencia</span>
+            <input type="number" id="profYears" />
+          </label>
+          <label class="field">
+            <span>Pretensión salarial (S/)</span>
+            <input type="number" id="profSalary" placeholder="3500" />
+          </label>
+          <label class="field">
+            <span>Distrito / Ciudad</span>
+            <input type="text" id="profDistrict" />
+          </label>
+          <label class="field">
+            <span>Disponibilidad</span>
+            <input type="text" id="profAvailability" />
+          </label>
+          <label class="field">
+            <span>Licencia de conducir</span>
+            <input type="text" id="profLicense" placeholder="Opcional" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Habilidades</span>
+          <input type="text" id="profSkills" placeholder="Excel, SAP, Power BI" />
+        </label>
+
+        <div class="row">
+          <button id="saveProfileBtn" class="btn btn-primary">Guardar cambios</button>
+          <p id="profileMsg" class="notice ok hidden m-0"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: CRÉDITOS -->
+    <section id="tab-billing" class="hidden">
+      <div class="pane-head">
+        <h1 class="pane-title">Créditos</h1>
+      </div>
+
+      <div id="plansContainer" class="grid-2"></div>
+      <p id="billingMsg" class="notice hidden mt-sm"></p>
+    </section>
+  </main>
+
+  <!-- VISOR PDF MODAL LIMPIO ENCIMA DE TODO -->
+  <div id="pdfPreviewWrap" class="pdf-modal hidden" role="dialog" aria-modal="true" aria-label="Visor de CV">
+    <button type="button" id="closePdfModalBtn" class="pdf-modal-close" title="Cerrar (Esc)" aria-label="Cerrar">
+      <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <div id="pdfPagesContainer" class="pdf-modal-pages"></div>
+    <div id="cvTextFallbackWrap" class="pdf-fallback-card hidden">
+      <div class="small muted mb-sm">Este CV se subió antes de habilitar el visor. Sube el PDF nuevamente para verlo aquí.</div>
+      <pre id="cvTextFallbackContent" class="cv-text-fallback"></pre>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

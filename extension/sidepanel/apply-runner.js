@@ -1,0 +1,275 @@
+import { ENDPOINTS, LIMITS, MSG_TYPES, PAGE_STATES, TIMINGS } from '../shared/constants.js';
+import { SP_COPY } from '../shared/copy.es.js';
+import { apiFetch } from '../shared/api.js';
+import { escapeHtml } from '../shared/dom-utils.js';
+import { els, sendTabCommand, state } from './state.js';
+import { appendFeedCard, renderApprovalCard } from './feed-renderer.js';
+
+function abortableSleep(ms, signal) {
+  return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(cleanupAndResolve, ms);
+    function onAbort() {
+      clearTimeout(timer);
+      cleanupAndResolve();
+    }
+    function cleanupAndResolve() {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+async function navigateTabAndWait(tabId, url, signal) {
+  if (signal?.aborted) return;
+
+  const navComplete = new Promise((resolve) => {
+    let settled = false;
+    const cleanup = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      signal?.removeEventListener('abort', cleanup);
+      resolve();
+    };
+    const timer = setTimeout(cleanup, TIMINGS.tabNavigationTimeoutMs);
+    function onUpdated(updatedTabId, info) {
+      if (updatedTabId === tabId && info.status === 'complete') {
+        cleanup();
+      }
+    }
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    signal?.addEventListener('abort', cleanup, { once: true });
+  });
+
+  await chrome.tabs.update(tabId, { url });
+  await navComplete;
+  if (!signal?.aborted) {
+    await abortableSleep(450, signal);
+  }
+}
+
+async function logApplication(portal, detail, matchScore, answers, status, usage) {
+  const res = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyLog, {
+    method: 'POST',
+    body: JSON.stringify({
+      portal,
+      jobUrl: detail.url,
+      jobTitle: detail.title,
+      companyName: detail.company,
+      matchScore,
+      answers,
+      status,
+      usage
+    })
+  });
+  if (res.creditsBalance !== undefined) {
+    els.creditsPill.textContent = SP_COPY.common.creditsSuffix(res.creditsBalance);
+  }
+}
+
+export async function processSingleJobTab(tabId, portal, { autoSubmit = false, onApprovalResolved = null } = {}) {
+  const ping = await sendTabCommand(tabId, portal, { type: MSG_TYPES.extractJobAndForm });
+  if (!ping.ok) throw new Error(ping.error || SP_COPY.apply.readError);
+
+  if (ping.pageState === PAGE_STATES.CAPTCHA) {
+    appendFeedCard({
+      title: SP_COPY.apply.captchaTitle,
+      bodyHtml: `<p class="small">${SP_COPY.apply.captchaBody}</p>`,
+      tone: 'warn'
+    });
+    return { status: 'captcha' };
+  }
+
+  let fields = ping.fields || [];
+  const detail = ping.detail;
+
+  if (detail?.alreadyApplied) {
+    appendFeedCard({
+      title: SP_COPY.apply.alreadyAppliedTitle,
+      bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
+      tone: 'warn'
+    });
+    return { status: 'duplicate' };
+  }
+
+  if (fields.length === 0 && (ping.pageState === PAGE_STATES.JOB_DETAIL || ping.pageState === PAGE_STATES.SPLIT_VIEW)) {
+    const clickRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.clickApply });
+    if (!clickRes.ok) {
+      throw new Error(clickRes.reason || SP_COPY.apply.clickApplyError);
+    }
+    if (clickRes.pageState === PAGE_STATES.CAPTCHA) {
+      appendFeedCard({
+        title: SP_COPY.apply.captchaTitle,
+        bodyHtml: `<p class="small">${SP_COPY.apply.captchaBody}</p>`,
+        tone: 'warn'
+      });
+      return { status: 'captcha' };
+    }
+    fields = clickRes.fields || [];
+    if (clickRes.pageState === PAGE_STATES.APPLIED_CONFIRMATION) {
+      await logApplication(portal, detail, 100, [], 'applied', { inputTokens: 0, outputTokens: 0, costUsd: 0 });
+      appendFeedCard({
+        title: SP_COPY.apply.sentTitle,
+        bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
+        tone: 'ok'
+      });
+      return { status: 'applied' };
+    }
+  }
+
+  const prep = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyPrepare, {
+    method: 'POST',
+    body: JSON.stringify({ job: detail, fields })
+  });
+
+  if (prep.creditsBalance !== undefined) {
+    els.creditsPill.textContent = SP_COPY.common.creditsSuffix(prep.creditsBalance);
+  }
+
+  if (prep.alreadyApplied) {
+    appendFeedCard({
+      title: SP_COPY.apply.alreadyAppliedBeforeTitle,
+      bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
+      tone: 'warn'
+    });
+    return { status: 'duplicate' };
+  }
+
+  const { matchScore, missingRequirements = [], answers = [] } = prep.result;
+  els.matchBadge.textContent = `${matchScore}%`;
+  els.matchBadge.classList.remove('hidden');
+
+  const minMatch = Number(state.preferences?.minMatchScore ?? 55);
+  if (autoSubmit && matchScore < minMatch) {
+    await logApplication(portal, detail, matchScore, answers, 'skipped', prep.usage);
+    appendFeedCard({
+      title: SP_COPY.apply.skippedLowMatchTitle(matchScore),
+      bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
+      tone: 'warn'
+    });
+    return { status: 'skipped_low_match' };
+  }
+
+  if (answers.length > 0) {
+    await sendTabCommand(tabId, portal, { type: MSG_TYPES.fillForm, answers });
+  }
+
+  const hasMissing = answers.some((a) => a.needsUserInput || a.value === null || a.value === '');
+
+  if (autoSubmit && !hasMissing) {
+    const subRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.submitForm });
+    if (subRes.ok) {
+      await logApplication(portal, detail, matchScore, answers, 'applied', prep.usage);
+      appendFeedCard({
+        title: SP_COPY.apply.sentWithScoreTitle(matchScore),
+        bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
+        tone: 'ok'
+      });
+      return { status: 'applied' };
+    }
+  }
+
+  const cardEl = renderApprovalCard({
+    tabId,
+    portal,
+    detail,
+    matchScore,
+    missingRequirements,
+    answers,
+    usage: prep.usage,
+    onLogApplication: logApplication,
+    onResolved: onApprovalResolved
+  });
+  return { status: hasMissing ? 'needs_input' : 'awaiting_confirm', cardEl };
+}
+
+export async function runBatchFromSearchList(tabId, portal, isSplitView) {
+  state.abortBatch = false;
+  state.batchAbortController = new AbortController();
+  const signal = state.batchAbortController.signal;
+  els.stopRunBtn.classList.remove('hidden');
+
+  try {
+    const listRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.extractSearchList });
+    const items = listRes.items || [];
+    const excluded = (state.preferences?.excludedKeywords || []).map((k) => String(k).toLowerCase()).filter(Boolean);
+    const autoSend = Boolean(els.batchAutoSendCheck.checked);
+
+    const filtered = items.filter((item) => {
+      const txt = `${item.title} ${item.snippet}`.toLowerCase();
+      return !excluded.some((kw) => txt.includes(kw));
+    });
+
+    const limit = Math.min(filtered.length, LIMITS.maxBatchJobs);
+    appendFeedCard({
+      title: SP_COPY.batch.filteredTitle,
+      bodyHtml: `<p class="small">${SP_COPY.batch.filteredBody(filtered.length, items.length)}</p>`
+    });
+
+    for (let i = 0; i < limit; i++) {
+      if (state.abortBatch) {
+        appendFeedCard({ title: SP_COPY.batch.stoppedTitle, bodyHtml: `<p class="small">${SP_COPY.batch.stoppedBody}</p>`, tone: 'warn' });
+        break;
+      }
+
+      const jobItem = filtered[i];
+      els.batchTitle.textContent = SP_COPY.batch.evaluating(i + 1, limit);
+
+      let navigated = false;
+      if (isSplitView) {
+        const selRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.selectJobInList, jobUrl: jobItem.url });
+        navigated = Boolean(selRes.ok);
+      }
+      if (!navigated) {
+        await navigateTabAndWait(tabId, jobItem.url, signal);
+      }
+      if (state.abortBatch) break;
+
+      let resolveCard = null;
+      const cardWait = new Promise((resolve) => { resolveCard = resolve; });
+      state.batchResolveWaiter = resolveCard;
+
+      const out = await processSingleJobTab(tabId, portal, {
+        autoSubmit: autoSend,
+        onApprovalResolved: (action) => resolveCard?.(action)
+      });
+
+      if (out.status === 'captcha') {
+        appendFeedCard({
+          title: SP_COPY.batch.pausedTitle,
+          bodyHtml: `<p class="small">${SP_COPY.batch.pausedCaptchaBody}</p>`,
+          tone: 'warn'
+        });
+        break;
+      }
+
+      if (out.status === 'needs_input' || out.status === 'awaiting_confirm') {
+        els.batchTitle.textContent = SP_COPY.batch.waitingConfirm(i + 1, limit);
+        const decision = await cardWait;
+        if (decision === 'abort' || state.abortBatch) {
+          out.cardEl?.remove();
+          appendFeedCard({ title: SP_COPY.batch.stoppedTitle, bodyHtml: `<p class="small">${SP_COPY.batch.stoppedBody}</p>`, tone: 'warn' });
+          break;
+        }
+      }
+
+      state.batchResolveWaiter = null;
+
+      if (i < limit - 1 && !state.abortBatch) {
+        const waitMs = TIMINGS.batchCooldownBaseMs + Math.floor(Math.random() * TIMINGS.batchCooldownJitterMs);
+        els.batchTitle.textContent = SP_COPY.batch.safeCooldown(i + 2, limit);
+        await abortableSleep(waitMs, signal);
+      }
+    }
+  } finally {
+    state.batchResolveWaiter = null;
+    state.batchAbortController = null;
+    els.stopRunBtn.classList.add('hidden');
+  }
+}

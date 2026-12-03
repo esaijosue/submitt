@@ -1,0 +1,56 @@
+import crypto from 'node:crypto';
+
+export function signToken(payload, jwtSecret, tokenTtlMs) {
+  const now = Date.now();
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const body = Buffer.from(JSON.stringify({ ...payload, iat: now, exp: now + tokenTtlMs })).toString('base64url');
+  const sig = crypto.createHmac('sha256', jwtSecret).update(`${header}.${body}`).digest('base64url');
+  return `${header}.${body}.${sig}`;
+}
+
+export function verifyToken(token, jwtSecret) {
+  try {
+    const [header, body, sig] = String(token || '').split('.');
+    if (!header || !body || !sig) return null;
+    const expected = crypto.createHmac('sha256', jwtSecret).update(`${header}.${body}`).digest('base64url');
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expected);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return null;
+    }
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!payload.exp || Date.now() > payload.exp) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export function timingSafeEqualHex(aHex, bHex) {
+  const a = Buffer.from(String(aHex || ''), 'utf8');
+  const b = Buffer.from(String(bHex || ''), 'utf8');
+  return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export function sanitizeUser(user) {
+  return {
+    id: user.id,
+    email: user.email,
+    fullName: user.fullName,
+    role: user.role,
+    planId: user.planId,
+    creditsBalance: user.creditsBalance,
+    dailyLimit: user.dailyLimit,
+    status: user.status,
+    createdAt: user.createdAt
+  };
+}
+
+export async function getAuthUser(req, repo, jwtSecret) {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const payload = verifyToken(token, jwtSecret);
+  if (!payload?.userId) return null;
+  const user = await repo.findUserById(payload.userId);
+  return user && user.status === 'active' ? user : null;
+}

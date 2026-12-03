@@ -1,0 +1,154 @@
+import { ALLOWED_LLM_PROVIDERS, ALLOWED_USER_STATUSES, MESSAGES } from '../constants/messages.es.js';
+import { httpError } from '../http/errors.js';
+import { readJsonBody, sendJson } from '../http/response.js';
+import { getAuthUser, sanitizeUser } from '../auth/jwt.js';
+
+const REVIEW_ERRORS = {
+  invalid_action: () => httpError.badRequest(MESSAGES.billing.invalidReviewAction),
+  not_found: () => httpError.notFound(MESSAGES.billing.paymentNotFound),
+  already_approved: () => httpError.badRequest(MESSAGES.billing.paymentAlreadyApproved)
+};
+
+function isAllowedExternalUrl(rawUrl, isProd) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+  if (!isProd) return true;
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '::1' ||
+    host.startsWith('169.254.') ||
+    host.startsWith('10.') ||
+    host.startsWith('192.168.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function validateSelectorsObject(selectors) {
+  if (!selectors || typeof selectors !== 'object' || Array.isArray(selectors)) {
+    return null;
+  }
+  const clean = {};
+  for (const [k, v] of Object.entries(selectors)) {
+    if (typeof v === 'string') {
+      clean[k] = v.slice(0, 600);
+    } else if (Array.isArray(v) && v.every((item) => typeof item === 'string')) {
+      clean[k] = v.map((item) => item.slice(0, 120)).slice(0, 30);
+    } else {
+      return null;
+    }
+  }
+  return clean;
+}
+
+export async function handleAdminRoutes({ req, res, pathname, repo, config }) {
+  if (!pathname.startsWith('/api/admin/')) return false;
+
+  const admin = await getAuthUser(req, repo, config.jwtSecret);
+  if (!admin || admin.role !== 'admin') {
+    throw httpError.forbidden();
+  }
+
+  if (req.method === 'GET' && pathname === '/api/admin/overview') {
+    const overview = await repo.getAdminOverview();
+    sendJson(req, res, 200, {
+      ...overview,
+      users: overview.users.map(sanitizeUser)
+    }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && /^\/api\/admin\/users\/[^/]+\/credits$/.test(pathname)) {
+    const userId = pathname.split('/')[4];
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const delta = Number(body.delta ?? 0);
+    if (!Number.isInteger(delta) || delta < -100_000 || delta > 100_000) {
+      throw httpError.badRequest(MESSAGES.admin.invalidDelta);
+    }
+
+    let status;
+    if (body.status !== undefined) {
+      status = String(body.status);
+      if (!ALLOWED_USER_STATUSES.includes(status)) {
+        throw httpError.badRequest(MESSAGES.admin.invalidUserStatus);
+      }
+    }
+
+    const updated = await repo.adjustUserCredits(userId, delta, {
+      planId: body.planId ? String(body.planId).slice(0, 40) : undefined,
+      status
+    });
+    if (!updated) throw httpError.notFound(MESSAGES.admin.userNotFound);
+
+    sendJson(req, res, 200, { user: sanitizeUser(updated) }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && /^\/api\/admin\/payments\/[^/]+\/review$/.test(pathname)) {
+    const paymentId = pathname.split('/')[4];
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const out = await repo.reviewPayment(paymentId, String(body.action || ''));
+    if (out.error && REVIEW_ERRORS[out.error]) {
+      throw REVIEW_ERRORS[out.error]();
+    }
+    sendJson(req, res, 200, { payment: out.payment }, config);
+    return true;
+  }
+
+  if (req.method === 'PUT' && pathname === '/api/admin/llm') {
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const cur = (await repo.getSettings()).llm;
+
+    const nextProvider = String(body.provider || cur.provider);
+    if (!ALLOWED_LLM_PROVIDERS.includes(nextProvider)) {
+      throw httpError.badRequest(MESSAGES.admin.invalidProvider);
+    }
+
+    const nextBaseUrl = String(body.baseUrl ?? cur.baseUrl ?? '').trim();
+    if (nextBaseUrl && !isAllowedExternalUrl(nextBaseUrl, config.isProd)) {
+      throw httpError.badRequest(MESSAGES.admin.invalidBaseUrl);
+    }
+
+    const maxChars = Number(body.maxInputCharsJob || cur.maxInputCharsJob || 3500);
+    const clampedMaxChars = Number.isFinite(maxChars) ? Math.max(500, Math.min(16000, Math.round(maxChars))) : 3500;
+
+    const llm = await repo.updateLlmSettings({
+      provider: nextProvider,
+      model: String(body.model || cur.model).trim().slice(0, 120),
+      baseUrl: nextBaseUrl,
+      maxInputCharsJob: clampedMaxChars
+    });
+
+    sendJson(req, res, 200, { llm }, config);
+    return true;
+  }
+
+  if (req.method === 'PUT' && /^\/api\/admin\/portals\/[^/]+$/.test(pathname)) {
+    const portal = pathname.split('/').pop();
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const cleanSelectors = body.selectors !== undefined ? validateSelectorsObject(body.selectors) : undefined;
+    if (body.selectors !== undefined && !cleanSelectors) {
+      throw httpError.badRequest(MESSAGES.admin.invalidSelectorsPayload);
+    }
+
+    const updated = await repo.updatePortalConfig(portal, {
+      selectors: cleanSelectors,
+      enabled: body.enabled
+    });
+    if (!updated) throw httpError.notFound(MESSAGES.admin.portalNotFound);
+
+    sendJson(req, res, 200, { portalConfig: updated }, config);
+    return true;
+  }
+
+  return false;
+}

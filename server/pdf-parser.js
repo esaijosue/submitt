@@ -1,0 +1,74 @@
+import fsp from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { MESSAGES } from './constants/messages.es.js';
+
+const execFileAsync = promisify(execFile);
+
+export const MAX_PDF_BYTES = 5 * 1024 * 1024;
+
+function getPdfToTextCandidates(configuredPath = process.env.PDFTOTEXT_PATH) {
+  return [
+    configuredPath,
+    '/usr/bin/pdftotext',
+    '/bin/pdftotext',
+    'pdftotext'
+  ].filter(Boolean);
+}
+
+export function stripPdfDataUrlPrefix(rawBase64) {
+  return String(rawBase64 || '').replace(/^data:application\/pdf;base64,/, '');
+}
+
+export function normalizeWhitespace(input) {
+  return String(input || '')
+    .replace(/\r/g, '\n')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Extrae texto plano de un archivo PDF (base64) usando pdftotext local ($0 tokens).
+ * Si el PDF es escaneado o pdftotext falla, devuelve texto vacío para habilitar lectura multimodal.
+ */
+export async function extractTextFromPdfBase64(pdfBase64, { maxBytes = MAX_PDF_BYTES, pdftotextPath = '' } = {}) {
+  const cleanBase64 = stripPdfDataUrlPrefix(pdfBase64);
+  const buffer = Buffer.from(cleanBase64, 'base64');
+
+  if (!buffer.length || buffer.length > maxBytes) {
+    throw new Error(MESSAGES.profile.pdfSizeInvalid);
+  }
+
+  const header = buffer.subarray(0, 5).toString('ascii');
+  if (!header.startsWith('%PDF-')) {
+    throw new Error(MESSAGES.profile.pdfHeaderInvalid);
+  }
+
+  const tmpFile = path.join(os.tmpdir(), `submitt-cv-${crypto.randomBytes(6).toString('hex')}.pdf`);
+  await fsp.writeFile(tmpFile, buffer);
+
+  try {
+    for (const bin of getPdfToTextCandidates(pdftotextPath)) {
+      try {
+        const { stdout } = await execFileAsync(bin, ['-layout', '-enc', 'UTF-8', tmpFile, '-'], {
+          timeout: 10000,
+          maxBuffer: 2 * 1024 * 1024
+        });
+        const normalized = normalizeWhitespace(stdout);
+        if (normalized.length >= 60) {
+          return { text: normalized, method: 'pdftotext', needsMultimodal: false, cleanBase64 };
+        }
+      } catch {
+        // Probar siguiente candidato
+      }
+    }
+
+    return { text: '', method: 'none', needsMultimodal: true, cleanBase64 };
+  } finally {
+    await fsp.unlink(tmpFile).catch(() => {});
+  }
+}

@@ -1,0 +1,258 @@
+import {
+  DEFAULT_API_BASE,
+  ENDPOINTS,
+  MSG_TYPES,
+  STORAGE_KEYS,
+  WEB_ROUTES
+} from '../shared/constants.js';
+import { SP_COPY } from '../shared/copy.es.js';
+import { ApiError, apiFetch } from '../shared/api.js';
+import { escapeHtml, readFileAsBase64, validatePdfFile } from '../shared/dom-utils.js';
+import { els, resetSessionState, showView, state } from './state.js';
+import { appendFeedCard } from './feed-renderer.js';
+
+function hydratePrefsUI() {
+  const p = state.preferences || {};
+  els.prefSalary.value = p.expectedSalaryPen || '';
+  els.prefDistrict.value = p.district || '';
+  els.prefAvailability.value = p.availability || SP_COPY.common.defaultAvailability;
+  els.prefMinMatch.value = p.minMatchScore ?? 55;
+  els.prefExcluded.value = (p.excludedKeywords || []).join(', ');
+  els.profileSummaryTag.textContent = state.profile?.fullName || state.user?.fullName || SP_COPY.common.profileTitle;
+
+  const pdfLabel = state.hasPdf ? SP_COPY.cv.viewPdf : SP_COPY.cv.viewCv;
+  const skills = (state.profile?.skills || []).slice(0, 4).join(', ');
+  els.spCvFileName.textContent = state.cvFileName || SP_COPY.cv.loadedLabel;
+  els.spCvSummary.textContent = state.profile?.headline || (skills ? SP_COPY.cv.skillsSummary(skills) : SP_COPY.cv.profileReady);
+  els.spViewPdfBtn.classList.remove('hidden');
+  els.spViewPdfBtn.textContent = pdfLabel;
+
+  els.workspaceCvStrip.classList.toggle('hidden', !state.profile);
+  els.workspaceCvName.textContent = state.cvFileName || SP_COPY.cv.loadedLabel;
+  els.workspaceViewPdfBtn.textContent = pdfLabel;
+}
+
+function setCvUploadingState(loading, message = '', tone = 'loading') {
+  els.cvFileInput.disabled = loading;
+  els.cvDropIcon?.classList.toggle('hidden', loading);
+  els.cvDropSpinner?.classList.toggle('hidden', !loading);
+  els.cvDropTitle.textContent = loading ? SP_COPY.cv.uploadingTitle : SP_COPY.cv.idleTitle;
+  els.cvDropSub.textContent = loading ? SP_COPY.cv.uploadingSub : SP_COPY.cv.idleSub;
+  if (message) {
+    els.cvStatus.textContent = message;
+    els.cvStatus.className = `status-banner ${tone}`;
+    els.cvStatus.classList.remove('hidden');
+  } else {
+    els.cvStatus.classList.add('hidden');
+  }
+}
+
+export function createSessionController({ onRefreshTabState }) {
+  let spAuthMode = 'login';
+  let cvReloadTimer = null;
+  let prefsMsgTimer = null;
+
+  function setSpAuthMode(mode) {
+    spAuthMode = mode;
+    els.spTabLogin?.classList.toggle('active', mode === 'login');
+    els.registerBtn?.classList.toggle('active', mode === 'register');
+    els.spAuthTitle.textContent = mode === 'login' ? SP_COPY.auth.loginHeading : SP_COPY.auth.registerHeading;
+  }
+
+  async function loadSession({ skipWebPull = false } = {}) {
+    const mySeq = ++state.sessionSeq;
+    const stored = await chrome.storage.local.get([STORAGE_KEYS.authToken, STORAGE_KEYS.apiBase]);
+    if (mySeq !== state.sessionSeq) return;
+
+    state.apiBase = stored[STORAGE_KEYS.apiBase] || DEFAULT_API_BASE;
+    state.token = stored[STORAGE_KEYS.authToken] || null;
+
+    if (!state.token && !skipWebPull) {
+      const pulled = await chrome.runtime.sendMessage({ type: MSG_TYPES.pullWebAuth }).catch(() => null);
+      if (mySeq !== state.sessionSeq) return;
+      if (pulled?.ok && pulled.token) {
+        state.token = pulled.token;
+      }
+    }
+
+    if (!state.token) {
+      resetSessionState();
+      showView('auth');
+      return;
+    }
+
+    try {
+      const me = await apiFetch(state.apiBase, state.token, ENDPOINTS.me);
+      if (mySeq !== state.sessionSeq) return;
+
+      state.user = me.user;
+      state.profile = me.profile;
+      state.preferences = me.preferences;
+      state.cvFileName = me.cvFileName;
+      state.hasPdf = Boolean(me.hasPdf);
+
+      els.creditsPill.textContent = SP_COPY.common.creditsSuffix(me.user.creditsBalance);
+      els.creditsPill.classList.remove('hidden');
+
+      if (!state.profile) {
+        showView('onboarding');
+        return;
+      }
+
+      hydratePrefsUI();
+      showView('workspace');
+      await onRefreshTabState();
+    } catch (err) {
+      if (mySeq !== state.sessionSeq) return;
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        await chrome.storage.local.remove([STORAGE_KEYS.authToken]);
+        resetSessionState();
+        showView('auth');
+        return;
+      }
+      showView('auth');
+      els.authError.textContent = err.message;
+      els.authError.classList.remove('hidden');
+    }
+  }
+
+  async function submitAuth(endpoint) {
+    els.authError.classList.add('hidden');
+    try {
+      const data = await apiFetch(state.apiBase, null, endpoint, {
+        method: 'POST',
+        body: JSON.stringify({
+          email: els.authEmail.value.trim(),
+          password: els.authPassword.value
+        })
+      });
+      await chrome.storage.local.set({ [STORAGE_KEYS.authToken]: data.token });
+      await loadSession({ skipWebPull: true });
+    } catch (err) {
+      els.authError.textContent = err.message;
+      els.authError.classList.remove('hidden');
+    }
+  }
+
+  function bindAuthAndProfileEvents() {
+    els.spTabLogin?.addEventListener('click', () => setSpAuthMode('login'));
+    els.registerBtn.addEventListener('click', () => setSpAuthMode('register'));
+
+    els.authForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitAuth(spAuthMode === 'login' ? ENDPOINTS.login : ENDPOINTS.register);
+    });
+
+    els.webSyncBtn.addEventListener('click', async () => {
+      const pulled = await chrome.runtime.sendMessage({ type: MSG_TYPES.pullWebAuth }).catch(() => null);
+      if (pulled?.ok) {
+        await loadSession({ skipWebPull: true });
+        return;
+      }
+      chrome.tabs.create({ url: `${state.apiBase}${WEB_ROUTES.home}?${WEB_ROUTES.extAuthQuery}` });
+    });
+
+    els.openWebBtn.addEventListener('click', () => {
+      const target = state.token
+        ? `${state.apiBase}${WEB_ROUTES.account}#ext_token=${encodeURIComponent(state.token)}`
+        : `${state.apiBase}${WEB_ROUTES.home}`;
+      chrome.tabs.create({ url: target });
+    });
+
+    const openCvViewerInWeb = () => {
+      if (!state.token) return;
+      chrome.tabs.create({
+        url: `${state.apiBase}${WEB_ROUTES.account}?${WEB_ROUTES.accountPdfViewQuery}#ext_token=${encodeURIComponent(state.token)}`
+      });
+    };
+
+    els.spViewPdfBtn.addEventListener('click', openCvViewerInWeb);
+    els.workspaceViewPdfBtn.addEventListener('click', openCvViewerInWeb);
+
+    els.toggleSettingsBtn.addEventListener('click', () => {
+      const inSettings = !els.settingsView.classList.contains('hidden');
+      showView(inSettings ? 'workspace' : 'settings');
+    });
+
+    els.closeSettingsBtn.addEventListener('click', () => showView('workspace'));
+    els.reuploadCvBtn.addEventListener('click', () => showView('onboarding'));
+    els.cancelOnboardingBtn?.addEventListener('click', () => showView('workspace'));
+
+    els.spLogoutBtn.addEventListener('click', async () => {
+      state.sessionSeq += 1;
+      await chrome.runtime.sendMessage({ type: MSG_TYPES.clearAuth, propagateWeb: true }).catch(() => {});
+      await chrome.storage.local.remove([STORAGE_KEYS.authToken]);
+      resetSessionState();
+      showView('auth');
+    });
+
+    els.cvFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const check = validatePdfFile(file);
+      if (!check.ok) {
+        setCvUploadingState(false, check.error, 'err');
+        e.target.value = '';
+        return;
+      }
+
+      clearTimeout(cvReloadTimer);
+      setCvUploadingState(true, SP_COPY.cv.processingFile(file.name), 'loading');
+      try {
+        const pdfBase64 = await readFileAsBase64(file);
+        await apiFetch(state.apiBase, state.token, ENDPOINTS.profileCv, {
+          method: 'POST',
+          body: JSON.stringify({ fileName: file.name, pdfBase64 })
+        });
+        setCvUploadingState(false, SP_COPY.cv.uploadDone, 'ok');
+        chrome.runtime.sendMessage({ type: MSG_TYPES.notifyWebProfileUpdated }).catch(() => {});
+        const uploadedName = file.name;
+        cvReloadTimer = setTimeout(async () => {
+          await loadSession({ skipWebPull: true });
+          appendFeedCard({
+            title: SP_COPY.cv.feedDoneTitle,
+            bodyHtml: `<p class="small">${SP_COPY.cv.feedDoneBody(escapeHtml(uploadedName))}</p>`,
+            tone: 'ok'
+          });
+        }, 650);
+      } catch (err) {
+        setCvUploadingState(false, err.message, 'err');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    els.savePrefsBtn.addEventListener('click', async () => {
+      const excludedKeywords = els.prefExcluded.value
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+
+      clearTimeout(prefsMsgTimer);
+      try {
+        const res = await apiFetch(state.apiBase, state.token, ENDPOINTS.profile, {
+          method: 'PUT',
+          body: JSON.stringify({
+            preferences: {
+              expectedSalaryPen: els.prefSalary.value ? Number(els.prefSalary.value) : null,
+              district: els.prefDistrict.value.trim(),
+              availability: els.prefAvailability.value.trim() || SP_COPY.common.defaultAvailability,
+              minMatchScore: Number(els.prefMinMatch.value || 55),
+              excludedKeywords
+            }
+          })
+        });
+        state.preferences = res.preferences;
+        chrome.runtime.sendMessage({ type: MSG_TYPES.notifyWebProfileUpdated }).catch(() => {});
+        els.prefsMsg.textContent = SP_COPY.common.saved;
+        els.prefsMsg.classList.remove('hidden');
+        prefsMsgTimer = setTimeout(() => els.prefsMsg.classList.add('hidden'), 2000);
+      } catch (err) {
+        els.prefsMsg.textContent = err.message;
+        els.prefsMsg.classList.remove('hidden');
+      }
+    });
+  }
+
+  return { loadSession, bindAuthAndProfileEvents };
+}

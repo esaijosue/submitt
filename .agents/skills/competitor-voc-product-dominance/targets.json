@@ -1,0 +1,260 @@
+{
+  "version": "4.0.0",
+  "owner": "yamp.la",
+  "non_tool_routes": [
+    "precios",
+    "contacto",
+    "business",
+    "privacidad",
+    "terminos",
+    "seguridad",
+    "reembolsos",
+    "desuscribirse",
+    "admin"
+  ],
+  "competitors": [
+    {
+      "slug": "ilovepdf",
+      "name": "iLovePDF",
+      "tier": "incumbent",
+      "domain": "ilovepdf.com",
+      "sitemap": "https://www.ilovepdf.com/sitemap.xml",
+      "appStoreId": "1207332399",
+      "playStoreId": "com.ilovepdf.www",
+      "chromeWebStoreUrl": "https://chromewebstore.google.com/detail/ilovepdf/kcbjbbnhlljehhlkdkjkljhphkhafmnp",
+      "pages": {
+        "home_en": "https://www.ilovepdf.com/",
+        "home_es": "https://www.ilovepdf.com/es",
+        "home_pt": "https://www.ilovepdf.com/pt",
+        "pricing": "https://www.ilovepdf.com/pricing",
+        "merge": "https://www.ilovepdf.com/es/unir_pdf",
+        "word_to_pdf": "https://www.ilovepdf.com/es/word_a_pdf",
+        "pdf_to_word": "https://www.ilovepdf.com/es/pdf_a_word",
+        "compress": "https://www.ilovepdf.com/es/comprimir_pdf",
+        "sign": "https://www.ilovepdf.com/es/firmar-pdf",
+        "ocr": "https://www.ilovepdf.com/es/ocr-pdf"
+      }
+    },
+    {
+      "slug": "smallpdf",
+      "name": "Smallpdf",
+      "tier": "incumbent",
+      "domain": "smallpdf.com",
+      "sitemap": "https://smallpdf.com/sitemap.xml",
+      "appStoreId": "1485259500",
+      "playStoreId": "com.smallpdf.app.android",
+      "chromeWebStoreUrl": "https://chromewebstore.google.com/detail/smallpdf-edit-compress-an/ohfgljdgelakfkefopgklcohadegdpjf",
+      "pages": {
+        "home_en": "https://smallpdf.com/",
+        "home_es": "https://smallpdf.com/es",
+        "home_pt": "https://smallpdf.com/pt",
+        "pricing": "https://smallpdf.com/pricing",
+        "merge": "https://smallpdf.com/es/unir-pdf",
+        "pdf_to_word": "https://smallpdf.com/es/pdf-a-word",
+        "compress": "https://smallpdf.com/es/comprimir-pdf",
+        "sign": "https://smallpdf.com/es/firmar-pdf",
+        "ai_pdf": "https://smallpdf.com/ai-pdf"
+      }
+    },
+    {
+      "slug": "adobe",
+      "name": "Adobe Acrobat Online",
+      "tier": "incumbent",
+      "domain": "adobe.com",
+      "sitemap": null,
+      "appStoreId": "469337564",
+      "playStoreId": "com.adobe.reader",
+      "chromeWebStoreUrl": "https://chromewebstore.google.com/detail/adobe-acrobat-pdf-edit-co/efaidnbmnnnibpcajpcglclefindmkaj",
+      "pages": {
+        "home_en": "https://www.adobe.com/acrobat/online.html",
+        "home_es": "https://www.adobe.com/es/acrobat/online.html",
+        "merge": "https://www.adobe.com/acrobat/online/merge-pdf.html",
+        "compress": "https://www.adobe.com/acrobat/online/compress-pdf.html",
+        "pdf_to_word": "https://www.adobe.com/acrobat/online/pdf-to-word.html",
+        "word_to_pdf": "https://www.adobe.com/acrobat/online/word-to-pdf.html"
+      }
+    },
+    {
+      "slug": "sejda",
+      "name": "Sejda",
+      "tier": "challenger-ux",
+      "domain": "sejda.com",
+      "sitemap": "https://www.sejda.com/sitemap.xml",
+      "appStoreId": null,
+      "playStoreId": null,
+      "pages": {
+        "home_en": "https://www.sejda.com/",
+        "home_es": "https://www.sejda.com/es/",
+        "pricing": "https://www.sejda.com/pricing",
+        "merge": "https://www.sejda.com/merge-pdf",
+        "edit": "https://www.sejda.com/pdf-editor"
+      }
+    },
+    {
+      "slug": "pdfcandy",
+      "name": "PDF Candy",
+      "tier": "challenger-catalog",
+      "domain": "pdfcandy.com",
+      "sitemap": "https://pdfcandy.com/sitemap.xml",
+      "appStoreId": null,
+      "playStoreId": null,
+      "pages": {
+        "home_en": "https://pdfcandy.com/",
+        "home_es": "https://pdfcandy.com/es/",
+        "pricing": "https://pdfcandy.com/pricing.html"
+      }
+    },
+    {
+      "slug": "pdfgear",
+      "name": "PDFgear",
+      "tier": "disruptor",
+      "domain": "pdfgear.com",
+      "sitemap": "https://www.pdfgear.com/sitemap.xml",
+      "appStoreId": "6465897558",
+      "playStoreId": "com.pdfeditor.pdfeditorandriod",
+      "pages": {
+        "home_en": "https://www.pdfgear.com/",
+        "online_tools": "https://www.pdfgear.com/online-tools/",
+        "merge": "https://www.pdfgear.com/merge-pdf/",
+        "ai_copilot": "https://www.pdfgear.com/pdf-copilot/"
+      }
+    },
+    {
+      "slug": "stirling-pdf",
+      "name": "Stirling-PDF",
+      "tier": "disruptor",
+      "domain": "stirlingpdf.com",
+      "sitemap": "https://www.stirlingpdf.com/sitemap.xml",
+      "appStoreId": null,
+      "playStoreId": null,
+      "pages": {
+        "home_en": "https://www.stirlingpdf.com/",
+        "pricing": "https://www.stirlingpdf.com/pricing"
+      }
+    },
+    {
+      "slug": "bentopdf",
+      "name": "BentoPDF",
+      "tier": "disruptor",
+      "domain": "bentopdf.com",
+      "sitemap": "https://www.bentopdf.com/sitemap.xml",
+      "appStoreId": null,
+      "playStoreId": null,
+      "pages": {
+        "home_en": "https://www.bentopdf.com/"
+      }
+    },
+    {
+      "slug": "pdf24",
+      "name": "PDF24 Tools",
+      "tier": "challenger-free",
+      "domain": "tools.pdf24.org",
+      "sitemap": null,
+      "appStoreId": null,
+      "playStoreId": null,
+      "pages": {
+        "home_en": "https://tools.pdf24.org/en/",
+        "home_es": "https://tools.pdf24.org/es/"
+      }
+    }
+  ],
+  "app_store_countries": ["mx", "es", "br", "us", "co", "ar"],
+  "play_store_locales": [
+    { "hl": "es", "gl": "MX" },
+    { "hl": "es", "gl": "ES" },
+    { "hl": "pt", "gl": "BR" },
+    { "hl": "en", "gl": "US" }
+  ],
+  "github_watch": [
+    { "repo": "Stirling-Tools/Stirling-PDF", "category": "disruptor-product", "trackIssues": true },
+    { "repo": "alam00000/bentopdf", "category": "disruptor-wasm-product", "trackIssues": true },
+    { "repo": "gotenberg/gotenberg", "category": "office-pdf-engine", "trackIssues": true },
+    { "repo": "Hopding/pdf-lib", "category": "client-wasm-lib", "trackIssues": false },
+    { "repo": "pdfme/pdfme", "category": "pdf-template-editor", "trackIssues": true },
+    { "repo": "embedpdf/embed-pdf-viewer", "category": "browser-pdf-engine", "trackIssues": true },
+    { "repo": "pymupdf/PyMuPDF", "category": "fast-pdf-engine", "trackIssues": false },
+    { "repo": "qpdf/qpdf", "category": "core-pdf-cli", "trackIssues": false }
+  ],
+  "github_discovery_queries": [
+    "(ilovepdf OR smallpdf OR bentopdf) stars:>30",
+    "(pdf wasm OR pdfium wasm OR mupdf wasm) stars:>40",
+    "(docx html wasm OR office to pdf local) stars:>40"
+  ],
+  "npm_watch": [
+    "pdf-lib",
+    "pdfjs-dist",
+    "mupdf",
+    "@pdfme/generator",
+    "@embedpdf/pdfium",
+    "gotenberg-js-client"
+  ],
+  "hn_queries": [
+    "ilovepdf",
+    "smallpdf",
+    "stirling-pdf",
+    "bentopdf",
+    "pdf wasm",
+    "pdfgear"
+  ],
+  "tool_taxonomy": [
+    { "key": "merge-pdf", "name": "Unir PDF", "yampKeys": ["unir-pdf"], "slugPatterns": ["merge-pdf", "merge_pdf", "unir-pdf", "unir_pdf", "juntar-pdf"] },
+    { "key": "compress-pdf", "name": "Comprimir PDF", "yampKeys": ["comprimir-pdf"], "slugPatterns": ["compress-pdf", "compress_pdf", "comprimir-pdf", "comprimir_pdf"] },
+    { "key": "split-pdf", "name": "Dividir PDF / Extraer páginas", "yampKeys": ["dividir-pdf"], "slugPatterns": ["split-pdf", "split_pdf", "dividir-pdf", "dividir_pdf", "extract-pages"] },
+    { "key": "pdf-to-word", "name": "PDF a Word", "yampKeys": ["pdf-a-word"], "slugPatterns": ["pdf-to-word", "pdf_to_word", "pdf-a-word", "pdf_a_word", "pdf-para-word"] },
+    { "key": "word-to-pdf", "name": "Word a PDF", "yampKeys": ["word-a-pdf"], "slugPatterns": ["word-to-pdf", "word_to_pdf", "word-a-pdf", "word_a_pdf", "word-para-pdf"] },
+    { "key": "merge-pdf-word", "name": "Unir Word y PDF (Ventaja YAMP)", "yampKeys": ["unir-pdf-y-word", "compilar-documentos"], "slugPatterns": ["merge-pdf-and-word", "unir-pdf-y-word", "word-and-pdf", "combine-word"] },
+    { "key": "pdf-to-excel", "name": "PDF a Excel", "yampKeys": ["pdf-excel"], "slugPatterns": ["pdf-to-excel", "pdf_to_excel", "pdf-excel", "pdf-a-excel"] },
+    { "key": "excel-to-pdf", "name": "Excel a PDF", "yampKeys": ["excel-a-pdf"], "slugPatterns": ["excel-to-pdf", "excel_to_pdf", "excel-a-pdf"] },
+    { "key": "pdf-to-ppt", "name": "PDF a PowerPoint", "yampKeys": ["pdf-powerpoint"], "slugPatterns": ["pdf-to-powerpoint", "pdf_to_powerpoint", "pdf-to-ppt", "pdf-powerpoint"] },
+    { "key": "ppt-to-pdf", "name": "PowerPoint a PDF", "yampKeys": ["ppt-a-pdf"], "slugPatterns": ["powerpoint-to-pdf", "powerpoint_to_pdf", "ppt-to-pdf", "ppt-a-pdf"] },
+    { "key": "pdf-to-jpg", "name": "PDF a JPG / Imagen", "yampKeys": ["pdf-a-jpg"], "slugPatterns": ["pdf-to-jpg", "pdf_to_jpg", "pdf-a-jpg", "pdf-to-png"] },
+    { "key": "jpg-to-pdf", "name": "JPG / Imágenes a PDF", "yampKeys": ["jpg-a-pdf"], "slugPatterns": ["jpg-to-pdf", "jpg_to_pdf", "jpg-a-pdf", "image-to-pdf"] },
+    { "key": "edit-pdf", "name": "Editar PDF", "yampKeys": ["editar-pdf"], "slugPatterns": ["edit-pdf", "editar-pdf", "pdf-editor"] },
+    { "key": "sign-pdf", "name": "Firmar PDF / Firma electrónica", "yampKeys": ["firmar-pdf", "firmar-documento", "pedir-documentos", "verificar-firma"], "slugPatterns": ["sign-pdf", "firmar-pdf", "assinar-pdf", "esign"] },
+    { "key": "rotate-pdf", "name": "Rotar PDF", "yampKeys": ["rotar-pdf"], "slugPatterns": ["rotate-pdf", "rotate_pdf", "rotar-pdf", "girar-pdf"] },
+    { "key": "organize-pdf", "name": "Ordenar / Eliminar páginas PDF", "yampKeys": ["ordenar-pdf", "eliminar-paginas"], "slugPatterns": ["organize-pdf", "organize_pdf", "ordenar-pdf", "delete-pdf-pages", "remove-pages", "remove_pages", "eliminar-paginas"] },
+    { "key": "protect-pdf", "name": "Proteger PDF con contraseña", "yampKeys": ["proteger-pdf"], "slugPatterns": ["protect-pdf", "protect_pdf", "proteger-pdf"] },
+    { "key": "unlock-pdf", "name": "Desbloquear PDF", "yampKeys": ["desbloquear-pdf"], "slugPatterns": ["unlock-pdf", "unlock_pdf", "desbloquear-pdf"] },
+    { "key": "page-numbers", "name": "Números de página PDF", "yampKeys": ["numeros-de-pagina"], "slugPatterns": ["add_pdf_page_number", "page-numbers", "numeros-de-pagina", "page-number"] },
+    { "key": "watermark-pdf", "name": "Marca de agua PDF", "yampKeys": ["marca-de-agua"], "slugPatterns": ["watermark-pdf", "pdf_add_watermark", "marca-de-agua"] },
+    { "key": "redact-pdf", "name": "Censurar / Tachar PDF", "yampKeys": ["censurar-pdf"], "slugPatterns": ["redact-pdf", "censurar-pdf"] },
+    { "key": "crop-pdf", "name": "Recortar PDF (márgenes/páginas)", "yampKeys": ["recortar-pdf"], "slugPatterns": ["crop-pdf", "recortar-pdf", "cortar-pdf"] },
+    { "key": "flatten-pdf", "name": "Aplanar PDF (formularios y firmas fijas)", "yampKeys": ["aplanar-pdf"], "slugPatterns": ["flatten-pdf", "aplanar-pdf", "achatar-pdf"] },
+    { "key": "edit-metadata", "name": "Editar / Limpiar metadatos PDF (privacidad)", "yampKeys": ["metadatos-pdf"], "slugPatterns": ["metadata", "metadatos-pdf", "edit-pdf-metadata", "remove-metadata"] },
+    { "key": "ocr-pdf", "name": "OCR PDF (Texto buscable en escaneados)", "yampKeys": ["ocr-pdf"], "slugPatterns": ["ocr-pdf", "pdf-ocr", "ocr_pdf", "/ocr"] },
+    { "key": "pdf-to-pdfa", "name": "PDF a PDF/A (Archivo oficial largo plazo)", "yampKeys": ["pdf-a-pdfa"], "slugPatterns": ["pdf-to-pdfa", "pdfa", "pdf_to_pdfa", "pdf-a-pdfa"] },
+    { "key": "repair-pdf", "name": "Reparar PDF dañado / corrupto", "yampKeys": ["reparar-pdf"], "slugPatterns": ["repair-pdf", "repair_pdf", "reparar-pdf", "fix-pdf"] },
+    { "key": "compare-pdf", "name": "Comparar 2 PDFs (diferencias legales/versiones)", "yampKeys": ["comparar-pdf"], "slugPatterns": ["compare-pdf", "compare_pdf", "comparar-pdf", "diff-pdf"] },
+    { "key": "html-to-pdf", "name": "HTML / URL a PDF", "yampKeys": [], "slugPatterns": ["html-to-pdf", "html_to_pdf", "html-a-pdf", "webpage-to-pdf"] },
+    { "key": "markdown-to-pdf", "name": "Markdown a PDF", "yampKeys": ["markdown-a-pdf"], "slugPatterns": ["markdown-to-pdf", "md-to-pdf", "markdown-a-pdf"] },
+    { "key": "pdf-to-text", "name": "PDF a TXT / Markdown / JSON (para IA/datos)", "yampKeys": [], "slugPatterns": ["pdf-to-text", "pdf-to-txt", "pdf-to-markdown"] },
+    { "key": "grayscale-pdf", "name": "PDF a Blanco y Negro / Escala de grises", "yampKeys": ["escala-de-grises-pdf"], "slugPatterns": ["grayscale", "black-and-white", "escala-de-grises"] },
+    { "key": "ai-pdf-chat", "name": "Chat IA / Resumidor / Traductor PDF", "yampKeys": [], "slugPatterns": ["ai-pdf", "chat-pdf", "summarize-pdf", "translate-pdf", "pdf-copilot"] },
+    { "key": "remove-bg-image", "name": "Quitar fondo de imagen", "yampKeys": [], "slugPatterns": ["remove-background", "quitar-fondo"] }
+  ],
+  "mystery_shopper_matrix": [
+    { "slug": "yamp", "name": "YAMP (Objetivo)", "freeLimit": "Ilimitado local WASM / 20 créditos Office con Google", "cardTrap": "No (sin tarjeta)", "accountWall": "Solo al convertir Office/Firmar", "localPrivacy": "Parcial (WASM en herramientas PDF/Img básicas + OCR/Reparar/Comparar/PDF/A/Grises)", "mixedWordPdf": "Sí (Unir Word+PDF & Compilar)", "targetSizeCompress": "Sí (<200KB, <500KB, <1MB, <2MB, custom)", "freeOcr": "Sí (Tesseract navegador)", "chromeExtension": "Listo (chrome-extension/)" },
+    { "slug": "ilovepdf", "name": "iLovePDF", "freeLimit": "Topes por lote/tamaño/OCR; web con límites de cola", "cardTrap": "Bajo", "accountWall": "Para límites altos/Desktop", "localPrivacy": "No (sube todo a servidores)", "mixedWordPdf": "No (2 herramientas separadas)", "targetSizeCompress": "No (3 niveles)", "freeOcr": "No (Pro)", "chromeExtension": "Sí" },
+    { "slug": "smallpdf", "name": "Smallpdf", "freeLimit": "1-2 tareas/día gratis", "cardTrap": "Alto (Trial 7d -> ~$108/año)", "accountWall": "Fuerte tras 1-2 usos", "localPrivacy": "No (todo nube)", "mixedWordPdf": "No", "targetSizeCompress": "Solo Pro (compresión fuerte)", "freeOcr": "No (Pro)", "chromeExtension": "Sí (3M+ usuarios)" },
+    { "slug": "adobe", "name": "Adobe Acrobat Online", "freeLimit": "Pruebas contadas antes de paywall", "cardTrap": "Alto (Cancelación difícil)", "accountWall": "Sí (Adobe ID)", "localPrivacy": "No (Adobe Cloud)", "mixedWordPdf": "En Acrobat Pro", "targetSizeCompress": "Niveles básicos", "freeOcr": "No (Pro)", "chromeExtension": "Sí" },
+    { "slug": "sejda", "name": "Sejda", "freeLimit": "3 tareas/hora, 50MB/200p", "cardTrap": "Bajo (transparente)", "accountWall": "Opcional", "localPrivacy": "No (borra en 2h)", "mixedWordPdf": "No", "targetSizeCompress": "No", "freeOcr": "Sí con límite páginas", "chromeExtension": "No" },
+    { "slug": "pdfgear", "name": "PDFgear", "freeLimit": "Gratis en Desktop + Web IA", "cardTrap": "No", "accountWall": "No", "localPrivacy": "En Desktop sí / Web parcial", "mixedWordPdf": "No directo en Web", "targetSizeCompress": "Niveles", "freeOcr": "Sí (Desktop)", "chromeExtension": "No" },
+    { "slug": "bentopdf", "name": "BentoPDF", "freeLimit": "Gratis ilimitado", "cardTrap": "No", "accountWall": "No", "localPrivacy": "Sí (100% WASM navegador)", "mixedWordPdf": "Limitado a clientes", "targetSizeCompress": "Sí", "freeOcr": "Sí (Tesseract WASM)", "chromeExtension": "No" },
+    { "slug": "pdf24", "name": "PDF24 Tools", "freeLimit": "Gratis ilimitado", "cardTrap": "No", "accountWall": "No", "localPrivacy": "En PDF24 Creator Windows", "mixedWordPdf": "No", "targetSizeCompress": "Sí (calidad + DPI)", "freeOcr": "Sí gratis", "chromeExtension": "No" }
+  ],
+  "web_voc_verified": [
+    { "id": "web-smallpdf-1", "competitor": "smallpdf", "channel": "Trustpilot + Chrome Web Store + Reddit", "painCategory": "surprise_billing_dark_pattern", "affectedTool": "pricing", "summary": "Trial de 7 días convierte a cobro anual automático (~$108) difícil de cancelar y reembolsar; límite web estricto de 1–2 tareas diarias." },
+    { "id": "web-smallpdf-2", "competitor": "smallpdf", "channel": "Chrome Web Store", "painCategory": "conversion_quality_broken", "affectedTool": "pdf-to-word", "summary": "Párrafos partidos en cajas de texto flotantes, tablas desalineadas y PDFs escaneados exportados como imagen sin OCR en plan gratis." },
+    { "id": "web-ilovepdf-1", "competitor": "ilovepdf", "channel": "Trustpilot + Chrome Web Store", "painCategory": "conversion_quality_broken", "affectedTool": "pdf-to-word", "summary": "Fuentes complejas y tablas de Word/Excel se descuadran al convertir; archivos grandes sufren timeouts en subida cloud; OCR bloqueado en Pro." },
+    { "id": "web-ilovepdf-2", "competitor": "ilovepdf", "channel": "Reddit + Chrome Web Store", "painCategory": "privacy_cloud_fear", "affectedTool": "privacy", "summary": "Usuarios legales y contables evitan subir contratos o nóminas a servidores remotos y piden procesamiento 100% local en navegador." },
+    { "id": "web-adobe-1", "competitor": "adobe", "channel": "Trustpilot + G2 + Reddit", "painCategory": "ui_clutter_annoyance", "affectedTool": "sign-pdf", "summary": "Paywalls agresivos tras subir archivo, cancelación de prueba compleja y firmas/formularios que bloquean campos rellenables." },
+    { "id": "web-compress-1", "competitor": "ilovepdf", "channel": "Reddit + Web Users", "painCategory": "missing_critical_feature", "affectedTool": "compress-pdf", "summary": "Trámites gubernamentales piden peso exacto (<200KB, <1MB, <2MB) y los niveles 'Alto/Medio' pixelan diagramas o no alcanzan el tope exacto." }
+  ],
+  "search_web_playbooks": [
+    "site:trustpilot.com/review ilovepdf OR smallpdf OR sejda OR adobe cancel OR charge OR scam OR limit",
+    "site:reddit.com (ilovepdf OR smallpdf) (limit OR paywall OR alternative) 2025 OR 2026",
+    "site:chromewebstore.google.com ilovepdf OR smallpdf reviews",
+    "site:g2.com OR site:capterra.com smallpdf OR ilovepdf OR adobe acrobat cons complaints pricing",
+    "\"alternative to ilovepdf\" OR \"alternativa a ilovepdf\" OR \"alternativa a smallpdf\" 2026"
+  ]
+}
