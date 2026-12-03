@@ -626,7 +626,7 @@ export function normalizeVisionResult(raw, elements = [], profile = {}, prefs = 
 const AGENT_STATUSES = ['continue', 'ready_to_submit', 'ask_user', 'blocked', 'skip', 'done'];
 const AGENT_OPS = ['click', 'type', 'select', 'scroll', 'key', 'wait'];
 
-export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {}) {
+export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {}, opts = {}) {
   const data = raw && typeof raw === 'object' ? raw : {};
   let status = AGENT_STATUSES.includes(data.status) ? data.status : 'blocked';
   const rawJob = data.job && typeof data.job === 'object' ? data.job : {};
@@ -673,6 +673,9 @@ export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {})
   const qRaw = data.questionForUser && typeof data.questionForUser === 'object' ? data.questionForUser : null;
   if (status === 'continue' && cleanActions.length === 0 && qRaw?.question) {
     status = 'ask_user';
+  }
+  if (status === 'ready_to_submit' && (!opts.reviewBeforeSubmit || opts.userConfirmedSubmit)) {
+    status = 'continue';
   }
   const offeredRaw = Number(rawJob.offeredSalaryPen);
 
@@ -958,7 +961,10 @@ export async function agentStepWithGateway({
         actions: !textbox && applyBtn ? [{ op: 'click', ref: applyBtn.ref }] : [],
         questionForUser: textbox ? { question: textbox.placeholder || textbox.name || 'Pregunta del portal', reason: 'Modo local', suggestedValue: '' } : null,
         blockedReason: observation?.digest?.hasCaptcha ? 'CAPTCHA detectado' : ''
-      }, refs, profile, syntheticJob),
+      }, refs, profile, syntheticJob, {
+        reviewBeforeSubmit: Boolean(reviewBeforeSubmit),
+        userConfirmedSubmit: Boolean(userConfirmedSubmit)
+      }),
       usage: { provider: 'local_heuristic', model: 'local_heuristic', inputTokens: 0, outputTokens: 0, costUsd: 0 }
     };
   }
@@ -1012,7 +1018,10 @@ export async function agentStepWithGateway({
 
   const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
   return {
-    result: normalizeAgentStepResult(res.parsed, refs, profile, syntheticJob),
+    result: normalizeAgentStepResult(res.parsed, refs, profile, syntheticJob, {
+      reviewBeforeSubmit: Boolean(reviewBeforeSubmit),
+      userConfirmedSubmit: Boolean(userConfirmedSubmit)
+    }),
     usage: { ...res, costUsd }
   };
 }

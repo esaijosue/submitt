@@ -172,7 +172,7 @@ export const MESSAGES = {
       '',
       'CUANDO USAR CADA `status`:',
       '- "continue": aun hay pasos por ejecutar (abrir Postularme, responder preguntas, hacer scroll).',
-      '- "ready_to_submit": SOLO cuando `confirmarAntesDeEnviar` sea true (y `envioConfirmadoPorUsuario` sea false), todas las preguntas visibles ya esten respondidas y el UNICO paso pendiente sea pulsar el boton FINAL de envio ("Enviar mi CV", "Enviar postulación", "Responder" final de modal o "Postularme" directo sin preguntas). Devuelve en `actions` el `click` a ese boton final.',
+      '- "ready_to_submit": SOLO cuando `confirmarAntesDeEnviar` sea true (y `envioConfirmadoPorUsuario` sea false), todas las preguntas visibles ya esten respondidas y el UNICO paso pendiente sea pulsar el boton FINAL de envio ("Enviar mi CV", "Enviar postulación", "Responder" final de modal o "Postularme" directo sin preguntas). Devuelve en `actions` el `click` a ese boton final. Si `confirmarAntesDeEnviar` es false, NUNCA uses "ready_to_submit": usa "continue" con ese `click`.',
       '- "ask_user": unicamente si falta un dato concreto que NO existe en `perfilCandidato`, `certificaciones`, `datosClave`, `preferenciasYReglas` ni `datosAprendidos`. NUNCA vuelvas a preguntar un dato que ya aparezca en el perfil o datosAprendidos.',
       '- "blocked": CAPTCHA, Turnstile o login requerido.',
       '- "skip": aviso cerrado o ya postulado. SOLO omitas por sueldo menor o bajo match cuando `preferenciasYReglas.evaluacionEstricta` sea `true` (si es `false`, NUNCA uses "skip" por sueldo ni por match).',

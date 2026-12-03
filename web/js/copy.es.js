@@ -21,13 +21,13 @@ export const WEB_COPY = {
     extConnectedNotice: 'Sesión iniciada. Ya puedes volver al panel lateral de Submitt.'
   },
   cv: {
-    viewPdf: 'Ver PDF',
+    viewPdf: 'Ver CV',
     viewCv: 'Ver CV',
     loadedTitle: 'CV cargado',
     skillsCount: (count) => `${count} habilidades extraídas`,
     noExtractedText: 'Sin texto extraído.',
-    uploadingBtn: 'Subiendo...',
-    uploadBtn: 'Subir PDF',
+    uploadingBtn: 'Cargando...',
+    uploadBtn: 'Cargar CV',
     invalidFormat: 'Formato no permitido. Solo se acepta PDF (.pdf).',
     tooLarge: 'El PDF supera el límite de 5 MB.',
     readError: 'No se pudo leer el archivo PDF local.',

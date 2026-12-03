@@ -311,6 +311,18 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       }
 
       if (decision.status === 'ready_to_submit') {
+        const shouldConfirmNow = Boolean(els.batchAutoSendCheck?.checked) && !userConfirmedSubmit;
+        const pendingSubmitActions = Array.isArray(decision.actions) ? decision.actions : [];
+        if (!shouldConfirmNow) {
+          if (pendingSubmitActions.length) {
+            progress.setProgress(SP_COPY.apply.agentRunningTitle, SP_COPY.apply.agentSubmittingBody);
+            await agentActOnTab(tabId, pendingSubmitActions, obs.refs);
+            history.push({ step, thought: 'Envio directo sin confirmacion', actions: pendingSubmitActions });
+            continue;
+          }
+          step -= 1;
+          continue;
+        }
         progress.setHidden(true);
         const choice = await promptConfirmSubmit({
           title: lastJobMeta.title,
@@ -324,7 +336,6 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         }
         progress.setProgress(SP_COPY.apply.agentRunningTitle, SP_COPY.apply.agentSubmittingBody);
         userConfirmedSubmit = true;
-        const pendingSubmitActions = Array.isArray(decision.actions) ? decision.actions : [];
         if (pendingSubmitActions.length) {
           await agentActOnTab(tabId, pendingSubmitActions, obs.refs);
           history.push({ step, thought: 'Usuario confirmo envio final', actions: pendingSubmitActions });

@@ -21,7 +21,7 @@ export const SP_COPY = {
   },
   cv: {
     uploadingTitle: 'Subiendo y analizando CV...',
-    idleTitle: 'Elegir archivo PDF',
+    idleTitle: 'Cargar CV',
     uploadingSub: 'Esto toma unos segundos',
     idleSub: 'Solo formato PDF · Máx. 5 MB',
     invalidFormat: 'Formato no válido. Solo se acepta PDF (.pdf).',
@@ -34,7 +34,7 @@ export const SP_COPY = {
     loadedLabel: 'CV cargado',
     skillsSummary: (skills) => `Habilidades: ${skills}`,
     profileReady: 'Perfil listo',
-    viewPdf: 'Ver PDF',
+    viewPdf: 'Ver CV',
     viewCv: 'Ver CV'
   },
   tabState: {
