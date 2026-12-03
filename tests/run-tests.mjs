@@ -15,7 +15,7 @@ delete process.env.DATABASE_URL;
 const { createAppServer } = await import('../server/server.js');
 const { timingSafeEqualHex } = await import('../server/auth/jwt.js');
 const { makePasswordHash, verifyPassword } = await import('../server/auth/password.js');
-const { buildPrepareCacheKey } = await import('../server/routes/apply.routes.js');
+const { buildPrepareCacheKey, normalizeOfferUrl } = await import('../server/routes/apply.routes.js');
 const { sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult, normalizeAgentStepResult } = await import('../server/llm-gateway.js');
 const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults } = await import('../server/db/defaults.js');
 const { escapeHtml, extractMaxOfferedSalaryPen, evaluateJobLocalFilters } = await import('../extension/shared/dom-utils.js');
@@ -541,6 +541,45 @@ try {
   assert.equal(agentStep2.status, 200);
   assert.equal(agentStep2.data.reservationId, agentStep1.data.reservationId);
   assert.equal(agentStep2.data.creditsBalance, agentStep1.data.creditsBalance);
+
+  // Split-view SPA hashes (Computrabajo #HEX) must stay distinct and never collide on findAppliedByUrl
+  assert.equal(
+    normalizeOfferUrl('https://pe.computrabajo.com/trabajo-de-hse#AFB9D65F0102B67F61373E686DCF3405'),
+    'https://pe.computrabajo.com/trabajo-de-hse#AFB9D65F0102B67F61373E686DCF3405'
+  );
+  assert.equal(
+    normalizeOfferUrl('https://pe.computrabajo.com/trabajo-de-hse#top'),
+    'https://pe.computrabajo.com/trabajo-de-hse'
+  );
+  await req('/api/apply/log', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      portal: 'computrabajo',
+      jobUrl: 'https://pe.computrabajo.com/trabajo-de-hse#HASH_OFERTA_1',
+      jobTitle: 'Coordinador HSE',
+      companyName: 'Alfa',
+      matchScore: 95,
+      status: 'applied'
+    })
+  });
+  const secondSplitOffer = await req('/api/agent/step', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      jobUrl: 'https://pe.computrabajo.com/trabajo-de-hse#HASH_OFERTA_2',
+      observation: {
+        url: 'https://pe.computrabajo.com/trabajo-de-hse#HASH_OFERTA_2',
+        title: 'Jefe HSE',
+        imageBase64: tinyJpegBase64,
+        outlineText: 'heading "Jefe HSE"\n[8] button "Postularme"',
+        refs: { 8: { ref: 8, role: 'button', name: 'Postularme' } },
+        digest: { url: 'https://pe.computrabajo.com/trabajo-de-hse#HASH_OFERTA_2', heading: 'Jefe HSE' }
+      }
+    })
+  });
+  assert.equal(secondSplitOffer.status, 200);
+  assert.equal(secondSplitOffer.data.alreadyApplied, undefined);
 
   const overview = await req('/api/admin/overview', {
     headers: { Authorization: `Bearer ${adminToken}` }

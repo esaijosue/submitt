@@ -242,13 +242,25 @@ function fnv1aHash(str) {
   return (h >>> 0).toString(16);
 }
 
+function normalizeOfferUrl(rawUrl) {
+  const raw = String(rawUrl || '').trim();
+  if (!raw) return '';
+  const hashIdx = raw.indexOf('#');
+  if (hashIdx < 0) return raw.slice(0, 600);
+  const hashPart = raw.slice(hashIdx + 1);
+  if (/^[A-Za-z0-9_-]{8,}$/.test(hashPart) || hashPart.startsWith('/')) {
+    return raw.slice(0, 600);
+  }
+  return raw.slice(0, hashIdx).slice(0, 600);
+}
+
 export function getLightweightDigest() {
   const bodyText = cleanText(document.body?.innerText || '');
   const hasCaptcha = Boolean(
     document.querySelector('.cf-turnstile, iframe[src*="challenges.cloudflare.com"], iframe[src*="recaptcha"], #cf-wrapper')
   );
   return {
-    url: window.location.href.split('#')[0],
+    url: normalizeOfferUrl(window.location.href),
     fullUrl: window.location.href,
     title: cleanText(document.title).slice(0, 140),
     heading: cleanText(document.querySelector('h1')?.textContent || '').slice(0, 140),
@@ -268,7 +280,7 @@ export function getLightweightDigest() {
 export function scanVisibleOfferLinks() {
   const seenUrls = new Set();
   const items = [];
-  const currentUrl = window.location.href.split('#')[0];
+  const currentUrl = normalizeOfferUrl(window.location.href);
 
   const links = [...document.querySelectorAll('main a[href], article a[href], [role="main"] a[href], #listado-avisos a[href], body a[href]')];
   for (const a of links) {
@@ -277,7 +289,7 @@ export function scanVisibleOfferLinks() {
 
     const rawHref = a.href || '';
     if (!rawHref.startsWith('http')) continue;
-    const cleanUrl = rawHref.split('#')[0];
+    const cleanUrl = normalizeOfferUrl(rawHref);
     if (!cleanUrl || cleanUrl === currentUrl || seenUrls.has(cleanUrl)) continue;
 
     const path = new URL(cleanUrl).pathname.toLowerCase();

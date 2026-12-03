@@ -139,7 +139,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       if (!obs?.ok) {
         throw new Error(obs?.error || SP_COPY.apply.readError);
       }
-      jobUrl = jobUrl || obs.digest?.url || '';
+      jobUrl = jobUrl || obs.digest?.url || obs.digest?.fullUrl || '';
       lastJobMeta.url = jobUrl;
 
       const stepPayload = await apiFetch(state.apiBase, state.token, ENDPOINTS.agentStep, {

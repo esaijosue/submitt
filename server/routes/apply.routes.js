@@ -10,6 +10,18 @@ import { agentStepWithGateway, prepareApplicationWithGateway, visionAssistWithGa
 
 const inFlightPrepares = new Map();
 
+export function normalizeOfferUrl(rawUrl) {
+  const raw = String(rawUrl || '').trim();
+  if (!raw) return '';
+  const hashIdx = raw.indexOf('#');
+  if (hashIdx < 0) return raw.slice(0, 600);
+  const hashPart = raw.slice(hashIdx + 1);
+  if (/^[A-Za-z0-9_-]{8,}$/.test(hashPart) || hashPart.startsWith('/')) {
+    return raw.slice(0, 600);
+  }
+  return raw.slice(0, hashIdx).slice(0, 600);
+}
+
 export function buildPrepareCacheKey({ userId, jobUrl, fields, extraInstruction, profileUpdatedAt, preferences }) {
   const fieldSignature = (fields || []).map((f) => `${f.id || ''}:${f.label || ''}`);
   return crypto
@@ -112,7 +124,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
     const body = await readJsonBody(req, config.maxJsonBodyBytes);
     const job = body.job && typeof body.job === 'object' ? body.job : {};
     const fields = Array.isArray(body.fields) ? body.fields : [];
-    const jobUrl = String(job.url || '').split('#')[0].trim();
+    const jobUrl = normalizeOfferUrl(job.url || '');
 
     if (jobUrl) {
       const alreadyApplied = await repo.findAppliedByUrl(user.id, jobUrl);
@@ -198,7 +210,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
     }
 
     const job = body.job && typeof body.job === 'object' ? body.job : {};
-    const jobUrl = String(job.url || body.digest?.url || '').split('#')[0].trim();
+    const jobUrl = normalizeOfferUrl(job.url || body.digest?.url || '');
     if (jobUrl) {
       const alreadyApplied = await repo.findAppliedByUrl(user.id, jobUrl);
       if (alreadyApplied) {
@@ -258,7 +270,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
       throw httpError.badRequest(MESSAGES.apply.missingScreenshot);
     }
 
-    const jobUrl = String(body.jobUrl || observation.url || observation.digest?.url || '').split('#')[0].trim();
+    const jobUrl = normalizeOfferUrl(body.jobUrl || observation.url || observation.digest?.url || '');
     if (jobUrl && !body.reservationId) {
       const alreadyApplied = await repo.findAppliedByUrl(user.id, jobUrl);
       if (alreadyApplied) {
@@ -332,7 +344,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
       id: newId('app'),
       userId: user.id,
       portal: String(body.portal || 'computrabajo').slice(0, 40),
-      jobUrl: String(body.jobUrl || '').split('#')[0].slice(0, 600),
+      jobUrl: normalizeOfferUrl(body.jobUrl || ''),
       jobTitle: String(body.jobTitle || MESSAGES.apply.untitledJob).slice(0, 200),
       companyName: String(body.companyName || '').slice(0, 160),
       matchScore,
