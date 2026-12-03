@@ -72,15 +72,17 @@
         const baseBoxes = Array.isArray(msg.boxes) ? msg.boxes : [];
         let extras = [];
         let selectOptionsByCenter = [];
+        let outlineText = '';
         if (msg.scanExtras) {
           const scanned = somOverlay.scanExtraClickableIcons(baseBoxes, msg.nextRef || (baseBoxes.length + 1));
           extras = scanned?.extras || [];
           selectOptionsByCenter = scanned?.selectOptionsByCenter || [];
+          outlineText = scanned?.outlineText || '';
         }
         if (msg.paint !== false) {
           somOverlay.paintSomBoxes([...baseBoxes, ...extras]);
         }
-        sendResponse({ ok: true, extras, selectOptionsByCenter });
+        sendResponse({ ok: true, extras, selectOptionsByCenter, outlineText });
         return;
       }
 

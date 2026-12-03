@@ -22,8 +22,7 @@
     "activeTab",
     "tabs",
     "scripting",
-    "storage",
-    "debugger"
+    "storage"
   ],
   "host_permissions": [
     "http://localhost:6200/*",

@@ -164,9 +164,81 @@ function collectDocumentScopes(root = document, ownerDoc = document, offsetX = 0
   return out;
 }
 
+function getAccessibleFieldLabel(scope, el, tag) {
+  const doc = scope.ownerDoc || document;
+  const labelledBy = el.getAttribute('aria-labelledby');
+  let labelledByTxt = '';
+  if (labelledBy) {
+    labelledByTxt = labelledBy
+      .split(/\s+/)
+      .map((id) => cleanText(doc.getElementById(id)?.textContent || ''))
+      .filter(Boolean)
+      .join(' ');
+  }
+  const labelForTxt = el.labels?.[0]
+    ? cleanText(el.labels[0].textContent || '')
+    : (el.id ? cleanText(doc.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.textContent || '') : '');
+
+  return cleanText(
+    el.getAttribute('aria-label')
+    || labelledByTxt
+    || labelForTxt
+    || el.getAttribute('title')
+    || el.getAttribute('placeholder')
+    || el.getAttribute('data-placeholder')
+    || (tag === 'select' ? (el.options[el.selectedIndex]?.textContent || '') : '')
+    || (tag === 'input' ? (el.value || '') : (el.innerText || el.textContent || ''))
+  );
+}
+
+function buildDomOutlineText(scopes, refLineMap) {
+  const lines = [];
+  let lastLine = '';
+  const pushUnique = (line) => {
+    if (!line || line === lastLine) return;
+    lastLine = line;
+    lines.push(line);
+  };
+  const headingTags = new Set(['H1', 'H2', 'H3', 'H4']);
+  const textTags = new Set(['H1', 'H2', 'H3', 'H4', 'LEGEND', 'LABEL', 'P', 'STRONG', 'DT', 'LI', 'CAPTION']);
+
+  for (const scope of scopes) {
+    const doc = scope.ownerDoc || document;
+    const rootNode = scope.root === doc ? (doc.body || doc.documentElement) : scope.root;
+    if (!rootNode) continue;
+
+    const walker = doc.createTreeWalker(rootNode, NodeFilter.SHOW_ELEMENT);
+    let node = walker.currentNode;
+    while (node) {
+      if (node.nodeType === 1) {
+        if (refLineMap.has(node)) {
+          pushUnique(refLineMap.get(node));
+        } else if (!node.closest?.('nav, [role="navigation"]') && isVisible(node)) {
+          const rect = node.getBoundingClientRect();
+          const topY = scope.offsetY + rect.top;
+          if (topY + rect.height >= 0 && topY <= window.innerHeight + 60) {
+            const roleAttr = (node.getAttribute('role') || '').toLowerCase();
+            const isTextEl = textTags.has(node.tagName) || ['heading', 'alert', 'status'].includes(roleAttr);
+            const hasStampedChild = Boolean(node.querySelector?.('[data-submitt-ref]'));
+            if (isTextEl && !hasStampedChild && node.children.length <= 4) {
+              const txt = cleanText(node.innerText || node.textContent || '').slice(0, 200);
+              if (txt.length >= 2) {
+                const isH = headingTags.has(node.tagName) || roleAttr === 'heading';
+                pushUnique(isH ? `## ${txt}` : txt);
+              }
+            }
+          }
+        }
+      }
+      node = walker.nextNode();
+    }
+  }
+  return lines.join('\n').slice(0, 7800);
+}
+
 /**
- * Finds visible interactive/clickable controls across document, open Shadow DOMs, and accessible iframes:
- * styled <span>/<div> CTAs (cursor:pointer), hidden-input <label> radio/checkbox pills, <select>, and SVG icons.
+ * Finds visible interactive/clickable controls across document, open Shadow DOMs, and accessible iframes,
+ * stamps `data-submitt-ref` on each target, and builds a reading-order outline for the agent.
  */
 export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
   const vw = window.innerWidth;
@@ -174,6 +246,7 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
   const seen = new Set();
   const extras = [];
   const selectOptionsByCenter = [];
+  const refLineMap = new WeakMap();
   let nextRef = startRef;
 
   const explicitSelector = [
@@ -183,6 +256,8 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     '[contenteditable]:not([contenteditable="false"])',
     '[role="textbox"]',
     '[role="combobox"]',
+    '[role="spinbutton"]',
+    '[role="switch"]',
     'button',
     'a',
     'label',
@@ -190,6 +265,9 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     '[role="link"]',
     '[role="radio"]',
     '[role="checkbox"]',
+    '[role="tab"]',
+    '[role="menuitem"]',
+    '[role="option"]',
     '[onclick]',
     '[tabindex="0"]',
     'svg'
@@ -199,6 +277,9 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
   const candidates = [];
 
   for (const scope of scopes) {
+    for (const prev of scope.root.querySelectorAll('[data-submitt-ref]')) {
+      prev.removeAttribute('data-submitt-ref');
+    }
     for (const node of scope.root.querySelectorAll(explicitSelector)) {
       candidates.push({ raw: node, scope });
     }
@@ -223,7 +304,7 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
   }
 
   for (const { raw, scope } of candidates) {
-    if (extras.length >= 60) break;
+    if (extras.length >= 80) break;
     const win = scope.ownerDoc.defaultView || window;
     let el = raw;
     const rawTag = raw.tagName.toLowerCase();
@@ -255,10 +336,11 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     const rect = el.getBoundingClientRect();
     const style = win.getComputedStyle(el);
     const tag = el.tagName.toLowerCase();
+    const inputType = tag === 'input' ? (el.getAttribute('type') || 'text').toLowerCase() : '';
     const roleAttr = (el.getAttribute('role') || '').toLowerCase();
     const isField =
       ['input', 'textarea', 'select'].includes(tag) ||
-      ['textbox', 'combobox'].includes(roleAttr) ||
+      ['textbox', 'combobox', 'spinbutton'].includes(roleAttr) ||
       el.isContentEditable;
     const maxW = isField ? vw : 680;
     const maxH = isField ? 360 : 140;
@@ -271,7 +353,8 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     if (isTopNavChrome(el, rect, scope.offsetY + rect.top)) continue;
 
     const controlInput = tag === 'label' ? (el.control || el.querySelector('input[type="radio"], input[type="checkbox"]')) : null;
-    const isInteractiveLabel = tag === 'label' && (Boolean(controlInput) || style.cursor === 'pointer');
+    const controlType = (controlInput?.getAttribute?.('type') || '').toLowerCase();
+    const isInteractiveLabel = tag === 'label' && (controlType === 'radio' || controlType === 'checkbox');
     const isAnchorInteractive = tag === 'a' && (
       el.hasAttribute('href') ||
       el.hasAttribute('onclick') ||
@@ -282,7 +365,7 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
       isField ||
       tag === 'button' ||
       isAnchorInteractive ||
-      ['button', 'link', 'radio', 'checkbox'].includes(roleAttr) ||
+      ['button', 'link', 'radio', 'checkbox', 'switch', 'tab', 'menuitem', 'option'].includes(roleAttr) ||
       isInteractiveLabel ||
       el.hasAttribute('onclick') ||
       el.getAttribute('tabindex') === '0' ||
@@ -291,32 +374,30 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
 
     if (!isPointAccessible(scope, el, rect, scope.offsetX, scope.offsetY, isField)) continue;
 
+    let options;
     if (tag === 'select') {
       const opts = [...el.options]
         .map((o) => cleanText(o.textContent))
         .filter((t) => t && !/^(selecciona|elige|seleccione|--)/i.test(t))
         .slice(0, 15);
-      if (opts.length) selectOptionsByCenter.push({ x: cx, y: cy, options: opts });
+      if (opts.length) {
+        options = opts;
+        selectOptionsByCenter.push({ x: cx, y: cy, options: opts });
+      }
     }
 
     const hasSvg = tag === 'svg' || Boolean(el.querySelector('svg'));
-    const rawLabel = cleanText(
-      el.getAttribute('aria-label') ||
-      el.getAttribute('title') ||
-      el.getAttribute('placeholder') ||
-      el.getAttribute('data-placeholder') ||
-      (tag === 'select' ? (el.options[el.selectedIndex]?.textContent || '') : '') ||
-      el.innerText ||
-      el.textContent ||
-      el.value
-    );
-    const controlType = (controlInput?.getAttribute?.('type') || '').toLowerCase();
+    const rawLabel = getAccessibleFieldLabel(scope, el, tag);
     const roleName = roleAttr || (
       isInteractiveLabel ? (controlType === 'checkbox' ? 'checkbox' : 'radio')
-        : tag === 'input' || tag === 'textarea' || el.isContentEditable ? 'textbox'
-          : tag === 'select' ? 'combobox'
-            : tag === 'a' ? (el.hasAttribute('href') ? 'link' : 'button')
-              : (!rawLabel && (hasSvg || style.cursor === 'pointer') ? 'icon_button' : (style.cursor === 'pointer' ? 'button' : tag))
+        : tag === 'input' && inputType === 'radio' ? 'radio'
+          : tag === 'input' && inputType === 'checkbox' ? 'checkbox'
+            : tag === 'input' && inputType === 'number' ? 'spinbutton'
+              : tag === 'input' && ['submit', 'button', 'reset'].includes(inputType) ? 'button'
+                : tag === 'input' || tag === 'textarea' || el.isContentEditable ? 'textbox'
+                  : tag === 'select' ? 'combobox'
+                    : tag === 'a' ? (el.hasAttribute('href') ? 'link' : 'button')
+                      : (!rawLabel && (hasSvg || style.cursor === 'pointer') ? 'icon_button' : (style.cursor === 'pointer' ? 'button' : tag))
     );
 
     if (overlapsAnyBox(cx, cy, roleName, existingBoxes) || overlapsAnyBox(cx, cy, roleName, extras)) continue;
@@ -327,22 +408,37 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
       nearHint = cleanText(siblingInput?.getAttribute('placeholder') || el.parentElement?.innerText || '').slice(0, 40);
     }
     const labelText = (rawLabel || (nearHint ? `Icono junto a: ${nearHint}` : (hasSvg ? 'Botón icono' : 'control'))).slice(0, 80);
+    const placeholder = cleanText(el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '').slice(0, 60);
+    const value = cleanText(el.value || (el.isContentEditable ? el.textContent : '') || '').slice(0, 60);
+
+    const refNum = nextRef++;
+    el.setAttribute('data-submitt-ref', String(refNum));
+
+    const outlineParts = [`[${refNum}] ${roleName}`];
+    if (labelText) outlineParts.push(`"${labelText}"`);
+    if (placeholder && placeholder !== labelText) outlineParts.push(`placeholder="${placeholder}"`);
+    if (value) outlineParts.push(`val="${value}"`);
+    if (options?.length) outlineParts.push(`options=${JSON.stringify(options)}`);
+    outlineParts.push(`@(${cx},${cy})`);
+    refLineMap.set(el, outlineParts.join(' '));
 
     extras.push({
-      ref: nextRef++,
+      ref: refNum,
       x: cx,
       y: cy,
       w: Math.round(rect.width),
       h: Math.round(rect.height),
       role: roleName,
       name: labelText,
-      placeholder: cleanText(el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '').slice(0, 60),
-      value: cleanText(el.value || (el.isContentEditable ? el.textContent : '') || '').slice(0, 60),
-      ...(tag === 'select' ? { options: selectOptionsByCenter[selectOptionsByCenter.length - 1]?.options } : {}),
+      placeholder,
+      value,
+      ...(options ? { options } : {}),
       backendDOMNodeId: null
     });
   }
-  return { extras, selectOptionsByCenter };
+
+  const outlineText = buildDomOutlineText(scopes, refLineMap);
+  return { extras, selectOptionsByCenter, outlineText };
 }
 
 function fnv1aHash(str) {
