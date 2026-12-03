@@ -56,23 +56,41 @@ export function safeJsonParse(rawText) {
 }
 
 async function postJsonWithTimeout(url, headers, body, label, timeoutMs = 30000) {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeoutMs)
-  });
-  const raw = await res.text();
-  let data = {};
-  try {
-    data = raw ? JSON.parse(raw) : {};
-  } catch {
-    throw httpError.unprocessable(MESSAGES.llm.providerInvalidResponse(label, res.status));
+  let lastErr;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+      const raw = await res.text();
+      let data = {};
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch {
+        throw httpError.unprocessable(MESSAGES.llm.providerInvalidResponse(label, res.status));
+      }
+      if (!res.ok) {
+        if (attempt === 1 && res.status >= 500) {
+          await new Promise((r) => setTimeout(r, 500));
+          continue;
+        }
+        throw httpError.unprocessable(data.error?.message || MESSAGES.llm.providerHttpError(label, res.status));
+      }
+      return data;
+    } catch (err) {
+      lastErr = err;
+      const isTransientNet = err?.name === 'TypeError' || /fetch failed|ECONNRESET|ETIMEDOUT|TimeoutError/i.test(String(err?.message || ''));
+      if (attempt === 1 && isTransientNet) {
+        await new Promise((r) => setTimeout(r, 500));
+        continue;
+      }
+      throw err;
+    }
   }
-  if (!res.ok) {
-    throw httpError.unprocessable(data.error?.message || MESSAGES.llm.providerHttpError(label, res.status));
-  }
-  return data;
+  throw lastErr;
 }
 
 function resolveApiKey(provider, config) {

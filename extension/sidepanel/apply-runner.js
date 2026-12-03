@@ -11,7 +11,7 @@ import {
   promptAgentUserInput
 } from './feed-renderer.js';
 
-const MAX_AGENT_STEPS = 9;
+const MAX_AGENT_STEPS = 14;
 
 function abortableSleep(ms, signal) {
   return new Promise((resolve) => {
@@ -58,7 +58,7 @@ async function navigateTabAndWait(tabId, url, signal) {
   await chrome.tabs.update(tabId, { url });
   await navComplete;
   if (!signal?.aborted) {
-    await abortableSleep(500, signal);
+    await abortableSleep(900, signal);
   }
 }
 
@@ -109,6 +109,7 @@ function accumulateUsage(total, stepUsage) {
 }
 
 export async function processSingleJobTab(tabId, portal, { strictMatch = false, signal = null } = {}) {
+  if (!signal) state.abortBatch = false;
   let stoppedLocally = false;
   let isPaused = false;
   let resumeWaiter = null;
@@ -181,7 +182,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
     return didPause;
   };
 
-  const isAborted = () => stoppedLocally || localAbortCtrl.signal.aborted || signal?.aborted || state.abortBatch;
+  const isAborted = () => stoppedLocally || localAbortCtrl.signal.aborted || Boolean(signal?.aborted || (signal && state.abortBatch));
 
   try {
     for (let step = 1; step <= MAX_AGENT_STEPS; step++) {
@@ -305,6 +306,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
           questionAsked: decision.questionForUser.question,
           userReply: reply.value
         });
+        step -= 1; // No consumir presupuesto de pasos por respuestas interactivas al usuario
         continue;
       }
 

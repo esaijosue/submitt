@@ -433,144 +433,185 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
   const vh = beforeSnap?.innerHeight || 720;
 
   const receipts = [];
+  let spawnedTab = null;
+  const onCreatedTab = (newTab) => {
+    if (newTab?.openerTabId === tabId && !spawnedTab) {
+      spawnedTab = newTab;
+    }
+  };
+  chrome.tabs.onCreated.addListener(onCreatedTab);
 
-  await withCdpSession(tabId, async (cdp) => {
-    for (const act of actions || []) {
-      const op = String(act?.op || '').toLowerCase();
+  try {
+    await withCdpSession(tabId, async (cdp) => {
+      for (const act of actions || []) {
+        const op = String(act?.op || '').toLowerCase();
 
-      if (op === 'scroll') {
-        const deltaY = act.direction === 'up' ? -560 : 560;
-        await cdp('Input.dispatchMouseEvent', {
-          type: 'mouseWheel',
-          x: Math.round(vw / 2),
-          y: Math.round(vh / 2),
-          deltaX: 0,
-          deltaY
-        });
-        await sleep(220);
-        receipts.push({ op, ok: true, note: act.direction || 'down' });
-        continue;
-      }
-
-      if (op === 'wait') {
-        const ms = Math.min(2500, Math.max(200, Number(act.ms || 700)));
-        await sleep(ms);
-        receipts.push({ op, ok: true, note: `${ms}ms` });
-        continue;
-      }
-
-      if (op === 'key') {
-        const keyName = String(act.key || 'Enter');
-        const vkMap = { Enter: 13, Escape: 27, Tab: 9 };
-        const vk = vkMap[keyName] || 13;
-        await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: keyName, code: keyName, windowsVirtualKeyCode: vk });
-        await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: keyName, code: keyName, windowsVirtualKeyCode: vk });
-        await sleep(200);
-        receipts.push({ op, ok: true, key: keyName });
-        continue;
-      }
-
-      const target = refs?.[act.ref] || refs?.[String(act.ref)];
-      if (!target) {
-        receipts.push({ op, ref: act.ref, ok: false, note: 'ref_not_found' });
-        continue;
-      }
-
-      if (op === 'select') {
-        const ok = await setSelectOrCombobox(cdp, target, act.option ?? act.text ?? '');
-        await sleep(140);
-        receipts.push({ op, ref: act.ref, ok, readBack: await readBackNodeValue(cdp, target.backendDOMNodeId) });
-        continue;
-      }
-
-      const pt = await resolvePointForRef(cdp, target, vw, vh);
-      if (!pt) {
-        receipts.push({ op, ref: act.ref, ok: false, note: 'not_visible' });
-        continue;
-      }
-
-      if (op === 'type') {
-        const strVal = String(act.text ?? '');
-        await clickCoords(cdp, pt.x, pt.y, 1);
-        if (target.backendDOMNodeId) {
-          await cdp('DOM.focus', { backendNodeId: target.backendDOMNodeId }).catch(() => {});
+        if (op === 'scroll') {
+          const deltaY = act.direction === 'up' ? -560 : 560;
+          await cdp('Input.dispatchMouseEvent', {
+            type: 'mouseWheel',
+            x: Math.round(vw / 2),
+            y: Math.round(vh / 2),
+            deltaX: 0,
+            deltaY
+          });
+          await sleep(220);
+          receipts.push({ op, ok: true, note: act.direction || 'down' });
+          continue;
         }
-        await sleep(35);
-        await clickCoords(cdp, pt.x, pt.y, 3);
-        if (target.backendDOMNodeId) {
-          await cdp('DOM.focus', { backendNodeId: target.backendDOMNodeId }).catch(() => {});
-        }
-        await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
-        await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
-        await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
-        await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
-        await sleep(25);
-        await cdp('Input.insertText', { text: strVal });
-        await sleep(60);
-        let readBack = await readBackNodeValue(cdp, target.backendDOMNodeId);
 
-        // React / masked controlled inputs fallback in MAIN world if readBack didn't update
-        if (target.backendDOMNodeId && strVal && !readBack.includes(strVal.slice(0, 6))) {
-          try {
-            const { object } = await cdp('DOM.resolveNode', { backendNodeId: target.backendDOMNodeId });
-            if (object?.objectId) {
-              await cdp('Runtime.callFunctionOn', {
-                objectId: object.objectId,
-                returnByValue: true,
-                arguments: [{ value: strVal }],
-                functionDeclaration: `function(val) {
-                  this.focus?.();
-                  if (this.isContentEditable) {
-                    this.textContent = val;
-                  } else {
-                    const proto = this.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-                    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
-                    if (this._valueTracker) this._valueTracker.setValue('');
-                    if (setter) setter.call(this, val);
-                    else this.value = val;
-                  }
-                  this.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-                  this.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-                }`
-              });
-              readBack = await readBackNodeValue(cdp, target.backendDOMNodeId);
-            }
-          } catch {
-            // Keep best-effort readBack
+        if (op === 'wait') {
+          const ms = Math.min(2500, Math.max(200, Number(act.ms || 700)));
+          await sleep(ms);
+          receipts.push({ op, ok: true, note: `${ms}ms` });
+          continue;
+        }
+
+        if (op === 'key') {
+          const keyName = String(act.key || 'Enter');
+          const vkMap = { Enter: 13, Escape: 27, Tab: 9 };
+          const vk = vkMap[keyName] || 13;
+          await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: keyName, code: keyName, windowsVirtualKeyCode: vk });
+          await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: keyName, code: keyName, windowsVirtualKeyCode: vk });
+          await sleep(200);
+          receipts.push({ op, ok: true, key: keyName });
+          continue;
+        }
+
+        const target = refs?.[act.ref] || refs?.[String(act.ref)];
+        if (!target) {
+          receipts.push({ op, ref: act.ref, ok: false, note: 'ref_not_found' });
+          continue;
+        }
+
+        if (op === 'select') {
+          const ok = await setSelectOrCombobox(cdp, target, act.option ?? act.text ?? '');
+          await sleep(140);
+          receipts.push({ op, ref: act.ref, ok, readBack: await readBackNodeValue(cdp, target.backendDOMNodeId) });
+          continue;
+        }
+
+        const pt = await resolvePointForRef(cdp, target, vw, vh);
+        if (!pt) {
+          receipts.push({ op, ref: act.ref, ok: false, note: 'not_visible' });
+          continue;
+        }
+
+        if (op === 'type') {
+          const strVal = String(act.text ?? '');
+          await clickCoords(cdp, pt.x, pt.y, 1);
+          if (target.backendDOMNodeId) {
+            await cdp('DOM.focus', { backendNodeId: target.backendDOMNodeId }).catch(() => {});
           }
-        }
-        receipts.push({ op, ref: act.ref, ok: true, readBack });
-        continue;
-      }
-
-      if (op === 'click') {
-        await clickCoords(cdp, pt.x, pt.y, 1);
-        if (act.forceJsClick && target.backendDOMNodeId) {
-          try {
-            const { object } = await cdp('DOM.resolveNode', { backendNodeId: target.backendDOMNodeId });
-            if (object?.objectId) {
-              await cdp('Runtime.callFunctionOn', {
-                objectId: object.objectId,
-                returnByValue: true,
-                functionDeclaration: `function() {
-                  this.focus?.();
-                  this.click?.();
-                  return true;
-                }`
-              });
-            }
-          } catch {
-            // Hardware click already dispatched
+          await sleep(35);
+          await clickCoords(cdp, pt.x, pt.y, 3);
+          if (target.backendDOMNodeId) {
+            await cdp('DOM.focus', { backendNodeId: target.backendDOMNodeId }).catch(() => {});
           }
+          await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
+          await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
+          await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+          await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+          await sleep(25);
+          await cdp('Input.insertText', { text: strVal });
+          await sleep(60);
+          let readBack = await readBackNodeValue(cdp, target.backendDOMNodeId);
+
+          // React / masked controlled inputs fallback in MAIN world if readBack didn't update
+          if (target.backendDOMNodeId && strVal && !readBack.includes(strVal.slice(0, 6))) {
+            try {
+              const { object } = await cdp('DOM.resolveNode', { backendNodeId: target.backendDOMNodeId });
+              if (object?.objectId) {
+                await cdp('Runtime.callFunctionOn', {
+                  objectId: object.objectId,
+                  returnByValue: true,
+                  arguments: [{ value: strVal }],
+                  functionDeclaration: `function(val) {
+                    this.focus?.();
+                    if (this.isContentEditable) {
+                      this.textContent = val;
+                    } else {
+                      const proto = this.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+                      const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+                      if (this._valueTracker) this._valueTracker.setValue('');
+                      if (setter) setter.call(this, val);
+                      else this.value = val;
+                    }
+                    this.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+                    this.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                  }`
+                });
+                readBack = await readBackNodeValue(cdp, target.backendDOMNodeId);
+              }
+            } catch {
+              // Keep best-effort readBack
+            }
+          }
+          receipts.push({ op, ref: act.ref, ok: true, readBack });
+          continue;
         }
-        await sleep(220);
-        receipts.push({ op, ref: act.ref, ok: true });
+
+        if (op === 'click') {
+          if (target.backendDOMNodeId) {
+            try {
+              const { object } = await cdp('DOM.resolveNode', { backendNodeId: target.backendDOMNodeId });
+              if (object?.objectId) {
+                await cdp('Runtime.callFunctionOn', {
+                  objectId: object.objectId,
+                  returnByValue: true,
+                  functionDeclaration: `function() {
+                    if (this.tagName === 'A' && this.getAttribute('target') === '_blank') {
+                      this.removeAttribute('target');
+                    }
+                  }`
+                });
+              }
+            } catch {
+              // Ignore target="_blank" rewrite failure; child-tab interceptor handles fallback
+            }
+          }
+          await clickCoords(cdp, pt.x, pt.y, 1);
+          if (act.forceJsClick && target.backendDOMNodeId) {
+            try {
+              const { object } = await cdp('DOM.resolveNode', { backendNodeId: target.backendDOMNodeId });
+              if (object?.objectId) {
+                await cdp('Runtime.callFunctionOn', {
+                  objectId: object.objectId,
+                  returnByValue: true,
+                  functionDeclaration: `function() {
+                    this.focus?.();
+                    this.click?.();
+                    return true;
+                  }`
+                });
+              }
+            } catch {
+              // Hardware click already dispatched
+            }
+          }
+          await sleep(220);
+          receipts.push({ op, ref: act.ref, ok: true });
+        }
+      }
+    });
+
+    // If click spawned a child tab (e.g. target="_blank" / window.open), redirect original tab cleanly
+    if (spawnedTab?.id) {
+      await sleep(300);
+      const latestChild = await chrome.tabs.get(spawnedTab.id).catch(() => spawnedTab);
+      const nextUrl = latestChild?.pendingUrl || latestChild?.url || spawnedTab.pendingUrl || spawnedTab.url;
+      await chrome.tabs.remove(spawnedTab.id).catch(() => {});
+      if (nextUrl && /^https?:\/\//i.test(nextUrl)) {
+        await chrome.tabs.update(tabId, { url: nextUrl, active: true }).catch(() => {});
+        await sleep(1600);
       }
     }
-  });
+  } finally {
+    chrome.tabs.onCreated.removeListener(onCreatedTab);
+  }
 
-  // Settling window allowing AJAX submits (e.g. Enviar mi CV) to transition before hashing
-  const settleTimeoutMs = (actions || []).some((a) => a.op === 'click') ? 1300 : 850;
+  // Settling window allowing AJAX submits (e.g. Postularme / Enviar mi CV) to transition before hashing
+  const settleTimeoutMs = (actions || []).some((a) => a.op === 'click') ? 1800 : 900;
   let afterSnap = beforeSnap;
   const start = Date.now();
   while (Date.now() - start < settleTimeoutMs) {

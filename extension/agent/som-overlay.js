@@ -399,10 +399,24 @@ export function getLightweightDigest() {
  */
 export function scanVisibleOfferLinks() {
   const seenUrls = new Set();
+  const seenCards = new WeakSet();
   const items = [];
   const currentUrl = normalizeOfferUrl(window.location.href);
+  let currentPath = '/';
+  try {
+    currentPath = new URL(window.location.href).pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  } catch {
+    currentPath = '/';
+  }
 
-  const links = [...document.querySelectorAll('main a[href], article a[href], [role="main"] a[href], #listado-avisos a[href], body a[href]')];
+  const rawLinks = [...document.querySelectorAll('main a[href], article a[href], [role="main"] a[href], #listado-avisos a[href], body a[href]')];
+  // Prefer links that explicitly contain headings (primary card CTA) before secondary card links
+  const links = rawLinks.sort((a, b) => {
+    const ah = a.querySelector('h1, h2, h3') ? 1 : 0;
+    const bh = b.querySelector('h1, h2, h3') ? 1 : 0;
+    return bh - ah;
+  });
+
   for (const a of links) {
     if (a.closest('header, nav, footer')) continue;
     if (!isVisible(a)) continue;
@@ -412,20 +426,36 @@ export function scanVisibleOfferLinks() {
     const cleanUrl = normalizeOfferUrl(rawHref);
     if (!cleanUrl || cleanUrl === currentUrl || seenUrls.has(cleanUrl)) continue;
 
-    const path = new URL(cleanUrl).pathname.toLowerCase();
-    const looksLikeOffer =
-      /oferta|empleo|trabajo|job|vacante|position/i.test(path) ||
-      Boolean(a.closest('article, [class*="offer"], [class*="job"], [data-id]'));
-    if (!looksLikeOffer) continue;
-    if (/login|registro|empresas\/|salarios|blog|ayuda|faq|terminos|privacidad/i.test(path)) continue;
+    let parsed;
+    try {
+      parsed = new URL(cleanUrl);
+    } catch {
+      continue;
+    }
+    const path = parsed.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+    // Skip same-pathname sort/filter tabs (e.g. ?relevantes=true, ?recientes=true, ?orden=...)
+    if (path === currentPath && !cleanUrl.includes('#')) continue;
+    if (/login|registro|empresas\/|empresa\/|salarios|blog|ayuda|faq|terminos|privacidad|busqueda/i.test(path)) continue;
 
-    const titleText = cleanText(a.querySelector('h1, h2, h3, strong')?.textContent || a.textContent);
-    if (titleText.length < 8 || titleText.length > 150) continue;
+    const hasHeadingInside = Boolean(a.querySelector('h1, h2, h3'));
+    const hasOfferSlug = /\/(ofertas-de-trabajo\/|empleos\/[^/]+-\d+|trabajo-|job\/|vacante|position|aviso)/i.test(path);
+    if (!hasOfferSlug && !hasHeadingInside) continue;
 
-    const card = a.closest('article, li, [class*="card"], [class*="offer"], div');
-    const cardText = cleanText(card?.innerText || titleText).slice(0, 320);
+    const card = a.closest('article, [class*="offer"], [class*="job"], [data-id], li');
+    if (card && seenCards.has(card)) continue;
+
+    const headingEl = a.querySelector('h1') || a.querySelector('h2') || a.querySelector('h3, strong');
+    let headingText = cleanText(headingEl?.textContent || '');
+    if (/^(actualizado|publicado|nuevo)\b/i.test(headingText) && a.querySelector('h2')) {
+      headingText = cleanText(a.querySelector('h2').textContent);
+    }
+    const titleText = (headingText || cleanText(a.textContent)).slice(0, 150);
+    if (titleText.length < 6) continue;
+
+    const cardText = cleanText(card?.innerText || a.innerText || titleText).slice(0, 320);
     if (/ya te postulaste|aviso postulado|postulaci[oó]n enviada|ya postulado|\bpostulado\b/i.test(cardText)) continue;
 
+    if (card) seenCards.add(card);
     seenUrls.add(cleanUrl);
     items.push({
       url: cleanUrl,

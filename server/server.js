@@ -1,6 +1,11 @@
+import dns from 'node:dns';
+import net from 'node:net';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+dns.setDefaultResultOrder('ipv4first');
+net.setDefaultAutoSelectFamily?.(false);
 import { getRuntimeConfig } from './config.js';
 import { getRepo } from './db/index.js';
 import { MESSAGES } from './constants/messages.es.js';

@@ -108,6 +108,7 @@ async function refreshActiveTabState() {
 async function runAction(mode) {
   if (state.isRunning) return;
   state.isRunning = true;
+  state.abortBatch = false;
   els.applyCurrentBtn.disabled = true;
   els.runListBtn.disabled = true;
 
