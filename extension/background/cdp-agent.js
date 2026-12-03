@@ -69,7 +69,12 @@ export async function withCdpSession(tabId, fn) {
   await chrome.debugger.attach(debuggee, '1.3');
   try {
     const cdp = (method, params = {}) => chrome.debugger.sendCommand(debuggee, method, params);
-    await Promise.all([cdp('DOM.enable'), cdp('Accessibility.enable')]);
+    await Promise.all([
+      cdp('DOM.enable'),
+      cdp('Accessibility.enable'),
+      cdp('Page.enable')
+    ]);
+    await cdp('DOM.getDocument', { depth: 0 }).catch(() => {});
     return await fn(cdp);
   } finally {
     await chrome.debugger.detach(debuggee).catch(() => {});
@@ -102,7 +107,7 @@ export async function observeTab(tabId, sendToTabSafe) {
   const viewportW = pageSnap?.innerWidth || 1280;
   const viewportH = pageSnap?.innerHeight || 720;
 
-  const { outlineText, refsMap, boxes } = await withCdpSession(tabId, async (cdp) => {
+  return withCdpSession(tabId, async (cdp) => {
     const { nodes = [] } = await cdp('Accessibility.getFullAXTree', {});
     const nodeById = new Map(nodes.map((n) => [n.nodeId, n]));
 
@@ -110,10 +115,10 @@ export async function observeTab(tabId, sendToTabSafe) {
     const interactiveCandidates = [];
     let lastTextLine = '';
 
-    const visit = (nodeId, inHeaderOrNav = false) => {
+    const visit = (nodeId, inHeaderOrFooter = false) => {
       const node = nodeById.get(nodeId);
       if (!node || node.ignored) {
-        for (const childId of node?.childIds || []) visit(childId, inHeaderOrNav);
+        for (const childId of node?.childIds || []) visit(childId, inHeaderOrFooter);
         return;
       }
 
@@ -122,8 +127,8 @@ export async function observeTab(tabId, sendToTabSafe) {
       const value = axText(node.value);
       const placeholder = String(axProp(node, 'placeholder') || '').trim();
       const disabled = Boolean(axProp(node, 'disabled'));
-      const isNavLandmark = role === 'banner' || role === 'navigation' || role === 'contentinfo';
-      const skipNoise = inHeaderOrNav || isNavLandmark;
+      const isChromeLandmark = role === 'banner' || role === 'contentinfo';
+      const skipNoise = inHeaderOrFooter || isChromeLandmark;
 
       if (INTERACTIVE_ROLES.has(role) && !disabled && !skipNoise && node.backendDOMNodeId) {
         interactiveCandidates.push({
@@ -137,7 +142,6 @@ export async function observeTab(tabId, sendToTabSafe) {
           lineIndex: lines.length
         });
         lines.push({ kind: 'ref_slot', candidateIndex: interactiveCandidates.length - 1 });
-        // Avoid duplicating inner StaticText inside simple buttons/links/options
         if (['button', 'link', 'option', 'tab', 'menuitem'].includes(role)) return;
       } else if (TEXT_ROLES.has(role) && name && !skipNoise) {
         const clean = name.slice(0, 200);
@@ -154,30 +158,28 @@ export async function observeTab(tabId, sendToTabSafe) {
 
     if (nodes.length) visit(nodes[0].nodeId, false);
 
-    // Resolve visible geometry in batches via CDP DOM.getContentQuads
     const resolvedQuads = await Promise.all(
-      interactiveCandidates.slice(0, 120).map((cand) =>
+      interactiveCandidates.slice(0, 140).map((cand) =>
         resolveVisibleRectForBackendNode(cdp, cand.backendDOMNodeId, viewportW, viewportH)
       )
     );
 
-    const refsMapLocal = {};
-    const boxesLocal = [];
+    const refsMap = {};
+    const boxes = [];
     const candidateRefByIndex = new Map();
     let refCounter = 1;
 
-    for (let i = 0; i < Math.min(interactiveCandidates.length, 120); i++) {
+    for (let i = 0; i < Math.min(interactiveCandidates.length, 140); i++) {
       if (refCounter > MAX_REFS) break;
       const rect = resolvedQuads[i];
       if (!rect) continue;
 
       const cand = interactiveCandidates[i];
-      // Skip oversized container buttons wrapping huge chunks
       if (cand.role === 'button' && rect.h > 140 && rect.w > 420) continue;
 
       const ref = refCounter++;
       candidateRefByIndex.set(i, ref);
-      refsMapLocal[ref] = {
+      refsMap[ref] = {
         ref,
         backendDOMNodeId: cand.backendDOMNodeId,
         role: cand.role,
@@ -189,7 +191,7 @@ export async function observeTab(tabId, sendToTabSafe) {
         w: rect.w,
         h: rect.h
       };
-      boxesLocal.push({ ref, x: rect.x, y: rect.y, w: rect.w, h: rect.h });
+      boxes.push({ ref, x: rect.x, y: rect.y, w: rect.w, h: rect.h });
     }
 
     const renderedLines = [];
@@ -199,7 +201,7 @@ export async function observeTab(tabId, sendToTabSafe) {
       } else {
         const ref = candidateRefByIndex.get(item.candidateIndex);
         if (!ref) continue;
-        const r = refsMapLocal[ref];
+        const r = refsMap[ref];
         const parts = [`[${ref}] ${r.role}`];
         if (r.name) parts.push(`"${r.name}"`);
         if (r.placeholder && r.placeholder !== r.name) parts.push(`placeholder="${r.placeholder}"`);
@@ -208,53 +210,62 @@ export async function observeTab(tabId, sendToTabSafe) {
       }
     }
 
+    const scanRes = await sendToTabSafe(tabId, {
+      type: MSG_TYPES.paintSom,
+      boxes,
+      scanExtras: true,
+      nextRef: Object.keys(refsMap).length + 1
+    });
+
+    let extraLines = '';
+    if (Array.isArray(scanRes?.extras) && scanRes.extras.length > 0) {
+      const extraParts = [];
+      for (const ex of scanRes.extras) {
+        if (Object.keys(refsMap).length >= MAX_REFS) break;
+        let backendNodeId = null;
+        try {
+          const hit = await cdp('DOM.getNodeForLocation', { x: Math.round(ex.x), y: Math.round(ex.y) });
+          backendNodeId = hit?.backendNodeId || null;
+        } catch {
+          // Keep viewport coordinate fallback
+        }
+        refsMap[ex.ref] = { ...ex, backendDOMNodeId: backendNodeId };
+        const extraLabel = ex.name ? `"${ex.name}"` : '';
+        const extraPh = ex.placeholder && ex.placeholder !== ex.name ? ` placeholder="${ex.placeholder}"` : '';
+        const extraVal = ex.value ? ` val="${ex.value}"` : '';
+        extraParts.push(`[${ex.ref}] ${ex.role} ${extraLabel}${extraPh}${extraVal}`.trim());
+      }
+      if (extraParts.length) {
+        extraLines = `\n--- Controles adicionales en pantalla ---\n${extraParts.join('\n')}`;
+      }
+    }
+
+    let imageBase64 = '';
+    try {
+      await sleep(70);
+      const shot = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 74 });
+      imageBase64 = shot?.data || '';
+    } catch {
+      const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 72 }).catch(() => '');
+      imageBase64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
+    } finally {
+      await sendToTabSafe(tabId, { type: MSG_TYPES.clearSom }).catch(() => {});
+    }
+
+    const axTextJoined = renderedLines.join('\n');
+    const baseText = axTextJoined.length >= 250
+      ? axTextJoined
+      : `${axTextJoined}\n${pageSnap?.digest?.textDigest || ''}`.trim();
+    const combinedOutline = `${baseText}${extraLines}`.slice(0, MAX_OUTLINE_CHARS);
+
     return {
-      outlineText: renderedLines.join('\n'),
-      refsMap: refsMapLocal,
-      boxes: boxesLocal
+      ok: Boolean(imageBase64),
+      imageBase64,
+      outlineText: combinedOutline,
+      refs: refsMap,
+      digest: pageSnap?.digest || null
     };
   });
-
-  // Merge icon-only clickable SVG controls in viewport that lack AX interactive nodes
-  const scanRes = await sendToTabSafe(tabId, {
-    type: MSG_TYPES.paintSom,
-    boxes,
-    scanExtras: true,
-    nextRef: Object.keys(refsMap).length + 1
-  });
-
-  const mergedRefs = { ...refsMap };
-  let extraLines = '';
-  if (Array.isArray(scanRes?.extras) && scanRes.extras.length > 0) {
-    const extraParts = [];
-    for (const ex of scanRes.extras) {
-      if (Object.keys(mergedRefs).length >= MAX_REFS) break;
-      mergedRefs[ex.ref] = ex;
-      extraParts.push(`[${ex.ref}] ${ex.role} "${ex.name}"`);
-    }
-    if (extraParts.length) {
-      extraLines = `\n--- Controles visuales adicionales ---\n${extraParts.join('\n')}`;
-    }
-  }
-
-  await sleep(75);
-  let dataUrl = '';
-  try {
-    dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 72 });
-  } finally {
-    await sendToTabSafe(tabId, { type: MSG_TYPES.clearSom }).catch(() => {});
-  }
-
-  const imageBase64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
-  const combinedOutline = `${outlineText}${extraLines}`.slice(0, MAX_OUTLINE_CHARS);
-
-  return {
-    ok: Boolean(imageBase64),
-    imageBase64,
-    outlineText: combinedOutline,
-    refs: mergedRefs,
-    digest: pageSnap?.digest || null
-  };
 }
 
 async function clickCoords(cdp, x, y, clickCount = 1) {

@@ -907,6 +907,13 @@ export async function agentStepWithGateway({
     },
     historialPasos: (history || []).slice(-6),
     respuestaRecienteUsuario: userResponse || '',
+    elementosDisponibles: Object.values(refs || {}).slice(0, 55).map((r) => ({
+      ref: r.ref,
+      role: r.role,
+      name: r.name || undefined,
+      placeholder: r.placeholder || undefined,
+      value: r.value || undefined
+    })),
     arbolAX: String(observation?.outlineText || '').slice(0, 6800)
   });
 

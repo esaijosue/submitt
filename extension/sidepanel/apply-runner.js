@@ -242,7 +242,9 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         stallCount += 1;
         if (stallCount >= 2) {
           await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'agent_no_actions_stall' });
-          progress.finish(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
+          const refCount = Object.keys(obs?.refs || {}).length;
+          const diag = `${decision.thought || SP_COPY.apply.agentMaxStepsBody} [refs=${refCount}]`;
+          progress.finish(SP_COPY.apply.agentMaxStepsTitle, diag, 'warn');
           return { status: 'stalled' };
         }
         history.push({ step, thought: decision.thought, note: 'Sin acciones disponibles, reobservando' });
