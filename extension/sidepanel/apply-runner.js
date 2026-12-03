@@ -11,14 +11,15 @@ import {
   syncOrSubmitAnswers
 } from './feed-renderer.js';
 
-const UNREADABLE_LABEL_RE = /^pregunta(\s*\d+)?$/i;
+const UNREADABLE_LABEL_RE = /^(pregunta(\s*\d+)?|(escribe|ingresa|introduce|completa|digita)(\s+tu)?(\s+respuesta|\s+este\s+dato|\s+texto)?(\s+aqu[ií])?)$/i;
 
 function needsVisualPerception({ fields = [], pageState, forceVision = false }) {
   if (forceVision) return true;
   if (fields.length === 0 && pageState !== PAGE_STATES.JOB_DETAIL && pageState !== PAGE_STATES.SPLIT_VIEW) return true;
   return fields.some((f) => {
     const lbl = String(f?.label || '').trim();
-    return !lbl || lbl.length < 3 || UNREADABLE_LABEL_RE.test(lbl);
+    const ph = String(f?.placeholder || '').trim();
+    return !lbl || lbl.length < 3 || UNREADABLE_LABEL_RE.test(lbl) || (ph && lbl.toLowerCase() === ph.toLowerCase());
   });
 }
 
