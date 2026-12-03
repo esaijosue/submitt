@@ -8,7 +8,8 @@ import {
   appendNextPageCard,
   createAgentProgressCard,
   promptAgentBlocked,
-  promptAgentUserInput
+  promptAgentUserInput,
+  promptConfirmSubmit
 } from './feed-renderer.js';
 
 const MAX_AGENT_STEPS = 14;
@@ -119,6 +120,8 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
   let lastJobMeta = { title: '', company: '', matchScore: 0, url: '' };
   const history = [];
   let userResponse = '';
+  let pendingLearnedFact = null;
+  let userConfirmedSubmit = false;
   let stallCount = 0;
 
   const localAbortCtrl = new AbortController();
@@ -211,6 +214,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       jobUrl = jobUrl || obs.digest?.url || obs.digest?.fullUrl || '';
       lastJobMeta.url = jobUrl;
 
+      const autoSend = Boolean(els.batchAutoSendCheck?.checked);
       const stepPayload = await apiFetch(state.apiBase, state.token, ENDPOINTS.agentStep, {
         method: 'POST',
         signal: localAbortCtrl.signal,
@@ -218,8 +222,11 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
           reservationId,
           jobUrl,
           strictMatch,
+          reviewBeforeSubmit: !autoSend,
+          userConfirmedSubmit,
           history,
           userResponse,
+          learnedFact: pendingLearnedFact,
           observation: {
             url: obs.digest?.fullUrl || jobUrl,
             title: obs.digest?.title || '',
@@ -231,9 +238,13 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         })
       });
       userResponse = '';
+      pendingLearnedFact = null;
       reservationId = stepPayload.reservationId || reservationId;
       usageTotal = accumulateUsage(usageTotal, stepPayload.usage);
 
+      if (stepPayload.updatedPreferences) {
+        state.preferences = stepPayload.updatedPreferences;
+      }
       if (stepPayload.creditsBalance !== undefined) {
         els.creditsPill.textContent = SP_COPY.common.creditsSuffix(stepPayload.creditsBalance);
       }
@@ -254,9 +265,8 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         }
       }
 
-      if (decision.thought) {
-        progress.setProgress(SP_COPY.apply.agentRunningTitle(step, MAX_AGENT_STEPS), decision.thought);
-      }
+      const cleanUiLabel = decision.uiStatus || SP_COPY.apply.statusLabelFromActions(decision.actions);
+      progress.setProgress(SP_COPY.apply.agentRunningTitle(step, MAX_AGENT_STEPS), cleanUiLabel);
 
       if (stepPayload.alreadyApplied || decision.status === 'skip') {
         await refundUnusedReservation({
@@ -293,6 +303,28 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         continue;
       }
 
+      if (decision.status === 'ready_to_submit') {
+        progress.setProgress(SP_COPY.apply.confirmSubmitTitle, SP_COPY.apply.confirmSubmitBody);
+        const choice = await promptConfirmSubmit({
+          title: lastJobMeta.title,
+          summary: SP_COPY.apply.confirmSubmitBody
+        });
+        if (choice === 'cancel' || isAborted()) {
+          await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'user_cancelled_confirm' });
+          progress.finish(SP_COPY.apply.agentStoppedTitle, SP_COPY.apply.agentStoppedBody, 'warn');
+          return { status: 'stopped' };
+        }
+        userConfirmedSubmit = true;
+        const pendingSubmitActions = Array.isArray(decision.actions) ? decision.actions : [];
+        if (pendingSubmitActions.length) {
+          await agentActOnTab(tabId, pendingSubmitActions, obs.refs);
+          history.push({ step, thought: 'Usuario confirmo envio final', actions: pendingSubmitActions });
+          continue;
+        }
+        step -= 1;
+        continue;
+      }
+
       if (decision.status === 'ask_user' && decision.questionForUser) {
         const reply = await promptAgentUserInput(decision.questionForUser);
         if (reply.action === 'skip' || stoppedLocally || signal?.aborted || state.abortBatch) {
@@ -301,6 +333,10 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
           return { status: 'skipped' };
         }
         userResponse = reply.value;
+        pendingLearnedFact = {
+          question: decision.questionForUser.question || '',
+          answer: reply.value
+        };
         history.push({
           step,
           questionAsked: decision.questionForUser.question,
@@ -315,9 +351,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         stallCount += 1;
         if (stallCount >= 2) {
           await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'agent_no_actions_stall' });
-          const refCount = Object.keys(obs?.refs || {}).length;
-          const diag = `${decision.thought || SP_COPY.apply.agentMaxStepsBody} [refs=${refCount}]`;
-          progress.finish(SP_COPY.apply.agentMaxStepsTitle, diag, 'warn');
+          progress.finish(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
           return { status: 'stalled' };
         }
         history.push({ step, thought: decision.thought, note: 'Sin acciones disponibles, reobservando' });
@@ -330,7 +364,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         repeatSigCount += 1;
         if (repeatSigCount >= 2) {
           await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'agent_repeated_action_loop' });
-          progress.finish(SP_COPY.apply.agentMaxStepsTitle, decision.thought || SP_COPY.apply.agentMaxStepsBody, 'warn');
+          progress.finish(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
           return { status: 'stalled' };
         }
         dispatchActions = actions.map((a) => (a.op === 'click' ? { ...a, forceJsClick: true } : a));
@@ -365,7 +399,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
 
       if (stallCount >= 3) {
         await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'agent_stalled_no_change' });
-        progress.finish(SP_COPY.apply.agentMaxStepsTitle, decision.thought || SP_COPY.apply.agentMaxStepsBody, 'warn');
+        progress.finish(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
         return { status: 'stalled' };
       }
     }

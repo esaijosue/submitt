@@ -77,7 +77,9 @@
           extras = scanned?.extras || [];
           selectOptionsByCenter = scanned?.selectOptionsByCenter || [];
         }
-        somOverlay.paintSomBoxes([...baseBoxes, ...extras]);
+        if (msg.paint !== false) {
+          somOverlay.paintSomBoxes([...baseBoxes, ...extras]);
+        }
         sendResponse({ ok: true, extras, selectOptionsByCenter });
         return;
       }

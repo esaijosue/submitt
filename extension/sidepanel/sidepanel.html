@@ -92,6 +92,7 @@
         </label>
 
         <p id="cvStatus" class="status-banner hidden"></p>
+        <button id="syncPortalOnboardingBtn" type="button" class="btn btn-secondary full save-btn-offset">Importar datos del portal abierto</button>
         <button id="cancelOnboardingBtn" type="button" class="btn btn-ghost full hidden">Volver</button>
       </section>
     </main>
@@ -111,6 +112,7 @@
           </div>
           <div class="row cv-mini-actions">
             <button id="spViewPdfBtn" class="btn btn-secondary btn-sm hidden">Ver PDF</button>
+            <button id="syncPortalSettingsBtn" type="button" class="btn btn-ghost btn-sm">Sincronizar portal</button>
             <button id="reuploadCvBtn" class="btn btn-ghost btn-sm">Cambiar</button>
           </div>
         </div>
@@ -185,6 +187,11 @@
           <div id="matchBadge" class="match-badge hidden">--%</div>
         </div>
 
+        <label class="check-row">
+          <input type="checkbox" id="batchAutoSendCheck" />
+          <span>Enviar directo sin confirmar al final</span>
+        </label>
+
         <button id="applyCurrentBtn" class="btn btn-primary full hidden">Postular a este aviso</button>
         <div id="runControlsRow" class="run-controls hidden">
           <button id="pauseRunBtn" type="button" class="btn btn-secondary flex-1">Pausar</button>
@@ -201,10 +208,6 @@
           <button id="stopRunBtn" class="btn btn-ghost btn-sm hidden">Detener</button>
         </div>
         <p id="batchSub" class="muted small">Evalúa cada oferta con tu CV y llena el formulario por ti.</p>
-        <label class="check-row">
-          <input type="checkbox" id="batchAutoSendCheck" />
-          <span>Enviar sin confirmar si no faltan datos y cumple tu Match</span>
-        </label>
         <button id="runListBtn" class="btn btn-secondary full">Postular a la lista</button>
       </section>
 

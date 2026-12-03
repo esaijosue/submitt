@@ -3,7 +3,7 @@ import { httpError } from '../http/errors.js';
 import { corsHeadersFor, readJsonBody, sendJson } from '../http/response.js';
 import { getAuthUser } from '../auth/jwt.js';
 import { extractTextFromPdfBase64 } from '../pdf-parser.js';
-import { parseCvWithGateway } from '../llm-gateway.js';
+import { mergeProfileWithPortalGateway, parseCvWithGateway } from '../llm-gateway.js';
 import { buildDefaultPreferences } from '../db/defaults.js';
 
 function sanitizeStringArray(raw, { lowercase = false, maxItems = 60 } = {}) {
@@ -25,14 +25,26 @@ function sanitizeOptionalNumber(raw, { min = 0, max = 1_000_000 } = {}) {
 function sanitizeProfilePatch(existing, patch) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return existing;
   const next = { ...existing };
-  if ('fullName' in patch) next.fullName = String(patch.fullName || '').trim().slice(0, 140);
-  if ('headline' in patch) next.headline = String(patch.headline || '').trim().slice(0, 160);
-  if ('location' in patch) next.location = String(patch.location || '').trim().slice(0, 120);
-  if ('yearsExperience' in patch) {
-    next.yearsExperience = sanitizeOptionalNumber(patch.yearsExperience, { min: 0, max: 70 });
+  if ('fullName' in patch && patch.fullName) next.fullName = String(patch.fullName).trim().slice(0, 140);
+  if ('headline' in patch && patch.headline) next.headline = String(patch.headline).trim().slice(0, 160);
+  if ('phone' in patch && patch.phone) next.phone = String(patch.phone).trim().slice(0, 40);
+  if ('location' in patch && patch.location) next.location = String(patch.location).trim().slice(0, 120);
+  if ('district' in patch && patch.district) next.district = String(patch.district).trim().slice(0, 120);
+  if ('driverLicense' in patch && patch.driverLicense) {
+    next.driverLicense = String(patch.driverLicense).trim().slice(0, 40);
   }
-  const skills = sanitizeStringArray(patch.skills);
-  if (skills !== undefined) next.skills = skills;
+  if ('education' in patch && patch.education) next.education = String(patch.education).trim().slice(0, 420);
+  if ('recentExperience' in patch && patch.recentExperience) next.recentExperience = String(patch.recentExperience).trim().slice(0, 650);
+  if ('yearsExperience' in patch && patch.yearsExperience !== null && patch.yearsExperience !== undefined) {
+    const val = sanitizeOptionalNumber(patch.yearsExperience, { min: 0, max: 70 });
+    if (val !== null) next.yearsExperience = val;
+  }
+  for (const [key, limit] of [['skills', 35], ['certifications', 20], ['keyFacts', 10], ['languages', 8]]) {
+    const list = sanitizeStringArray(patch[key], { maxItems: limit });
+    if (list && list.length) {
+      next[key] = [...new Set([...(existing[key] || []), ...list])].slice(0, limit);
+    }
+  }
   return next;
 }
 
@@ -55,6 +67,8 @@ function sanitizePrefsPatch(existing, patch) {
   if (excluded !== undefined) next.excludedKeywords = excluded;
   const required = sanitizeStringArray(patch.requiredKeywords, { lowercase: true, maxItems: 40 });
   if (required !== undefined) next.requiredKeywords = required;
+  const learnedFacts = sanitizeStringArray(patch.learnedFacts, { maxItems: 15 });
+  if (learnedFacts !== undefined) next.learnedFacts = learnedFacts;
   return next;
 }
 
@@ -107,8 +121,11 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, cv
 
     const prev = await repo.getProfile(user.id);
     const preferences = prev?.preferences || buildDefaultPreferences(config);
-    if (!preferences.district && profile.location) {
-      preferences.district = profile.location;
+    if (!preferences.district && (profile.district || profile.location)) {
+      preferences.district = profile.district || profile.location;
+    }
+    if (!preferences.driverLicense && profile.driverLicense) {
+      preferences.driverLicense = profile.driverLicense;
     }
 
     const saved = await repo.upsertProfile(user.id, {
@@ -176,6 +193,61 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, cv
     sendJson(req, res, 200, {
       profile: saved.structured,
       preferences: saved.preferences
+    }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/profile/merge-portal') {
+    const user = await getAuthUser(req, repo, config.jwtSecret);
+    if (!user) throw httpError.unauthorized();
+
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const portalText = String(body.portalText || '').trim();
+    const portalName = String(body.portalName || 'portal').trim().slice(0, 60);
+    if (portalText.length < 25) {
+      throw httpError.badRequest(MESSAGES.apply.readError || 'No hay suficiente texto de perfil en la pestaña actual.');
+    }
+
+    const existing = (await repo.getProfile(user.id)) || {
+      fileName: MESSAGES.profile.manualFileName,
+      extractionMethod: 'portal_sync',
+      rawText: '',
+      pdfBase64: '',
+      structured: {},
+      preferences: buildDefaultPreferences(config)
+    };
+
+    const settings = await repo.getSettings();
+    const { profilePatch, preferencesPatch, usage } = await mergeProfileWithPortalGateway({
+      existingProfile: existing.structured || {},
+      existingPrefs: existing.preferences || {},
+      portalName,
+      portalText,
+      llmConfig: settings.llm,
+      runtimeConfig: config
+    });
+
+    const nextStructured = sanitizeProfilePatch(existing.structured || {}, profilePatch);
+    const prefUpdate = {
+      ...(preferencesPatch.district && !existing.preferences?.district ? { district: preferencesPatch.district } : {}),
+      ...(preferencesPatch.driverLicense && !existing.preferences?.driverLicense ? { driverLicense: preferencesPatch.driverLicense } : {}),
+      ...(preferencesPatch.expectedSalaryPen && !existing.preferences?.expectedSalaryPen ? { expectedSalaryPen: preferencesPatch.expectedSalaryPen } : {})
+    };
+    const nextPrefs = sanitizePrefsPatch(existing.preferences || buildDefaultPreferences(config), prefUpdate);
+
+    const saved = await repo.upsertProfile(user.id, {
+      fileName: existing.fileName || `${portalName}-perfil`,
+      extractionMethod: existing.extractionMethod || 'portal_sync',
+      rawText: existing.rawText || portalText.slice(0, 8000),
+      pdfBase64: existing.pdfBase64 || '',
+      structured: nextStructured,
+      preferences: nextPrefs
+    });
+
+    sendJson(req, res, 200, {
+      profile: saved.structured,
+      preferences: saved.preferences,
+      usage
     }, config);
     return true;
   }

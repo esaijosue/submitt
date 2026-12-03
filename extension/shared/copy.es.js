@@ -106,8 +106,21 @@ export const SP_COPY = {
     visionQuestionFallback: 'Pregunta detectada en pantalla',
     agentBtn: 'Postular a este aviso',
     agentBatchBtn: 'Postular a la lista',
-    agentRunningTitle: (step, max) => `Ejecutando · Paso ${step}/${max}`,
-    agentStartingBody: 'Leyendo elementos y botones de la pantalla…',
+    agentRunningTitle: (step, max) => `Postulando · Paso ${step}/${max}`,
+    agentStartingBody: 'Preparando formulario de postulación…',
+    statusLabelFromActions: (actions = []) => {
+      if (!Array.isArray(actions) || !actions.length) return 'Analizando el formulario…';
+      if (actions.some((a) => a.op === 'type' || a.op === 'select')) return 'Completando preguntas…';
+      if (actions.some((a) => a.op === 'scroll')) return 'Revisando más campos…';
+      return 'Avanzando al siguiente paso…';
+    },
+    confirmSubmitTitle: 'Revisa antes de enviar',
+    confirmSubmitBody: 'Las preguntas ya fueron completadas en el portal. Verifica tus respuestas y confirma el envío.',
+    confirmSubmitBtn: 'Confirmar y enviar',
+    syncPortalBtn: 'Importar datos del portal',
+    syncPortalRunning: 'Sincronizando perfil del portal…',
+    syncPortalDone: 'Perfil actualizado con los datos del portal.',
+    syncPortalNeedPage: 'Abre tu currículum/perfil dentro de Computrabajo o Bumeran en esta ventana y vuelve a pulsar Importar.',
     agentAskTitle: 'Falta un dato para responder',
     agentAskContinueBtn: 'Continuar',
     agentBlockedTitle: 'Intervención manual requerida',

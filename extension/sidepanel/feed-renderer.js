@@ -174,6 +174,34 @@ export function promptAgentBlocked({ reason }) {
   });
 }
 
+export function promptConfirmSubmit({ summary = '', title = '' }) {
+  return new Promise((resolve) => {
+    clearTransientCards();
+    const card = document.createElement('div');
+    card.className = 'step-card warn';
+    card.dataset.transient = '1';
+    card.innerHTML = `
+      <div class="step-head"><span>${escapeHtml(SP_COPY.apply.confirmSubmitTitle)}</span></div>
+      <p class="small">${escapeHtml(summary || title || SP_COPY.apply.confirmSubmitBody)}</p>
+      <div class="row top-gap">
+        <button type="button" class="btn btn-primary flex-1 agent-confirm-send-btn">${SP_COPY.apply.confirmSubmitBtn}</button>
+        <button type="button" class="btn btn-ghost agent-confirm-cancel-btn">${SP_COPY.apply.agentCancelBtn}</button>
+      </div>
+    `;
+
+    card.querySelector('.agent-confirm-send-btn').addEventListener('click', () => {
+      card.remove();
+      resolve('confirm');
+    });
+    card.querySelector('.agent-confirm-cancel-btn').addEventListener('click', () => {
+      card.remove();
+      resolve('cancel');
+    });
+
+    els.feedContainer.prepend(card);
+  });
+}
+
 export function appendNextPageCard({ onContinue }) {
   const card = document.createElement('div');
   card.className = 'step-card';

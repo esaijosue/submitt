@@ -37,6 +37,39 @@ export function buildPrepareCacheKey({ userId, jobUrl, fields, extraInstruction,
     .digest('hex');
 }
 
+function learnFactIntoPreferences(prefs = {}, learnedFact) {
+  if (!learnedFact || typeof learnedFact !== 'object') return null;
+  const q = String(learnedFact.question || '').trim().slice(0, 120);
+  const ans = String(learnedFact.answer || '').trim().slice(0, 180);
+  if (!q || !ans) return null;
+
+  const next = { ...prefs };
+  let changed = false;
+
+  if (/(sueldo|salario|pretensi[oó]n|remuneraci[oó]n|expectativa)/i.test(q)) {
+    const digits = ans.replace(/[^\d]/g, '');
+    const num = Number(digits);
+    if (Number.isFinite(num) && num >= 300 && num <= 500_000 && next.expectedSalaryPen !== num) {
+      next.expectedSalaryPen = num;
+      changed = true;
+    }
+  } else if (/(licencia|brevete|conducir)/i.test(q)) {
+    next.driverLicense = ans.slice(0, 40);
+    changed = true;
+  } else if (/(distrito|ciudad|reside|vives|ubicaci[oó]n)/i.test(q) && !next.district) {
+    next.district = ans.slice(0, 120);
+    changed = true;
+  } else {
+    const entry = `${q.replace(/\?+$/, '')}: ${ans}`.slice(0, 180);
+    const list = Array.isArray(next.learnedFacts) ? next.learnedFacts.filter((x) => !x.startsWith(q.slice(0, 28))) : [];
+    list.push(entry);
+    next.learnedFacts = list.slice(-15);
+    changed = true;
+  }
+
+  return changed ? next : null;
+}
+
 function sanitizeUsage(rawUsage) {
   const src = rawUsage && typeof rawUsage === 'object' ? rawUsage : {};
   const toSafeNonNegInt = (v) => {
@@ -289,6 +322,21 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
       }
     }
 
+    if (body.learnedFact) {
+      const updatedPrefs = learnFactIntoPreferences(profileEntry.preferences, body.learnedFact);
+      if (updatedPrefs) {
+        profileEntry.preferences = updatedPrefs;
+        await repo.upsertProfile(user.id, {
+          fileName: profileEntry.fileName,
+          extractionMethod: profileEntry.extractionMethod,
+          rawText: profileEntry.rawText,
+          pdfBase64: profileEntry.pdfBase64 || '',
+          structured: profileEntry.structured,
+          preferences: updatedPrefs
+        });
+      }
+    }
+
     const payload = await runWithReservedCredit({
       repo,
       user,
@@ -302,10 +350,15 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
           history: Array.isArray(body.history) ? body.history.slice(-6) : [],
           userResponse: String(body.userResponse || '').slice(0, 500),
           strictMatch: Boolean(body.strictMatch),
+          reviewBeforeSubmit: Boolean(body.reviewBeforeSubmit),
+          userConfirmedSubmit: Boolean(body.userConfirmedSubmit),
           llmConfig: settings.llm,
           runtimeConfig: config
         })
     });
+    if (body.learnedFact) {
+      payload.updatedPreferences = profileEntry.preferences;
+    }
 
     try {
       const tracePath = path.join(config.dataDir, 'agent-trace.jsonl');

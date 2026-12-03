@@ -581,6 +581,40 @@ try {
   assert.equal(secondSplitOffer.status, 200);
   assert.equal(secondSplitOffer.data.alreadyApplied, undefined);
 
+  // Confirm-before-send + automatic learnedFact persistence + portal merge endpoint
+  const confirmStep = await req('/api/agent/step', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      jobUrl: 'https://www.bumeran.com.pe/empleos/confirm-test-2026.html',
+      reviewBeforeSubmit: true,
+      learnedFact: { question: '¿Cuentas con licencia de conducir?', answer: 'A2B' },
+      observation: {
+        url: 'https://www.bumeran.com.pe/empleos/confirm-test-2026.html',
+        title: 'Supervisor HSE',
+        imageBase64: tinyJpegBase64,
+        outlineText: 'heading "Supervisor HSE"\n[8] button "Enviar postulación"',
+        refs: { 8: { ref: 8, role: 'button', name: 'Enviar postulación' } },
+        digest: { url: 'https://www.bumeran.com.pe/empleos/confirm-test-2026.html', heading: 'Supervisor HSE' }
+      }
+    })
+  });
+  assert.equal(confirmStep.status, 200);
+  assert.equal(confirmStep.data.result.status, 'ready_to_submit');
+  assert.equal(confirmStep.data.updatedPreferences?.driverLicense, 'A2B');
+  assert.ok(confirmStep.data.result.uiStatus);
+
+  const mergedPortal = await req('/api/profile/merge-portal', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      portalName: 'computrabajo',
+      portalText: 'Carlos Medina. Ingeniero Industrial en Surco, Lima. Teléfono 999888777. Certificado MATPEL y ISO 9001. 5 años experiencia.'
+    })
+  });
+  assert.equal(mergedPortal.status, 200);
+  assert.ok(mergedPortal.data.profile);
+
   const overview = await req('/api/admin/overview', {
     headers: { Authorization: `Bearer ${adminToken}` }
   });

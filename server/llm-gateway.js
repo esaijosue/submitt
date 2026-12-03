@@ -175,7 +175,7 @@ const PROVIDER_HANDLERS = {
       responseMimeType: 'application/json'
     };
     if (/^gemini-3/i.test(model)) {
-      generationConfig.thinkingConfig = { thinkingLevel: imageBase64 ? 'low' : 'minimal' };
+      generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
     }
 
     const data = await postJsonWithTimeout(
@@ -506,18 +506,27 @@ function answerFormHeuristic(profile, prefs, job, fields) {
 
 function normalizeParsedProfile(raw) {
   const data = raw && typeof raw === 'object' ? raw : {};
+  const uniqueList = (arr, limit) => (
+    Array.isArray(arr)
+      ? [...new Set(arr.map((x) => String(x || '').trim()).filter(Boolean))].slice(0, limit)
+      : []
+  );
   return {
-    fullName: String(data.fullName || ''),
-    email: String(data.email || ''),
-    phone: String(data.phone || ''),
-    location: String(data.location || ''),
-    headline: String(data.headline || ''),
+    fullName: String(data.fullName || '').slice(0, 140),
+    email: String(data.email || '').slice(0, 140),
+    phone: String(data.phone || '').slice(0, 40),
+    location: String(data.location || '').slice(0, 120),
+    district: String(data.district || '').slice(0, 120),
+    driverLicense: data.driverLicense ? String(data.driverLicense).trim().slice(0, 40) : null,
+    headline: String(data.headline || '').slice(0, 160),
     yearsExperience: Number.isFinite(Number(data.yearsExperience)) ? Number(data.yearsExperience) : null,
-    skills: Array.isArray(data.skills) ? data.skills.map(String) : [],
-    languages: Array.isArray(data.languages) ? data.languages.map(String) : [],
+    skills: uniqueList(data.skills, 35),
+    certifications: uniqueList(data.certifications, 20),
+    languages: uniqueList(data.languages, 8),
+    keyFacts: uniqueList(data.keyFacts, 10),
     summary: String(data.summary || '').slice(0, 420),
-    education: String(data.education || ''),
-    recentExperience: String(data.recentExperience || '')
+    education: String(data.education || '').slice(0, 420),
+    recentExperience: String(data.recentExperience || '').slice(0, 650)
   };
 }
 
@@ -611,7 +620,7 @@ export function normalizeVisionResult(raw, elements = [], profile = {}, prefs = 
   };
 }
 
-const AGENT_STATUSES = ['continue', 'ask_user', 'blocked', 'skip', 'done'];
+const AGENT_STATUSES = ['continue', 'ready_to_submit', 'ask_user', 'blocked', 'skip', 'done'];
 const AGENT_OPS = ['click', 'type', 'select', 'scroll', 'key', 'wait'];
 
 export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {}) {
@@ -665,6 +674,7 @@ export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {})
 
   return {
     status,
+    uiStatus: String(data.uiStatus || '').trim().slice(0, 70),
     job: {
       title: String(rawJob.title || job?.title || '').slice(0, 140),
       company: String(rawJob.company || job?.company || '').slice(0, 100),
@@ -686,6 +696,37 @@ export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {})
   };
 }
 
+export async function mergeProfileWithPortalGateway({ existingProfile = {}, existingPrefs = {}, portalName = '', portalText = '', llmConfig, runtimeConfig }) {
+  const provider = llmConfig.provider || 'openrouter';
+  assertValidProvider(provider, runtimeConfig);
+  const cleanText = String(portalText || '').trim();
+  if (!cleanText) return { profilePatch: {}, preferencesPatch: {}, usage: null };
+
+  if (provider === 'local_heuristic') {
+    const parsed = parseCvHeuristic(cleanText);
+    return {
+      profilePatch: parsed,
+      preferencesPatch: parsed.location ? { district: existingPrefs.district || parsed.location } : {},
+      usage: { provider: 'local_heuristic', model: 'local_heuristic', inputTokens: 0, outputTokens: 0, costUsd: 0 }
+    };
+  }
+
+  const res = await callProvider({
+    llmConfig,
+    systemPrompt: MESSAGES.llm.mergePortalSystemPrompt,
+    userPrompt: MESSAGES.llm.mergePortalPrompt(existingProfile, portalName, cleanText),
+    maxOutputTokens: 900,
+    runtimeConfig
+  });
+  const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
+  const p = res.parsed && typeof res.parsed === 'object' ? res.parsed : {};
+  return {
+    profilePatch: p.profilePatch && typeof p.profilePatch === 'object' ? p.profilePatch : {},
+    preferencesPatch: p.preferencesPatch && typeof p.preferencesPatch === 'object' ? p.preferencesPatch : {},
+    usage: { ...res, costUsd }
+  };
+}
+
 export async function parseCvWithGateway({ rawText, pdfBase64, llmConfig, runtimeConfig }) {
   const provider = llmConfig.provider || 'openrouter';
   assertValidProvider(provider, runtimeConfig);
@@ -698,7 +739,7 @@ export async function parseCvWithGateway({ rawText, pdfBase64, llmConfig, runtim
   }
 
   const userPrompt = rawText
-    ? MESSAGES.llm.cvPromptWithText(rawText.slice(0, 9000))
+    ? MESSAGES.llm.cvPromptWithText(rawText.slice(0, 12000))
     : MESSAGES.llm.cvPromptAttachment;
 
   const res = await callProvider({
@@ -749,17 +790,20 @@ export function buildDistilledJobSpec(job = {}) {
 function buildCompactPromptsInput(profile, prefs, normalizedJob, llmConfig) {
   const compactProfile = {
     nombre: profile.fullName,
-    ubicacion: prefs.district || profile.location,
+    ubicacion: prefs.district || profile.district || profile.location,
     titular: profile.headline,
     aniosExperiencia: profile.yearsExperience,
-    habilidades: (profile.skills || []).slice(0, 15),
+    habilidades: (profile.skills || []).slice(0, 25),
+    certificaciones: (profile.certifications || []).slice(0, 12),
+    datosClave: (profile.keyFacts || []).slice(0, 8),
     idiomas: profile.languages || [],
     resumen: profile.summary,
     experienciaReciente: profile.recentExperience,
     educacion: profile.education,
     pretensionSalarialPen: prefs.expectedSalaryPen || null,
     disponibilidad: prefs.availability || 'Inmediata',
-    licenciaConducir: prefs.driverLicense || null
+    licenciaConducir: prefs.driverLicense || profile.driverLicense || null,
+    datosAprendidos: (prefs.learnedFacts || []).slice(-12)
   };
 
   const compactJob = {
@@ -879,6 +923,8 @@ export async function agentStepWithGateway({
   history = [],
   userResponse = '',
   strictMatch = false,
+  reviewBeforeSubmit = false,
+  userConfirmedSubmit = false,
   llmConfig,
   runtimeConfig
 }) {
@@ -896,9 +942,13 @@ export async function agentStepWithGateway({
     const refList = Object.values(refs);
     const textbox = refList.find((r) => r.role === 'textbox' && !r.value);
     const applyBtn = refList.find((r) => r.role === 'button' && /(postular|enviar)/i.test(r.name || ''));
+    const nextStatus = observation?.digest?.hasCaptcha
+      ? 'blocked'
+      : (textbox ? 'ask_user' : (applyBtn ? (reviewBeforeSubmit && !userConfirmedSubmit ? 'ready_to_submit' : 'continue') : 'done'));
     return {
       result: normalizeAgentStepResult({
-        status: observation?.digest?.hasCaptcha ? 'blocked' : (textbox ? 'ask_user' : (applyBtn ? 'continue' : 'done')),
+        status: nextStatus,
+        uiStatus: nextStatus === 'ready_to_submit' ? 'Listo para revisar y enviar' : 'Procesando aviso',
         thought: 'Modo heurístico local.',
         actions: !textbox && applyBtn ? [{ op: 'click', ref: applyBtn.ref }] : [],
         questionForUser: textbox ? { question: textbox.placeholder || textbox.name || 'Pregunta del portal', reason: 'Modo local', suggestedValue: '' } : null,
@@ -911,13 +961,15 @@ export async function agentStepWithGateway({
   const { compactProfile } = buildCompactPromptsInput(profile, prefs, syntheticJob, llmConfig);
   const compactPrefs = {
     pretensionSalarialMinimaPen: prefs?.expectedSalaryPen || null,
-    ciudad: prefs?.district || profile.location || '',
+    ciudad: prefs?.district || profile.district || profile.location || '',
     disponibilidad: prefs?.availability || 'Inmediata',
-    licenciaConducir: prefs?.driverLicense || null,
+    licenciaConducir: prefs?.driverLicense || profile.driverLicense || null,
     matchMinimo: Number(prefs?.minMatchScore ?? 55),
     palabrasRequeridas: prefs?.requiredKeywords || [],
     palabrasExcluidas: prefs?.excludedKeywords || [],
-    evaluacionEstricta: Boolean(strictMatch)
+    evaluacionEstricta: Boolean(strictMatch),
+    confirmarAntesDeEnviar: Boolean(reviewBeforeSubmit),
+    envioConfirmadoPorUsuario: Boolean(userConfirmedSubmit)
   };
 
   const userPrompt = JSON.stringify({
@@ -939,9 +991,11 @@ export async function agentStepWithGateway({
       name: r.name || undefined,
       placeholder: r.placeholder || undefined,
       value: r.value || undefined,
+      x: r.x || undefined,
+      y: r.y || undefined,
       options: Array.isArray(r.options) && r.options.length ? r.options : undefined
     })),
-    arbolAX: String(observation?.outlineText || '').slice(0, 6800)
+    arbolAX: String(observation?.outlineText || '').slice(0, 7200)
   });
 
   const res = await callProvider({

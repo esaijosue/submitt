@@ -247,12 +247,14 @@ export async function observeTab(tabId, sendToTabSafe) {
         if (r.name) parts.push(`"${r.name}"`);
         if (r.placeholder && r.placeholder !== r.name) parts.push(`placeholder="${r.placeholder}"`);
         if (r.value) parts.push(`val="${r.value}"`);
+        parts.push(`@(${r.x},${r.y})`);
         renderedLines.push(parts.join(' '));
       }
     }
 
     const scanRes = await sendToTabSafe(tabId, {
       type: MSG_TYPES.paintSom,
+      paint: false,
       boxes,
       scanExtras: true,
       nextRef: Object.keys(refsMap).length + 1
@@ -284,7 +286,7 @@ export async function observeTab(tabId, sendToTabSafe) {
         const extraPh = ex.placeholder && ex.placeholder !== ex.name ? ` placeholder="${ex.placeholder}"` : '';
         const extraVal = ex.value ? ` val="${ex.value}"` : '';
         const extraOpts = Array.isArray(ex.options) && ex.options.length ? ` options=${JSON.stringify(ex.options)}` : '';
-        extraParts.push(`[${ex.ref}] ${ex.role} ${extraLabel}${extraPh}${extraVal}${extraOpts}`.trim());
+        extraParts.push(`[${ex.ref}] ${ex.role} ${extraLabel}${extraPh}${extraVal}${extraOpts} @(${ex.x},${ex.y})`.trim());
       }
       if (extraParts.length) {
         extraLines = `\n--- Controles adicionales en pantalla ---\n${extraParts.join('\n')}`;
@@ -293,14 +295,11 @@ export async function observeTab(tabId, sendToTabSafe) {
 
     let imageBase64 = '';
     try {
-      await sleep(50);
-      const shot = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 70 });
+      const shot = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 55 });
       imageBase64 = shot?.data || '';
     } catch {
-      const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 70 }).catch(() => '');
+      const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 55 }).catch(() => '');
       imageBase64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
-    } finally {
-      await sendToTabSafe(tabId, { type: MSG_TYPES.clearSom }).catch(() => {});
     }
 
     const axTextJoined = renderedLines.join('\n');

@@ -28,6 +28,7 @@ export const ENDPOINTS = {
   me: '/api/auth/me',
   profile: '/api/profile',
   profileCv: '/api/profile/cv',
+  profileMergePortal: '/api/profile/merge-portal',
   applyPrepare: '/api/apply/prepare',
   applyVisionStep: '/api/apply/vision-step',
   agentStep: '/api/agent/step',

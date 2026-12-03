@@ -62,6 +62,8 @@ export const els = {
   prefExcluded: document.getElementById('prefExcluded'),
   savePrefsBtn: document.getElementById('savePrefsBtn'),
   reuploadCvBtn: document.getElementById('reuploadCvBtn'),
+  syncPortalOnboardingBtn: document.getElementById('syncPortalOnboardingBtn'),
+  syncPortalSettingsBtn: document.getElementById('syncPortalSettingsBtn'),
   spCvFileName: document.getElementById('spCvFileName'),
   spCvSummary: document.getElementById('spCvSummary'),
   spViewPdfBtn: document.getElementById('spViewPdfBtn'),

@@ -8,7 +8,7 @@ import {
 import { SP_COPY } from '../shared/copy.es.js';
 import { ApiError, apiFetch } from '../shared/api.js';
 import { escapeHtml, readFileAsBase64, validatePdfFile } from '../shared/dom-utils.js';
-import { els, resetSessionState, showView, state } from './state.js';
+import { els, resetSessionState, sendTabCommand, showView, state } from './state.js';
 import { appendFeedCard } from './feed-renderer.js';
 
 function hydratePrefsUI() {
@@ -194,6 +194,53 @@ export function createSessionController({ onRefreshTabState }) {
     els.closeSettingsBtn.addEventListener('click', () => showView('workspace'));
     els.reuploadCvBtn.addEventListener('click', () => showView('onboarding'));
     els.cancelOnboardingBtn?.addEventListener('click', () => showView('workspace'));
+
+    async function handlePortalProfileSync(statusBanner) {
+      const targetTab = state.activeTab?.id ? state.activeTab : (await chrome.tabs.query({ active: true, currentWindow: true }))?.[0];
+      const url = targetTab?.url || '';
+      const portalName = /computrabajo/i.test(url) ? 'computrabajo' : (/bumeran/i.test(url) ? 'bumeran' : '');
+      if (!targetTab?.id || !portalName) {
+        if (statusBanner) {
+          statusBanner.textContent = SP_COPY.apply.syncPortalNeedPage;
+          statusBanner.className = 'status-banner err';
+          statusBanner.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (statusBanner) {
+        statusBanner.textContent = SP_COPY.apply.syncPortalRunning;
+        statusBanner.className = 'status-banner loading';
+        statusBanner.classList.remove('hidden');
+      }
+      try {
+        const snap = await sendTabCommand(targetTab.id, { type: MSG_TYPES.getPageSnapshot });
+        const portalText = `${snap?.digest?.title || ''}\n${snap?.digest?.textDigest || ''}`.trim();
+        const res = await apiFetch(state.apiBase, state.token, ENDPOINTS.profileMergePortal, {
+          method: 'POST',
+          body: JSON.stringify({ portalName, portalText })
+        });
+        state.profile = res.profile;
+        state.preferences = res.preferences;
+        hydratePrefsUI();
+        if (statusBanner) {
+          statusBanner.textContent = SP_COPY.apply.syncPortalDone;
+          statusBanner.className = 'status-banner ok';
+        }
+        setTimeout(() => {
+          showView('workspace');
+          onRefreshTabState();
+        }, 700);
+      } catch (err) {
+        if (statusBanner) {
+          statusBanner.textContent = err.message;
+          statusBanner.className = 'status-banner err';
+        }
+      }
+    }
+
+    els.syncPortalOnboardingBtn?.addEventListener('click', () => handlePortalProfileSync(els.cvStatus));
+    els.syncPortalSettingsBtn?.addEventListener('click', () => handlePortalProfileSync(els.prefsMsg));
 
     els.spLogoutBtn.addEventListener('click', performLogout);
     els.offlineLogoutBtn?.addEventListener('click', performLogout);
