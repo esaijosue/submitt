@@ -94,6 +94,8 @@ export const MESSAGES = {
       summaryDraftReason: 'Redactado desde tu resumen profesional',
       yearsExperienceText: (years) => `${years} años de experiencia`,
       practicalExperienceText: 'experiencia práctica',
+      salaryTipApprox: (gross, netApprox) =>
+        `Referencia planilla Perú: S/ ${gross} brutos equivale aprox. a S/ ${netApprox} netos tras descuentos (~13%).`,
       summaryAnswer: (expTxt, skillsTxt, jobTitle) =>
         `Cuento con ${expTxt}${skillsTxt ? ` en ${skillsTxt}` : ''}, alineada con lo que requieren para ${jobTitle || 'el puesto'}.`
     },
@@ -111,9 +113,9 @@ export const MESSAGES = {
       '1) Veracidad absoluta: nunca inventes anos de experiencia, licencias, certificaciones ni pretencion salarial si faltan en el perfil. Si falta el dato, devuelve value: null y needsUserInput: true.',
       '2) Redaccion humana y directa: escribe como un profesional peruano real. Prohibido usar muletillas de IA ("me apasiona profundamente", "sin duda", "no es solo X, es Y", "en un mundo cada vez mas", "entusiasmado por contribuir al exito"). Maximo 2 a 3 oraciones concretas en preguntas abiertas.',
       '3) Para campos select o radio, value debe coincidir exactamente con uno de los values de options.',
-      '4) Para campos number (ej. sueldo), devuelve solo digitos.',
+      '4) Para campos number o preguntas de sueldo / pretensión salarial / años de experiencia, devuelve únicamente dígitos enteros (ej. "3500", "4"), sin "S/", comas ni palabras, para evitar filtros automáticos de Computrabajo o Bumeran.',
       'Devuelve exclusivamente JSON valido con este esquema:',
-      '{"matchScore":0-100,"missingRequirements":["..."],"answers":[{"fieldId":"...","value":"..."|null,"needsUserInput":boolean,"reason":"breve"}]}'
+      '{"matchScore":0-100,"matchedKeywords":["..."],"missingRequirements":["..."],"answers":[{"fieldId":"...","value":"..."|null,"needsUserInput":boolean,"reason":"breve"}]}'
     ].join('\n')
   }
 };

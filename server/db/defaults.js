@@ -60,22 +60,24 @@ export function defaultPlans() {
   ];
 }
 
+export const DEFAULT_PORTAL_VERSION = 2;
+
 export function defaultPortalConfigs(now = new Date().toISOString()) {
   return {
     computrabajo: {
       portal: 'computrabajo',
       label: 'Computrabajo',
       enabled: true,
-      version: 1,
+      version: DEFAULT_PORTAL_VERSION,
       updatedAt: now,
       selectors: {
-        jobCards: 'article.box_offer, article[data-id], .box_offer',
+        jobCards: 'article.box_offer[data-offers-grid-offer-item-container], article.box_offer, article[data-id], .box_offer',
         jobCardLink: 'a.js-o-link, h2 a, a[href*="/ofertas-de-trabajo/"]',
-        jobTitle: 'h1, .title_offer, h1.fwB',
+        jobTitle: 'h1, [data-offers-grid-detail-container] p.title_offer, .title_offer, h1.fwB',
         companyName: '.fc_aux a, a.dIB.fs16, [data-company], .info_company a',
-        jobDescription: '.box_detail, .bWord, div[div-link="offer-description"]',
-        applyButton: 'a#btn_apply, button#btn_apply, a.b_primary[href*="postular"], button.b_primary, [data-testid="apply-button"], a[onclick*="postular"]',
-        submitButton: 'button[type="submit"], input[type="submit"], button.b_primary',
+        jobDescription: '[data-offers-grid-detail-container], .box_detail, .bWord, div[div-link="offer-description"]',
+        applyButton: '[data-apply-ac], [offer-detail-button], a#btn_apply, button#btn_apply, a.b_primary[href*="postular"], button.b_primary, [data-testid="apply-button"], a[onclick*="postular"]',
+        submitButton: '[data-apply-ac-kq], [form-apply-kq] [type="submit"], button[type="submit"], input[type="submit"], button.b_primary',
         captchaIndicators: '.cf-turnstile, iframe[src*="challenges.cloudflare.com"], iframe[src*="recaptcha"], #cf-wrapper'
       }
     },
@@ -83,21 +85,46 @@ export function defaultPortalConfigs(now = new Date().toISOString()) {
       portal: 'bumeran',
       label: 'Bumeran',
       enabled: true,
-      version: 1,
+      version: DEFAULT_PORTAL_VERSION,
       updatedAt: now,
       selectors: {
-        jobCards: '#listado-avisos > div, [data-testid="job-card"], a[href*="/empleos/"]',
-        jobCardLink: 'a[href*="/empleos/"]',
-        jobTitle: 'h1',
-        companyName: 'a[href*="/empresas/"], h2, [data-testid="company-name"]',
-        jobDescription: '#ficha-detalle, [data-testid="job-description"]',
-        applyButton: 'button[data-testid="apply-button"], button#postularme, button:not([disabled])',
+        jobCards: '#listado-avisos a[href*="/empleos/"], [data-testid="job-card"], a[href*="/empleos/"]',
+        jobCardLink: '#listado-avisos a[href*="/empleos/"], a[href*="/empleos/"]',
+        jobTitle: '#ficha-detalle h1, #section-detalle h1, h1',
+        companyName: '#ficha-detalle a[href*="/empresas/"], a[href*="/empresas/"], h2, [data-testid="company-name"]',
+        jobDescription: '#ficha-detalle, #section-detalle, #descripcion-aviso, [data-testid="job-description"]',
+        applyButton: '#section-postular-bar button, #pre-postular-bar button, button[data-testid="apply-button"], button#postularme',
         applyButtonTextMatch: ['postularme', 'postular', 'enviar postulación'],
-        submitButton: 'button[type="submit"]',
+        submitButton: 'button[form="form-preguntas"][type="submit"], #form-preguntas button[type="submit"], #section-postular-bar button, button[type="submit"]',
         captchaIndicators: '.cf-turnstile, iframe[src*="challenges.cloudflare.com"], iframe[src*="recaptcha"]'
       }
     }
   };
+}
+
+export function mergePortalConfigDefaults(existingMap = {}) {
+  const fresh = defaultPortalConfigs();
+  const merged = { ...(existingMap || {}) };
+  let changed = false;
+
+  for (const [key, defCfg] of Object.entries(fresh)) {
+    const cur = merged[key];
+    if (!cur) {
+      merged[key] = defCfg;
+      changed = true;
+      continue;
+    }
+    if (Number(cur.version || 1) < DEFAULT_PORTAL_VERSION) {
+      merged[key] = {
+        ...cur,
+        selectors: { ...cur.selectors, ...defCfg.selectors },
+        version: DEFAULT_PORTAL_VERSION,
+        updatedAt: new Date().toISOString()
+      };
+      changed = true;
+    }
+  }
+  return { merged, changed };
 }
 
 export function defaultSettings(config) {

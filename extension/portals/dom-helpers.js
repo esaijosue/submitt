@@ -1,9 +1,30 @@
 import { SP_COPY } from '../shared/copy.es.js';
 
-export const ALREADY_APPLIED_RE = /ya te postulaste|postulaci[oó]n enviada|postulaci[oó]n exitosa|ya est[aá]s postulado|ya te has postulado/i;
+export const ALREADY_APPLIED_RE = /ya te postulaste|postulaci[oó]n enviada|postulaci[oó]n exitosa|ya est[aá]s postulado|ya te has postulado|te has postulado a la oferta|aviso postulado/i;
+export const CLOSED_JOB_RE = /la empresa ya no recibe postulaciones|oferta (ha )?caducad[ao]|aviso finalizado|oferta cerrada|no est[aá] disponible/i;
 
 export function cleanText(text) {
   return String(text || '').replace(/\s+/g, ' ').trim();
+}
+
+export function getCookieValue(name) {
+  const escaped = String(name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${escaped}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+export function extractJobPostingJsonLd() {
+  for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+    try {
+      const parsed = JSON.parse(script.textContent || '{}');
+      const items = Array.isArray(parsed) ? parsed : [parsed];
+      const jobNode = items.find((item) => item && item['@type'] === 'JobPosting');
+      if (jobNode) return jobNode;
+    } catch {
+      // Ignorar JSON-LD malformado de terceros
+    }
+  }
+  return null;
 }
 
 export function isElementVisible(el) {

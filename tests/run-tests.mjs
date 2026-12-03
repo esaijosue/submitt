@@ -16,6 +16,8 @@ const { createAppServer } = await import('../server/server.js');
 const { timingSafeEqualHex } = await import('../server/auth/jwt.js');
 const { makePasswordHash, verifyPassword } = await import('../server/auth/password.js');
 const { buildPrepareCacheKey } = await import('../server/routes/apply.routes.js');
+const { sanitizeNumericFieldValue, buildSalaryTip } = await import('../server/llm-gateway.js');
+const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults } = await import('../server/db/defaults.js');
 const { escapeHtml } = await import('../extension/shared/dom-utils.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -66,6 +68,19 @@ assert.equal(await verifyPassword('otra', pwHash), false);
 assert.equal(await verifyPassword('clave1234', 'scrypt:malformed'), false);
 
 assert.equal(escapeHtml(`"a'b<c>&`), '&quot;a&#39;b&lt;c&gt;&amp;');
+assert.equal(sanitizeNumericFieldValue({ type: 'text', label: 'Pretensión salarial' }, 'S/ 4,500'), '4500');
+assert.equal(sanitizeNumericFieldValue({ type: 'text', label: 'Años de experiencia' }, '7 años'), '7');
+assert.equal(sanitizeNumericFieldValue({ type: 'textarea', label: 'Sobre ti' }, '7 años'), '7 años');
+assert.ok(buildSalaryTip({ expectedSalaryPen: 4000 }, [{ label: 'Sueldo pretendido' }])?.includes('3480'));
+
+const upgradedPortals = mergePortalConfigDefaults({
+  computrabajo: { portal: 'computrabajo', label: 'Computrabajo', enabled: false, version: 1, selectors: { jobCards: 'legacy' } }
+});
+assert.equal(upgradedPortals.changed, true);
+assert.equal(upgradedPortals.merged.computrabajo.version, DEFAULT_PORTAL_VERSION);
+assert.equal(upgradedPortals.merged.computrabajo.enabled, false);
+assert.ok(upgradedPortals.merged.computrabajo.selectors.applyButton.includes('[data-apply-ac]'));
+assert.ok(upgradedPortals.merged.bumeran.selectors.submitButton.includes('#form-preguntas'));
 
 const keyA = buildPrepareCacheKey({
   userId: 'u1',
@@ -219,6 +234,9 @@ try {
   assert.equal(prep.status, 200);
   assert.equal(prep.data.creditsBalance, 4);
   assert.ok(prep.data.result.matchScore >= 60);
+  assert.ok(Array.isArray(prep.data.result.matchedKeywords));
+  assert.ok(prep.data.result.matchedKeywords.length >= 1);
+  assert.ok(prep.data.result.salaryTip?.includes('3500'));
 
   const f1 = prep.data.result.answers.find((a) => a.fieldId === 'f1');
   const f2 = prep.data.result.answers.find((a) => a.fieldId === 'f2');

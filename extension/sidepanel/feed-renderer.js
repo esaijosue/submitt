@@ -1,4 +1,4 @@
-import { LIMITS, MSG_TYPES } from '../shared/constants.js';
+import { LIMITS, MSG_TYPES, PAGE_STATES } from '../shared/constants.js';
 import { SP_COPY } from '../shared/copy.es.js';
 import { escapeHtml } from '../shared/dom-utils.js';
 import { els, sendTabCommand } from './state.js';
@@ -15,22 +15,53 @@ export function appendFeedCard({ title, bodyHtml, tone = 'neutral' }) {
   return card;
 }
 
+export function appendNextPageCard({ onContinue }) {
+  const card = document.createElement('div');
+  card.className = 'step-card';
+  card.innerHTML = `
+    <div class="step-head"><span>${SP_COPY.batch.nextPageTitle}</span></div>
+    <p class="small">${SP_COPY.batch.nextPageBody}</p>
+    <div class="row top-gap">
+      <button class="btn btn-primary w-full next-page-btn">${SP_COPY.batch.nextPageBtn}</button>
+    </div>
+  `;
+  const btn = card.querySelector('.next-page-btn');
+  btn.addEventListener('click', () => {
+    btn.disabled = true;
+    card.remove();
+    onContinue?.();
+  });
+  els.feedContainer.prepend(card);
+  return card;
+}
+
 export function renderApprovalCard({
   tabId,
   portal,
   detail,
   matchScore,
-  missingRequirements,
+  matchedKeywords = [],
+  missingRequirements = [],
+  salaryTip = null,
   answers,
   usage,
   onLogApplication,
+  onNextStepForm,
   onResolved
 }) {
   const card = document.createElement('div');
   card.className = 'step-card';
 
+  const keywordsHtml = matchedKeywords.length
+    ? `<div class="kw-row">${matchedKeywords.map((kw) => `<span class="kw-chip">${escapeHtml(kw)}</span>`).join('')}</div>`
+    : '';
+
   const missingHtml = missingRequirements.length
     ? `<p class="small warn-text">${escapeHtml(SP_COPY.apply.missingLabel(missingRequirements))}</p>`
+    : '';
+
+  const salaryTipHtml = salaryTip
+    ? `<p class="salary-tip">${escapeHtml(salaryTip)}</p>`
     : '';
 
   const fieldsHtml = answers.length
@@ -54,7 +85,9 @@ export function renderApprovalCard({
       <span>${escapeHtml(SP_COPY.apply.confirmTitle(matchScore))}</span>
     </div>
     <p class="small"><strong>${escapeHtml(detail.title)}</strong></p>
+    ${keywordsHtml}
     ${missingHtml}
+    ${salaryTipHtml}
     <div>${fieldsHtml}</div>
     <div class="row top-gap">
       <button class="btn btn-primary flex-1 confirm-send-btn">${SP_COPY.apply.confirmSendBtn}</button>
@@ -92,6 +125,22 @@ export function renderApprovalCard({
       }));
       await sendTabCommand(tabId, portal, { type: MSG_TYPES.fillForm, answers: finalAnswers });
       const subRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.submitForm });
+      if (subRes.pageState === PAGE_STATES.LOGIN_REQUIRED) {
+        appendFeedCard({
+          title: SP_COPY.apply.loginRequiredTitle,
+          bodyHtml: `<p class="small">${SP_COPY.apply.loginRequiredBody}</p>`,
+          tone: 'warn'
+        });
+        onResolved?.('login_required');
+        card.remove();
+        return;
+      }
+      if (subRes.ok && subRes.pageState === PAGE_STATES.APPLY_FORM && onNextStepForm) {
+        card.className = 'step-card';
+        card.innerHTML = `<div class="step-head"><span>${SP_COPY.apply.nextStepQuestionsTitle}</span></div><p class="small">${SP_COPY.apply.nextStepQuestionsBody}</p>`;
+        await onNextStepForm();
+        return;
+      }
       if (subRes.ok) {
         await onLogApplication(portal, detail, matchScore, finalAnswers, 'applied', usage);
         card.className = 'step-card ok';

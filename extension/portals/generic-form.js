@@ -58,7 +58,10 @@ function findScopeRoot(preferredContainerSelectors = []) {
   return document.querySelector('main') || document.body;
 }
 
-export function extractSemanticFormFields(preferredContainerSelectors = [], { mutateDom = true } = {}) {
+export function extractSemanticFormFields(
+  preferredContainerSelectors = [],
+  { mutateDom = true, excludeElement = null, markPreApply = false } = {}
+) {
   const root = findScopeRoot(preferredContainerSelectors);
   const fields = [];
   const seenRadioKeys = new Set();
@@ -67,6 +70,7 @@ export function extractSemanticFormFields(preferredContainerSelectors = [], { mu
   const elements = [...root.querySelectorAll('input, textarea, select')];
   for (const el of elements) {
     if (!isElementVisible(el) || el.disabled) continue;
+    if (typeof excludeElement === 'function' && excludeElement(el)) continue;
     const tag = el.tagName.toLowerCase();
     const type = (el.getAttribute('type') || (tag === 'textarea' ? 'textarea' : tag === 'select' ? 'select' : 'text')).toLowerCase();
 
@@ -81,7 +85,7 @@ export function extractSemanticFormFields(preferredContainerSelectors = [], { mu
       const radios = el.name
         ? [...root.querySelectorAll(`input[type="radio"][name="${CSS.escape(el.name)}"]`)]
         : [el];
-      const fieldset = el.closest('fieldset, .question, [class*="question"], [class*="pregunta"], div');
+      const fieldset = el.closest('fieldset, [div-kq], [data-step], .question, [class*="question"], [class*="pregunta"], div');
       const legend = fieldset?.querySelector('legend, p, h3, h4, span.title, label:first-child');
       const groupLabel = legend ? cleanText(legend.textContent) : findFieldLabel(el);
       const options = radios.map((r) => ({ value: r.value, label: getOptionLabel(r) }));
@@ -90,7 +94,7 @@ export function extractSemanticFormFields(preferredContainerSelectors = [], { mu
       if (mutateDom) {
         radios.forEach((r) => { r.dataset.submittGroup = fieldId; });
       }
-      fields.push({ id: fieldId, type: 'radio', label: groupLabel, required: el.required, options });
+      fields.push({ id: fieldId, type: 'radio', label: groupLabel, required: el.required, options, isPreApply: markPreApply });
       continue;
     }
 
@@ -105,7 +109,8 @@ export function extractSemanticFormFields(preferredContainerSelectors = [], { mu
       label: findFieldLabel(el),
       placeholder: cleanText(el.getAttribute('placeholder') || ''),
       required: Boolean(el.required || el.getAttribute('aria-required') === 'true'),
-      currentValue: el.value || ''
+      currentValue: el.value || '',
+      isPreApply: markPreApply
     };
 
     if (tag === 'select') {
@@ -148,9 +153,13 @@ export function fillSemanticFormFields(answers) {
       const targetStr = cleanText(ans.value).toLowerCase();
       for (const radio of radioGroup) {
         if (radio.value === String(ans.value) || getOptionLabel(radio).toLowerCase() === targetStr) {
-          radio.click();
+          const parentLbl = radio.closest('label');
+          if (parentLbl) parentLbl.click();
           radio.checked = true;
+          radio.click();
+          radio.dispatchEvent(new Event('input', { bubbles: true }));
           radio.dispatchEvent(new Event('change', { bubbles: true }));
+          radio.dispatchEvent(new Event('blur', { bubbles: true }));
           filled.push(ans.fieldId);
           break;
         }

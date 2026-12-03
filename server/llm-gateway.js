@@ -298,6 +298,30 @@ function parseCvHeuristic(rawText) {
   };
 }
 
+const SALARY_OR_YEARS_RE = /(sueldo|salario|pretensi[oó]n|remuneraci[oó]n|expectativa|a[ñn]os.*experiencia|tiempo.*experiencia)/i;
+
+export function sanitizeNumericFieldValue(field, value) {
+  if (value === null || value === undefined) return value;
+  const raw = String(value).trim();
+  if (!raw) return raw;
+  const isStrictNumericField =
+    field?.type === 'number' ||
+    (field?.type === 'text' && SALARY_OR_YEARS_RE.test(`${field?.label || ''} ${field?.placeholder || ''}`));
+  if (!isStrictNumericField) return value;
+  const digits = raw.replace(/[^\d]/g, '');
+  return digits || raw;
+}
+
+export function buildSalaryTip(prefs, fields) {
+  const gross = Number(prefs?.expectedSalaryPen || 0);
+  const asksSalary = (fields || []).some((f) =>
+    /(sueldo|salario|pretensi[oó]n|remuneraci[oó]n)/i.test(`${f.label || ''} ${f.placeholder || ''}`)
+  );
+  if (!gross || !asksSalary) return null;
+  const netApprox = Math.round(gross * 0.87);
+  return MESSAGES.llm.heuristic.salaryTipApprox(gross, netApprox);
+}
+
 function classifyFieldAnswer(field, profile, prefs, job) {
   const hCopy = MESSAGES.llm.heuristic;
   const label = `${field.label || ''} ${field.placeholder || ''}`.toLowerCase();
@@ -305,7 +329,7 @@ function classifyFieldAnswer(field, profile, prefs, job) {
   if (/(sueldo|salario|pretensi[oó]n|remuneraci[oó]n|expectativa)/.test(label)) {
     if (prefs.expectedSalaryPen) {
       return {
-        value: field.type === 'number' ? String(prefs.expectedSalaryPen) : `S/ ${prefs.expectedSalaryPen}`,
+        value: sanitizeNumericFieldValue(field, String(prefs.expectedSalaryPen)),
         needsUserInput: false,
         reason: hCopy.defaultSalaryReason
       };
@@ -375,8 +399,8 @@ function classifyFieldAnswer(field, profile, prefs, job) {
 
 function answerFormHeuristic(profile, prefs, job, fields) {
   const jobText = `${job.title || ''} ${job.description || ''}`.toLowerCase();
-  const profileSkills = (profile.skills || []).map((s) => s.toLowerCase());
-  const matched = profileSkills.filter((s) => jobText.includes(s));
+  const profileSkills = (profile.skills || []).map((s) => String(s));
+  const matched = profileSkills.filter((s) => jobText.includes(s.toLowerCase()));
 
   const tokensInJob = jobText.split(/[^a-záéíóúñ0-9]+/i).filter((w) => w.length > 4);
   const uniqueJobWords = [...new Set(tokensInJob)].slice(0, 25);
@@ -394,7 +418,13 @@ function answerFormHeuristic(profile, prefs, job, fields) {
     ...classifyFieldAnswer(field, profile, prefs, job)
   }));
 
-  return { matchScore, missingRequirements: [], answers };
+  return {
+    matchScore,
+    matchedKeywords: matched.slice(0, 6),
+    missingRequirements: [],
+    salaryTip: buildSalaryTip(prefs, fields),
+    answers
+  };
 }
 
 function normalizeParsedProfile(raw) {
@@ -414,24 +444,38 @@ function normalizeParsedProfile(raw) {
   };
 }
 
-function normalizePrepareResult(raw, fields) {
+function normalizePrepareResult(raw, fields, profile = {}, prefs = {}, job = {}) {
   const data = raw && typeof raw === 'object' ? raw : {};
-  const labelMap = new Map((fields || []).map((f) => [f.id, f.label]));
+  const fieldMap = new Map((fields || []).map((f) => [f.id, f]));
   const score = Number(data.matchScore);
   const matchScore = Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : 50;
   const answers = Array.isArray(data.answers)
-    ? data.answers.map((a) => ({
-        fieldId: String(a.fieldId || ''),
-        label: a.label || labelMap.get(a.fieldId) || '',
-        value: a.value ?? null,
-        needsUserInput: Boolean(a.needsUserInput || a.value === null || a.value === ''),
-        reason: String(a.reason || '')
-      }))
+    ? data.answers.map((a) => {
+        const targetField = fieldMap.get(a.fieldId);
+        const normalizedValue = sanitizeNumericFieldValue(targetField, a.value ?? null);
+        return {
+          fieldId: String(a.fieldId || ''),
+          label: a.label || targetField?.label || '',
+          value: normalizedValue,
+          needsUserInput: Boolean(a.needsUserInput || normalizedValue === null || normalizedValue === ''),
+          reason: String(a.reason || '')
+        };
+      })
     : [];
+
+  let matchedKeywords = Array.isArray(data.matchedKeywords)
+    ? data.matchedKeywords.map((k) => String(k).trim()).filter(Boolean).slice(0, 6)
+    : [];
+  if (matchedKeywords.length === 0 && Array.isArray(profile?.skills)) {
+    const jobText = `${job?.title || ''} ${job?.description || ''}`.toLowerCase();
+    matchedKeywords = profile.skills.filter((s) => jobText.includes(String(s).toLowerCase())).slice(0, 6);
+  }
 
   return {
     matchScore,
+    matchedKeywords,
     missingRequirements: Array.isArray(data.missingRequirements) ? data.missingRequirements.map(String) : [],
+    salaryTip: buildSalaryTip(prefs, fields),
     answers
   };
 }
@@ -512,7 +556,7 @@ export async function prepareApplicationWithGateway({ profile, prefs, job, field
   });
   const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
   return {
-    result: normalizePrepareResult(res.parsed, fields),
+    result: normalizePrepareResult(res.parsed, fields, profile, prefs, job),
     usage: { ...res, costUsd }
   };
 }

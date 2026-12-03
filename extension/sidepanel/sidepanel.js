@@ -10,6 +10,7 @@ import { createSessionController } from './auth-cv-view.js';
 const STATIC_STATE_CARDS = {
   [PAGE_STATES.CAPTCHA]: [SP_COPY.tabState.captchaLabel, SP_COPY.tabState.captchaTitle, SP_COPY.tabState.captchaSub],
   [PAGE_STATES.LOGIN_REQUIRED]: [SP_COPY.tabState.loginLabel, SP_COPY.tabState.loginTitle, SP_COPY.tabState.loginSub],
+  [PAGE_STATES.JOB_CLOSED]: [SP_COPY.tabState.closedLabel, SP_COPY.tabState.closedTitle, SP_COPY.tabState.closedSub],
   [PAGE_STATES.PORTAL_DISABLED]: [SP_COPY.tabState.disabledLabel, SP_COPY.tabState.disabledTitle, SP_COPY.tabState.disabledSub]
 };
 

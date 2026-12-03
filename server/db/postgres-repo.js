@@ -13,7 +13,8 @@ import {
   computeMetricsSummary,
   defaultPlans,
   defaultPortalConfigs,
-  defaultSettings
+  defaultSettings,
+  mergePortalConfigDefaults
 } from './defaults.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -193,7 +194,7 @@ export async function createPostgresRepo(config) {
       const { rows } = await pool.query(`SELECT * FROM portal_configs`);
       const out = {};
       for (const r of rows) out[r.portal] = mapPortalConfig(r);
-      return out;
+      return mergePortalConfigDefaults(out).merged;
     },
     async updatePortalConfig(portal, { selectors, enabled }) {
       const client = await pool.connect();

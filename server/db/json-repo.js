@@ -13,7 +13,8 @@ import {
   computeMetricsSummary,
   defaultPlans,
   defaultPortalConfigs,
-  defaultSettings
+  defaultSettings,
+  mergePortalConfigDefaults
 } from './defaults.js';
 
 export async function createLocalJsonRepo(config) {
@@ -100,7 +101,13 @@ export async function createLocalJsonRepo(config) {
       return (await load()).plans;
     },
     async getPortalConfigs() {
-      return (await load()).portalConfigs;
+      const s = await load();
+      const { merged, changed } = mergePortalConfigDefaults(s.portalConfigs);
+      if (changed) {
+        s.portalConfigs = merged;
+        await persist();
+      }
+      return s.portalConfigs;
     },
     async updatePortalConfig(portal, { selectors, enabled }) {
       const s = await load();

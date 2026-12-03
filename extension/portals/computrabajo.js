@@ -2,8 +2,10 @@ import { PAGE_STATES, PORTALS } from '../shared/constants.js';
 import { SP_COPY } from '../shared/copy.es.js';
 import {
   ALREADY_APPLIED_RE,
+  CLOSED_JOB_RE,
   cleanText,
   clickElementSafely,
+  extractJobPostingJsonLd,
   isElementVisible,
   queryFirstVisible,
   selectJobByUrl,
@@ -12,16 +14,41 @@ import {
 } from './dom-helpers.js';
 import { extractSemanticFormFields, fillSemanticFormFields } from './generic-form.js';
 
-const FORM_CONTAINERS = ['.box_apply', '#applyModal', 'form[action*="postular"]', '[role="dialog"]'];
+const FORM_CONTAINERS = [
+  '[data-offers-grid-apply-container]:not(.hide)',
+  '[form-apply-kq]',
+  '#popup-apply',
+  '[popup-apply-overlay]:not(.hide)',
+  '.box_apply',
+  '#applyModal',
+  'form[action*="postular"]',
+  '[role="dialog"]'
+];
 const SEARCH_HEADING_RE = /^\d[\d.]*\s+ofertas?\s+de\s+trabajo/i;
+
+function isLoginOverlayOpen() {
+  const overlay = document.querySelector('[data-access-overlay]:not(.hide), [access-popup-container]:not(.hide), #partial-popup-access');
+  return Boolean(overlay && isElementVisible(overlay));
+}
+
+function isDetailApplied(detailRoot, detailTxt) {
+  if (detailTxt && ALREADY_APPLIED_RE.test(detailTxt)) return true;
+  if (queryFirstVisible('[offer-detail-applied]:not(.hide), [data-offers-grid-box-detail-show-applied-container]:not(.hide), #tagsave:not(.hide)')) {
+    return true;
+  }
+  const activeAppliedTag = document.querySelector('article.box_offer.sel [applied-offer-tag]:not(.hide)');
+  return Boolean(activeAppliedTag && isElementVisible(activeAppliedTag));
+}
 
 function findApplyButton(config) {
   const sel = config?.selectors || {};
-  const bySelector = queryFirstVisible(sel.applyButton);
-  if (bySelector && !bySelector.closest('header, nav')) {
-    const txt = cleanText(bySelector.innerText || bySelector.textContent || bySelector.value).toLowerCase();
+  const prioritized = queryFirstVisible(
+    sel.applyButton || '[data-apply-ac], [offer-detail-button], a#btn_apply, button#btn_apply'
+  );
+  if (prioritized && !prioritized.closest('header, nav, article.box_offer')) {
+    const txt = cleanText(prioritized.innerText || prioritized.textContent || prioritized.value).toLowerCase();
     if (/(postular|aplicar)/i.test(txt) && txt.length <= 40) {
-      return bySelector;
+      return prioritized;
     }
   }
 
@@ -36,11 +63,16 @@ function findApplyButton(config) {
 
 function findRightDetailPane(config, applyBtn = findApplyButton(config)) {
   const sel = config?.selectors || {};
+  const visibleGridDetail = queryFirstVisible('[data-offers-grid-detail-container]:not(.hide)');
+  if (visibleGridDetail && cleanText(visibleGridDetail.innerText).length > 80) {
+    return visibleGridDetail;
+  }
+
   if (applyBtn) {
     const best = walkUpDetailContainer(applyBtn, {
       cardSelector: 'article.box_offer',
       minLength: 120,
-      fallbackSelector: '.box_detail, main, section, div'
+      fallbackSelector: '[data-offers-grid-detail-container], .box_detail, main, section, div'
     });
     if (best) return best;
   }
@@ -105,7 +137,7 @@ function extractCompanyFromDetail(detailRoot, config) {
     const compEl = queryFirstVisible(sel.companyName || 'a[href*="/empresas/"], .fc_aux a, a.dIB.fs16, [data-company]', detailRoot);
     if (compEl) return cleanText(compEl.textContent);
   }
-  const activeComp = document.querySelector('article.box_offer.active .fc_aux a, article.box_offer.active p a');
+  const activeComp = document.querySelector('article.box_offer.sel .fc_aux a, article.box_offer.sel p a, article.box_offer.active .fc_aux a');
   return cleanText(activeComp?.textContent || '');
 }
 
@@ -123,7 +155,7 @@ export const computrabajoModule = {
     if (sel.captchaIndicators && queryFirstVisible(sel.captchaIndicators)) {
       return PAGE_STATES.CAPTCHA;
     }
-    if (/\/login|ingresar|acceso/i.test(window.location.pathname)) {
+    if (/\/login|ingresar|acceso/i.test(window.location.pathname) || isLoginOverlayOpen()) {
       return PAGE_STATES.LOGIN_REQUIRED;
     }
 
@@ -132,12 +164,17 @@ export const computrabajoModule = {
     const detailTxt = detailRoot ? cleanText(detailRoot.innerText).slice(0, 1500) : '';
     const cards = document.querySelectorAll(sel.jobCards || 'article.box_offer');
 
-    if (detailTxt && ALREADY_APPLIED_RE.test(detailTxt)) {
+    if (detailTxt && CLOSED_JOB_RE.test(detailTxt) && !applyBtn) {
+      return PAGE_STATES.JOB_CLOSED;
+    }
+
+    if (isDetailApplied(detailRoot, detailTxt)) {
       return cards.length > 0 ? PAGE_STATES.SPLIT_VIEW : PAGE_STATES.APPLIED_CONFIRMATION;
     }
 
     const formFields = extractSemanticFormFields(FORM_CONTAINERS, { mutateDom: false });
-    if (formFields.length > 0 && (/postular/i.test(window.location.href) || document.querySelector('[role="dialog"], .box_apply, #applyModal'))) {
+    const kqVisible = Boolean(queryFirstVisible('[data-offers-grid-apply-container]:not(.hide), [form-apply-kq], #popup-apply, [role="dialog"], .box_apply, #applyModal'));
+    if (formFields.length > 0 && (/postular/i.test(window.location.href) || kqVisible)) {
       return PAGE_STATES.APPLY_FORM;
     }
 
@@ -154,6 +191,19 @@ export const computrabajoModule = {
     return PAGE_STATES.OTHER;
   },
 
+  isLoadingDetail() {
+    const loader = document.querySelector('[data-offers-grid-loading-container]');
+    return Boolean(loader && !loader.classList.contains('hide') && isElementVisible(loader));
+  },
+
+  getNextPageUrl() {
+    const nextAnchor = queryFirstVisible('.pag_numeric a.b_next, a[rel="next"]');
+    if (nextAnchor?.href) return nextAnchor.href;
+    const nextSpan = document.querySelector('.pag_numeric [data-path][title="Siguiente"], span.buildLink[data-path][title="Siguiente"]');
+    const dataPath = nextSpan?.getAttribute('data-path');
+    return dataPath ? new URL(dataPath, window.location.origin).href : null;
+  },
+
   extractSearchList(config) {
     const sel = config?.selectors || {};
     const cards = [...document.querySelectorAll(sel.jobCards || 'article.box_offer')];
@@ -161,6 +211,8 @@ export const computrabajoModule = {
     for (const card of cards) {
       const link = card.querySelector(sel.jobCardLink || 'a.js-o-link, h2 a');
       if (!link || !link.href) continue;
+      const appliedTag = card.querySelector('[applied-offer-tag]');
+      if (appliedTag && !appliedTag.classList.contains('hide')) continue;
       items.push({
         jobId: card.getAttribute('data-id') || link.href,
         title: cleanText(link.textContent),
@@ -178,13 +230,13 @@ export const computrabajoModule = {
 
   extractJobDetail(config) {
     const detailRoot = findRightDetailPane(config);
-    const title = extractTitleFromDetail(detailRoot, config);
-    const company = extractCompanyFromDetail(detailRoot, config);
-    const alreadyApplied = detailRoot
-      ? ALREADY_APPLIED_RE.test(cleanText(detailRoot.innerText).slice(0, 1200))
-      : false;
+    const jsonLd = extractJobPostingJsonLd();
+    const title = extractTitleFromDetail(detailRoot, config) || cleanText(jsonLd?.title || '');
+    const company = extractCompanyFromDetail(detailRoot, config) || cleanText(jsonLd?.hiringOrganization?.name || '');
+    const detailTxt = detailRoot ? cleanText(detailRoot.innerText) : '';
+    const alreadyApplied = isDetailApplied(detailRoot, detailTxt.slice(0, 1200));
 
-    const activeLink = document.querySelector('article.box_offer.active a.js-o-link, article.box_offer[class*="sel"] a.js-o-link');
+    const activeLink = document.querySelector('article.box_offer.sel a.js-o-link, article.box_offer.active a.js-o-link');
     const url = activeLink?.href || window.location.href.split('#')[0];
 
     return {
@@ -193,7 +245,7 @@ export const computrabajoModule = {
       title,
       company,
       alreadyApplied,
-      description: cleanText(detailRoot ? detailRoot.innerText : document.body.innerText).slice(0, 4500)
+      description: cleanText(detailTxt || jsonLd?.description || document.body.innerText).slice(0, 4500)
     };
   },
 
@@ -210,6 +262,9 @@ export const computrabajoModule = {
   },
 
   submitForm(config) {
-    return submitPortalForm(config?.selectors?.submitButton, /(enviar|postular|confirmar|finalizar)/i);
+    return submitPortalForm(
+      config?.selectors?.submitButton || '[data-apply-ac-kq], [form-apply-kq] [type="submit"], #popup-apply [type="submit"]',
+      /(enviar|postular|confirmar|finalizar)/i
+    );
   }
 };

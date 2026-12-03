@@ -3,7 +3,7 @@ import { SP_COPY } from '../shared/copy.es.js';
 import { apiFetch } from '../shared/api.js';
 import { escapeHtml } from '../shared/dom-utils.js';
 import { els, sendTabCommand, state } from './state.js';
-import { appendFeedCard, renderApprovalCard } from './feed-renderer.js';
+import { appendFeedCard, appendNextPageCard, renderApprovalCard } from './feed-renderer.js';
 
 function abortableSleep(ms, signal) {
   return new Promise((resolve) => {
@@ -73,7 +73,11 @@ async function logApplication(portal, detail, matchScore, answers, status, usage
   }
 }
 
-export async function processSingleJobTab(tabId, portal, { autoSubmit = false, onApprovalResolved = null } = {}) {
+export async function processSingleJobTab(
+  tabId,
+  portal,
+  { autoSubmit = false, onApprovalResolved = null, depth = 0 } = {}
+) {
   const ping = await sendTabCommand(tabId, portal, { type: MSG_TYPES.extractJobAndForm });
   if (!ping.ok) throw new Error(ping.error || SP_COPY.apply.readError);
 
@@ -84,6 +88,24 @@ export async function processSingleJobTab(tabId, portal, { autoSubmit = false, o
       tone: 'warn'
     });
     return { status: 'captcha' };
+  }
+
+  if (ping.pageState === PAGE_STATES.LOGIN_REQUIRED) {
+    appendFeedCard({
+      title: SP_COPY.apply.loginRequiredTitle,
+      bodyHtml: `<p class="small">${SP_COPY.apply.loginRequiredBody}</p>`,
+      tone: 'warn'
+    });
+    return { status: 'login_required' };
+  }
+
+  if (ping.pageState === PAGE_STATES.JOB_CLOSED) {
+    appendFeedCard({
+      title: SP_COPY.apply.jobClosedTitle,
+      bodyHtml: `<p class="small">${escapeHtml(ping.detail?.title || SP_COPY.apply.jobClosedBody)}</p>`,
+      tone: 'warn'
+    });
+    return { status: 'closed' };
   }
 
   let fields = ping.fields || [];
@@ -110,6 +132,14 @@ export async function processSingleJobTab(tabId, portal, { autoSubmit = false, o
         tone: 'warn'
       });
       return { status: 'captcha' };
+    }
+    if (clickRes.pageState === PAGE_STATES.LOGIN_REQUIRED) {
+      appendFeedCard({
+        title: SP_COPY.apply.loginRequiredTitle,
+        bodyHtml: `<p class="small">${SP_COPY.apply.loginRequiredBody}</p>`,
+        tone: 'warn'
+      });
+      return { status: 'login_required' };
     }
     fields = clickRes.fields || [];
     if (clickRes.pageState === PAGE_STATES.APPLIED_CONFIRMATION) {
@@ -141,7 +171,13 @@ export async function processSingleJobTab(tabId, portal, { autoSubmit = false, o
     return { status: 'duplicate' };
   }
 
-  const { matchScore, missingRequirements = [], answers = [] } = prep.result;
+  const {
+    matchScore,
+    matchedKeywords = [],
+    missingRequirements = [],
+    salaryTip = null,
+    answers = []
+  } = prep.result;
   els.matchBadge.textContent = `${matchScore}%`;
   els.matchBadge.classList.remove('hidden');
 
@@ -164,6 +200,17 @@ export async function processSingleJobTab(tabId, portal, { autoSubmit = false, o
 
   if (autoSubmit && !hasMissing) {
     const subRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.submitForm });
+    if (subRes.pageState === PAGE_STATES.LOGIN_REQUIRED) {
+      appendFeedCard({
+        title: SP_COPY.apply.loginRequiredTitle,
+        bodyHtml: `<p class="small">${SP_COPY.apply.loginRequiredBody}</p>`,
+        tone: 'warn'
+      });
+      return { status: 'login_required' };
+    }
+    if (subRes.ok && subRes.pageState === PAGE_STATES.APPLY_FORM && depth < 2) {
+      return processSingleJobTab(tabId, portal, { autoSubmit, onApprovalResolved, depth: depth + 1 });
+    }
     if (subRes.ok) {
       await logApplication(portal, detail, matchScore, answers, 'applied', prep.usage);
       appendFeedCard({
@@ -180,10 +227,15 @@ export async function processSingleJobTab(tabId, portal, { autoSubmit = false, o
     portal,
     detail,
     matchScore,
+    matchedKeywords,
     missingRequirements,
+    salaryTip,
     answers,
     usage: prep.usage,
     onLogApplication: logApplication,
+    onNextStepForm: depth < 2
+      ? () => processSingleJobTab(tabId, portal, { autoSubmit, onApprovalResolved, depth: depth + 1 })
+      : null,
     onResolved: onApprovalResolved
   });
   return { status: hasMissing ? 'needs_input' : 'awaiting_confirm', cardEl };
@@ -249,6 +301,15 @@ export async function runBatchFromSearchList(tabId, portal, isSplitView) {
         break;
       }
 
+      if (out.status === 'login_required') {
+        appendFeedCard({
+          title: SP_COPY.batch.pausedTitle,
+          bodyHtml: `<p class="small">${SP_COPY.batch.pausedLoginBody}</p>`,
+          tone: 'warn'
+        });
+        break;
+      }
+
       if (out.status === 'needs_input' || out.status === 'awaiting_confirm') {
         els.batchTitle.textContent = SP_COPY.batch.waitingConfirm(i + 1, limit);
         const decision = await cardWait;
@@ -266,6 +327,15 @@ export async function runBatchFromSearchList(tabId, portal, isSplitView) {
         els.batchTitle.textContent = SP_COPY.batch.safeCooldown(i + 2, limit);
         await abortableSleep(waitMs, signal);
       }
+    }
+
+    if (!state.abortBatch && listRes.nextPageUrl) {
+      appendNextPageCard({
+        onContinue: async () => {
+          await navigateTabAndWait(tabId, listRes.nextPageUrl, undefined);
+          await runBatchFromSearchList(tabId, portal, isSplitView);
+        }
+      });
     }
   } finally {
     state.batchResolveWaiter = null;

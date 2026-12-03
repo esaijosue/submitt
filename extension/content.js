@@ -94,12 +94,14 @@
         const searchCount = (pageState === PAGE_STATES.SEARCH_LIST || pageState === PAGE_STATES.SPLIT_VIEW)
           ? mod.extractSearchList(config).length
           : 0;
-        sendResponse({ ok: true, portal: mod.id, portalLabel: mod.label, pageState, detail, fields, searchCount });
+        const nextPageUrl = mod.getNextPageUrl ? mod.getNextPageUrl(config) : null;
+        sendResponse({ ok: true, portal: mod.id, portalLabel: mod.label, pageState, detail, fields, searchCount, nextPageUrl });
         return;
       }
 
       if (msg.type === MSG_TYPES.extractSearchList) {
-        sendResponse({ ok: true, portal: mod.id, items: mod.extractSearchList(config) });
+        const nextPageUrl = mod.getNextPageUrl ? mod.getNextPageUrl(config) : null;
+        sendResponse({ ok: true, portal: mod.id, items: mod.extractSearchList(config), nextPageUrl });
         return;
       }
 
@@ -108,9 +110,10 @@
         const selected = mod.selectJobInList ? mod.selectJobInList(msg.jobUrl) : false;
         if (selected) {
           await waitForDomSettlement(() => {
+            if (mod.isLoadingDetail?.()) return false;
             const cur = mod.extractJobDetail(config);
             return cur.title && cur.title !== prevTitle;
-          }, 1400);
+          }, 1800);
         }
         const pageState = mod.detectPageState(config);
         const detail = mod.extractJobDetail(config);
@@ -131,8 +134,13 @@
         if (res.clicked) {
           await waitForDomSettlement(() => {
             const st = mod.detectPageState(config);
-            return st === PAGE_STATES.APPLY_FORM || st === PAGE_STATES.APPLIED_CONFIRMATION;
-          }, 1400);
+            return [
+              PAGE_STATES.APPLY_FORM,
+              PAGE_STATES.APPLIED_CONFIRMATION,
+              PAGE_STATES.LOGIN_REQUIRED,
+              PAGE_STATES.CAPTCHA
+            ].includes(st);
+          }, 2200);
         }
         const pageState = mod.detectPageState(config);
         const fields = mod.extractFormFields(config);
@@ -148,7 +156,20 @@
 
       if (msg.type === MSG_TYPES.submitForm) {
         const res = mod.submitForm(config);
-        sendResponse({ ok: res.submitted, ...res });
+        if (res.submitted) {
+          await waitForDomSettlement(() => {
+            const st = mod.detectPageState(config);
+            return [
+              PAGE_STATES.APPLIED_CONFIRMATION,
+              PAGE_STATES.APPLY_FORM,
+              PAGE_STATES.LOGIN_REQUIRED,
+              PAGE_STATES.CAPTCHA
+            ].includes(st);
+          }, 1800);
+        }
+        const pageState = mod.detectPageState(config);
+        const fields = pageState === PAGE_STATES.APPLY_FORM ? mod.extractFormFields(config) : [];
+        sendResponse({ ok: res.submitted, ...res, pageState, fields });
         return;
       }
 
