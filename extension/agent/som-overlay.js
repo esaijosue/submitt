@@ -202,14 +202,17 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     for (const node of scope.root.querySelectorAll(explicitSelector)) {
       candidates.push({ raw: node, scope });
     }
-    for (const el of scope.root.querySelectorAll('span, div')) {
+    for (const el of scope.root.querySelectorAll('span, div, i')) {
       if (el.children.length > 3) continue;
+      if (el.querySelector('input, textarea, select')) continue;
       const txt = cleanText(el.innerText || el.textContent);
-      if (!txt || txt.length > 60) continue;
+      if (txt.length > 60) continue;
       const rect = el.getBoundingClientRect();
       const topX = scope.offsetX + rect.left;
       const topY = scope.offsetY + rect.top;
-      if (rect.width < 20 || rect.height < 20 || rect.width > 420 || rect.height > 96) continue;
+      const isSmallIcon = !txt && rect.width >= 16 && rect.height >= 16 && rect.width <= 72 && rect.height <= 72;
+      if (!txt && !isSmallIcon) continue;
+      if (rect.width < 16 || rect.height < 16 || rect.width > 420 || rect.height > 96) continue;
       if (topY + rect.height < 0 || topY > vh || topX + rect.width < 0 || topX > vw) continue;
       if (isTopNavChrome(el, rect, topY)) continue;
       const win = scope.ownerDoc.defaultView || window;
@@ -225,7 +228,14 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     let el = raw;
     const rawTag = raw.tagName.toLowerCase();
     if (rawTag === 'svg') {
-      el = raw.closest('button, a, label, [role="button"], span, div') || raw;
+      const host = raw.closest('button, a, label, [role="button"], span, div');
+      if (host && !host.querySelector('input, textarea, select')) {
+        const hRect = host.getBoundingClientRect();
+        const isSemanticBtn = ['button', 'a', 'label'].includes(host.tagName.toLowerCase()) || host.getAttribute('role') === 'button';
+        if (isSemanticBtn || (hRect.width <= 120 && hRect.height <= 80)) {
+          el = host;
+        }
+      }
     } else if (rawTag === 'span' && raw.parentElement) {
       const lblHost = raw.closest('label');
       if (lblHost && lblHost.getBoundingClientRect().width <= 420 && lblHost.getBoundingClientRect().height <= 96) {
@@ -306,13 +316,13 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
         : tag === 'input' || tag === 'textarea' || el.isContentEditable ? 'textbox'
           : tag === 'select' ? 'combobox'
             : tag === 'a' ? (el.hasAttribute('href') ? 'link' : 'button')
-              : (hasSvg && !rawLabel ? 'icon_button' : (style.cursor === 'pointer' ? 'button' : tag))
+              : (!rawLabel && (hasSvg || style.cursor === 'pointer') ? 'icon_button' : (style.cursor === 'pointer' ? 'button' : tag))
     );
 
     if (overlapsAnyBox(cx, cy, roleName, existingBoxes) || overlapsAnyBox(cx, cy, roleName, extras)) continue;
 
     let nearHint = '';
-    if (!rawLabel && hasSvg) {
+    if (!rawLabel && (hasSvg || roleName === 'icon_button')) {
       const siblingInput = el.parentElement?.querySelector?.('input, textarea, [contenteditable]');
       nearHint = cleanText(siblingInput?.getAttribute('placeholder') || el.parentElement?.innerText || '').slice(0, 40);
     }

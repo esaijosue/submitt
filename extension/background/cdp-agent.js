@@ -325,11 +325,17 @@ async function clickCoords(cdp, x, y, clickCount = 1) {
   await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount });
 }
 
-async function resolvePointForRef(cdp, target) {
+async function resolvePointForRef(cdp, target, vw = 1280, vh = 720) {
   if (target?.backendDOMNodeId) {
     try {
-      await cdp('DOM.scrollIntoViewIfNeeded', { backendNodeId: target.backendDOMNodeId });
-      await sleep(40);
+      const alreadyInView =
+        target?.x && target?.y &&
+        target.x >= 12 && target.x <= vw - 12 &&
+        target.y >= 12 && target.y <= vh - 12;
+      if (!alreadyInView) {
+        await cdp('DOM.scrollIntoViewIfNeeded', { backendNodeId: target.backendDOMNodeId });
+        await sleep(80);
+      }
       const { quads } = await cdp('DOM.getContentQuads', { backendNodeId: target.backendDOMNodeId });
       const q = (quads || []).find((cand) => quadArea(cand) > 9);
       if (q) return quadRect(q);
@@ -477,7 +483,7 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
         continue;
       }
 
-      const pt = await resolvePointForRef(cdp, target);
+      const pt = await resolvePointForRef(cdp, target, vw, vh);
       if (!pt) {
         receipts.push({ op, ref: act.ref, ok: false, note: 'not_visible' });
         continue;
@@ -539,16 +545,35 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
 
       if (op === 'click') {
         await clickCoords(cdp, pt.x, pt.y, 1);
-        await sleep(200);
+        if (act.forceJsClick && target.backendDOMNodeId) {
+          try {
+            const { object } = await cdp('DOM.resolveNode', { backendNodeId: target.backendDOMNodeId });
+            if (object?.objectId) {
+              await cdp('Runtime.callFunctionOn', {
+                objectId: object.objectId,
+                returnByValue: true,
+                functionDeclaration: `function() {
+                  this.focus?.();
+                  this.click?.();
+                  return true;
+                }`
+              });
+            }
+          } catch {
+            // Hardware click already dispatched
+          }
+        }
+        await sleep(220);
         receipts.push({ op, ref: act.ref, ok: true });
       }
     }
   });
 
-  // Fast DOM/URL settle window (max 850ms) comparing full-document textHash (not just top 1400 chars)
+  // Settling window allowing AJAX submits (e.g. Enviar mi CV) to transition before hashing
+  const settleTimeoutMs = (actions || []).some((a) => a.op === 'click') ? 1300 : 850;
   let afterSnap = beforeSnap;
   const start = Date.now();
-  while (Date.now() - start < 850) {
+  while (Date.now() - start < settleTimeoutMs) {
     await sleep(140);
     afterSnap = await sendToTabSafe(tabId, { type: MSG_TYPES.getPageSnapshot }).catch(() => afterSnap);
     const ad = afterSnap?.digest;

@@ -270,6 +270,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       }
 
       const actionSig = JSON.stringify(actions);
+      let dispatchActions = actions;
       if (actionSig === lastActionSig) {
         repeatSigCount += 1;
         if (repeatSigCount >= 2) {
@@ -277,12 +278,13 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
           progress.finish(SP_COPY.apply.agentMaxStepsTitle, decision.thought || SP_COPY.apply.agentMaxStepsBody, 'warn');
           return { status: 'stalled' };
         }
+        dispatchActions = actions.map((a) => (a.op === 'click' ? { ...a, forceJsClick: true } : a));
       } else {
         lastActionSig = actionSig;
         repeatSigCount = 0;
       }
 
-      const actRes = await agentActOnTab(tabId, actions, obs.refs);
+      const actRes = await agentActOnTab(tabId, dispatchActions, obs.refs);
       const changed = actRes?.evidence?.urlChanged || actRes?.evidence?.contentChanged || actions.some((a) => a.op === 'type' || a.op === 'select');
       stallCount = changed ? 0 : stallCount + 1;
 

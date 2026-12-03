@@ -156,7 +156,7 @@ const PROVIDER_HANDLERS = {
       responseMimeType: 'application/json'
     };
     if (/^gemini-3/i.test(model)) {
-      generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
+      generationConfig.thinkingConfig = { thinkingLevel: imageBase64 ? 'low' : 'minimal' };
     }
 
     const data = await postJsonWithTimeout(
@@ -171,7 +171,8 @@ const PROVIDER_HANDLERS = {
       timeoutMs
     );
 
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    const candidateParts = data.candidates?.[0]?.content?.parts || [];
+    const text = candidateParts.filter((p) => !p?.thought).map((p) => p?.text || '').join('') || '{}';
     const metaUsage = data.usageMetadata || {};
     const outTokens = (metaUsage.candidatesTokenCount || 0) + (metaUsage.thoughtsTokenCount || 0);
     return {
@@ -608,15 +609,15 @@ export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {})
     ? data.actions
         .filter((a) => AGENT_OPS.includes(String(a?.op || '').toLowerCase()))
         .slice(0, 6)
-        .map((a) => {
+        .flatMap((a) => {
           const op = String(a.op).toLowerCase();
-          if (op === 'scroll') return { op, direction: a.direction === 'up' ? 'up' : 'down' };
-          if (op === 'wait') return { op, ms: Math.min(2500, Math.max(200, Number(a.ms || 700))) };
-          if (op === 'key') return { op, key: ['Enter', 'Escape', 'Tab'].includes(a.key) ? a.key : 'Enter' };
+          if (op === 'scroll') return [{ op, direction: a.direction === 'up' ? 'up' : 'down' }];
+          if (op === 'wait') return [{ op, ms: Math.min(2500, Math.max(200, Number(a.ms || 700))) }];
+          if (op === 'key') return [{ op, key: ['Enter', 'Escape', 'Tab'].includes(a.key) ? a.key : 'Enter' }];
 
           const refKey = Number(a.ref);
           const refMeta = refs?.[refKey] || refs?.[String(refKey)];
-          if (!Number.isInteger(refKey) || !refMeta) return null;
+          if (!Number.isInteger(refKey) || !refMeta) return [];
 
           if (op === 'type') {
             const labelHints = `${refMeta.name || ''} ${refMeta.placeholder || ''} ${data.thought || ''}`;
@@ -624,14 +625,17 @@ export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {})
             const sanitizedText = SALARY_OR_YEARS_RE.test(labelHints) && /\d/.test(rawText) && rawText.length <= 24
               ? (rawText.replace(/[^\d]/g, '') || rawText)
               : rawText;
-            return { op, ref: refKey, text: sanitizedText.slice(0, 900) };
+            return [{ op, ref: refKey, text: sanitizedText.slice(0, 900) }];
           }
           if (op === 'select') {
-            return { op, ref: refKey, option: String(a.option ?? a.text ?? '').slice(0, 180) };
+            return [{ op, ref: refKey, option: String(a.option ?? a.text ?? '').slice(0, 180) }];
           }
-          return { op: 'click', ref: refKey };
+          if (['textbox', 'searchbox'].includes(refMeta.role) && /(enviar|flecha|avanzar|responder|submit)/i.test(data.thought || '')) {
+            return [{ op: 'click', ref: refKey }, { op: 'key', key: 'Enter' }];
+          }
+          return [{ op: 'click', ref: refKey }];
         })
-        .filter(Boolean)
+        .slice(0, 6)
     : [];
 
   const qRaw = data.questionForUser && typeof data.questionForUser === 'object' ? data.questionForUser : null;
