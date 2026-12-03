@@ -37,6 +37,7 @@ async function setManualTabState(tabId, opened) {
 }
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
+chrome.sidePanel.setOptions({ enabled: false }).catch(() => {});
 
 async function syncSidePanelForTab(tabId, url) {
   if (!tabId || !url) return;
@@ -45,13 +46,31 @@ async function syncSidePanelForTab(tabId, url) {
   try {
     await chrome.sidePanel.setOptions({
       tabId,
-      path: 'sidepanel/sidepanel.html',
+      ...(shouldEnable ? { path: 'sidepanel/sidepanel.html' } : {}),
       enabled: shouldEnable
     });
   } catch {
     // Ignorar pestañas internas de Chrome (chrome://)
   }
 }
+
+async function syncAllOpenTabs() {
+  try {
+    await chrome.sidePanel.setOptions({ enabled: false }).catch(() => {});
+    const tabs = await chrome.tabs.query({});
+    await Promise.all(tabs.map((tab) => syncSidePanelForTab(tab.id, tab.url || '')));
+  } catch {
+    // Ignorar errores al enumerar pestañas
+  }
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  syncAllOpenTabs();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  syncAllOpenTabs();
+});
 
 chrome.action.onClicked.addListener((tab) => {
   if (!tab?.id) return;
