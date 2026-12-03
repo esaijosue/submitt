@@ -5,7 +5,8 @@ export const SP_COPY = {
     noPortal: 'Sin portal',
     saved: 'Guardado.',
     defaultAvailability: 'Inmediata',
-    profileTitle: 'Perfil'
+    profileTitle: 'Perfil',
+    dismissBtn: 'Cerrar'
   },
   auth: {
     loginHeading: 'Entra a tu cuenta',
@@ -50,6 +51,7 @@ export const SP_COPY = {
     disabledTitle: 'Este portal está deshabilitado temporalmente',
     disabledSub: 'Puedes reactivarlo desde Administración.',
     alreadyAppliedLabel: 'Ya postulado',
+    alreadyAppliedSub: 'Ya enviaste tu postulación a este aviso.',
     applyFormLabel: 'Formulario abierto',
     selectedJobLabel: 'Aviso seleccionado',
     defaultJobTitle: 'Oferta laboral',

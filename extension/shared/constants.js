@@ -106,7 +106,7 @@ export const PORTALS = {
 export const LIMITS = {
   maxPdfBytes: 5 * 1024 * 1024,
   maxBatchJobs: 20,
-  maxFeedCards: 40
+  maxFeedCards: 3
 };
 
 export const TIMINGS = {

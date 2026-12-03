@@ -5,7 +5,7 @@ import { escapeHtml } from '../shared/dom-utils.js';
 import { els, sendTabCommand, state } from './state.js';
 import { applyThemeUI, initSidepanelTheme } from './theme.js';
 import { createSessionController } from './auth-cv-view.js';
-import { appendFeedCard } from './feed-renderer.js';
+import { appendFeedCard, clearFeedCards } from './feed-renderer.js';
 import { processSingleJobTab, runBatchFromSearchList } from './apply-runner.js';
 
 function detectPortalMetaFromUrl(url) {
@@ -39,6 +39,8 @@ async function refreshActiveTabState() {
   const portalMeta = isHttpTab ? detectPortalMetaFromUrl(url) : null;
   if (!portalMeta) {
     state.tabInfo = null;
+    state.lastContextUrl = '';
+    clearFeedCards();
     els.portalBadge.classList.add('hidden');
     els.portalPill.classList.remove('hidden');
     els.portalPill.textContent = SP_COPY.common.noPortal;
@@ -65,6 +67,12 @@ async function refreshActiveTabState() {
 
     const digest = snap?.digest || {};
     const searchCount = offerScan?.items?.length || 0;
+    const contextUrl = digest.url || url;
+    if (!state.isRunning && state.lastContextUrl && contextUrl && state.lastContextUrl !== contextUrl) {
+      clearFeedCards();
+      els.workspaceView.scrollTop = 0;
+    }
+    state.lastContextUrl = contextUrl;
     state.tabInfo = {
       portalId: portalMeta.id,
       digest,
@@ -72,12 +80,20 @@ async function refreshActiveTabState() {
     };
 
     const heading = digest.heading || '';
-    if (heading) {
-      showContextBanner(SP_COPY.tabState.selectedJobLabel, heading, digest.url || '');
+    const subLabel = digest.company || portalMeta.label;
+    if (digest.alreadyApplied) {
+      showContextBanner(
+        SP_COPY.tabState.alreadyAppliedLabel,
+        heading || SP_COPY.tabState.defaultJobTitle,
+        digest.company || SP_COPY.tabState.alreadyAppliedSub
+      );
+      els.applyCurrentBtn.classList.add('hidden');
+    } else if (heading) {
+      showContextBanner(SP_COPY.tabState.selectedJobLabel, heading, subLabel);
       els.applyCurrentBtn.textContent = SP_COPY.apply.agentBtn;
       els.applyCurrentBtn.classList.remove('hidden');
     } else {
-      showContextBanner(SP_COPY.tabState.readyLabel, SP_COPY.tabState.readyTitle, digest.url || '');
+      showContextBanner(SP_COPY.tabState.readyLabel, SP_COPY.tabState.readyTitle, portalMeta.label);
       els.applyCurrentBtn.classList.add('hidden');
     }
     els.matchBadge.classList.add('hidden');
@@ -172,7 +188,7 @@ chrome.tabs.onActivated.addListener(() => {
 
 chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (
-    info.status === 'complete' &&
+    (info.status === 'complete' || info.url) &&
     tabId === state.activeTab?.id &&
     !state.isRunning &&
     !els.workspaceView.classList.contains('hidden')

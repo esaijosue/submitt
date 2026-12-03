@@ -3,6 +3,10 @@ import { SP_COPY } from '../shared/copy.es.js';
 import { escapeHtml } from '../shared/dom-utils.js';
 import { els } from './state.js';
 
+export function clearFeedCards() {
+  els.feedContainer.innerHTML = '';
+}
+
 export function clearTransientCards() {
   els.feedContainer
     .querySelectorAll('.step-card[data-transient="1"]')
@@ -15,11 +19,26 @@ export function clearPendingApprovalCards() {
     .forEach((el) => el.remove());
 }
 
+function attachDismissButton(headEl, card) {
+  if (!headEl || headEl.querySelector('.feed-dismiss-btn')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'feed-dismiss-btn';
+  btn.textContent = '×';
+  btn.title = SP_COPY.common.dismissBtn;
+  btn.setAttribute('aria-label', SP_COPY.common.dismissBtn);
+  btn.addEventListener('click', () => card.remove());
+  headEl.appendChild(btn);
+}
+
 export function appendFeedCard({ title, bodyHtml, tone = 'neutral', transient = false }) {
   const card = document.createElement('div');
   card.className = `step-card ${tone}`;
   if (transient) card.dataset.transient = '1';
   card.innerHTML = `<div class="step-head"><span>${escapeHtml(title)}</span></div><div>${bodyHtml}</div>`;
+  if (!transient) {
+    attachDismissButton(card.querySelector('.step-head'), card);
+  }
   els.feedContainer.prepend(card);
 
   while (els.feedContainer.children.length > LIMITS.maxFeedCards) {
@@ -82,6 +101,7 @@ export function createAgentProgressCard() {
       card.className = `step-card ${tone}`;
       titleEl.textContent = title;
       bodyEl.textContent = text;
+      attachDismissButton(card.querySelector('.step-head'), card);
     }
   };
 }

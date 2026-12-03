@@ -366,41 +366,64 @@ function normalizeOfferUrl(rawUrl) {
   return raw.slice(0, hashIdx).slice(0, 600);
 }
 
-function extractSelectedOfferHeading() {
-  const isSearchSummary = (txt) => (
+function extractSelectedOfferMeta() {
+  const isIgnoredHeading = (txt) => (
     !txt
     || /^\d+\s+(ofertas?|empleos?|vacantes?|avisos?|resultados?)\b/i.test(txt)
     || /^(empleos?|ofertas)\s+de\b/i.test(txt)
-    || /^preguntas de selecci[oó]n$/i.test(txt)
+    || /^(preguntas de selecci[oó]n|ofertas similares|¡?te postulaste)/i.test(txt)
   );
 
   const hashId = (window.location.hash || '').replace(/^#/, '').trim();
-  if (/^[0-9a-f]{16,}$/i.test(hashId)) {
-    const hashCardTitle = document.querySelector(`[data-id="${hashId}"] h2, [id="${hashId}"] h2`);
-    const txt = cleanText(hashCardTitle?.textContent || '').slice(0, 140);
-    if (!isSearchSummary(txt)) return txt;
+  const activeCard = /^[0-9a-f]{16,}$/i.test(hashId)
+    ? document.querySelector(`[data-id="${hashId}"], [id="${hashId}"]`)
+    : document.querySelector('article.box_offer.sel, .box_offer.sel');
+
+  const detailRoot = document.querySelector('.box_detail, [data-offers-grid-detail-container], [class*="offer-detail"], [class*="OfferDetail"]');
+
+  let heading = '';
+  const cardTitle = activeCard?.querySelector('h2 a, h2, a.js-o-link');
+  const cardHeadingTxt = cleanText(cardTitle?.textContent || '').slice(0, 140);
+  if (!isIgnoredHeading(cardHeadingTxt)) heading = cardHeadingTxt;
+
+  if (!heading) {
+    const detailSelectors = [
+      '.box_detail h1',
+      '.box_detail h2',
+      '.box_detail .title_offer',
+      '[data-offers-grid-detail-container] h1',
+      '[data-offers-grid-detail-container] h2',
+      '[class*="offer-detail"] h1',
+      '[class*="OfferDetail"] h1',
+      '[class*="detalle"] h1',
+      'main h1',
+      'h1'
+    ];
+    for (const sel of detailSelectors) {
+      const txt = cleanText(document.querySelector(sel)?.textContent || '').slice(0, 140);
+      if (!isIgnoredHeading(txt)) {
+        heading = txt;
+        break;
+      }
+    }
   }
 
-  const detailSelectors = [
-    '.box_detail h1',
-    '.box_detail h2',
-    '.box_detail .title_offer',
-    '[data-offers-grid-detail-container] h1',
-    '[data-offers-grid-detail-container] h2',
-    '[class*="offer-detail"] h1',
-    '[class*="OfferDetail"] h1',
-    '[class*="detalle"] h1',
-    'article.box_offer.sel h2',
-    '.box_offer.sel a.js-o-link',
-    'main h1',
-    'h1'
-  ];
-  for (const sel of detailSelectors) {
-    const el = document.querySelector(sel);
-    const txt = cleanText(el?.textContent || '').slice(0, 140);
-    if (!isSearchSummary(txt)) return txt;
+  let company = '';
+  const companyEl = detailRoot?.querySelector('a[href*="/empresas/"], a[data-company], [class*="company"], p.fs16 > a')
+    || activeCard?.querySelector('a[href*="/empresas/"], p.fs16 > a, .fc_base');
+  if (companyEl) {
+    company = cleanText(companyEl.textContent || '').slice(0, 90);
   }
-  return '';
+
+  const cardText = cleanText(activeCard?.innerText || '');
+  const detailText = cleanText(detailRoot?.innerText || '');
+  const alreadyApplied = Boolean(
+    activeCard?.querySelector('.postulado, [class*="applied"], [class*="postulad"]')
+    || /\bpostulado\b/i.test(cardText)
+    || /(¡?\s*te postulaste correctamente|ya te has postulado|ya postulaste a esta)/i.test(detailText)
+  );
+
+  return { heading, company, alreadyApplied };
 }
 
 export function getLightweightDigest() {
@@ -416,11 +439,14 @@ export function getLightweightDigest() {
   const hasCaptcha = Boolean(
     document.querySelector('.cf-turnstile, iframe[src*="challenges.cloudflare.com"], iframe[src*="recaptcha"], #cf-wrapper')
   );
+  const selectedMeta = extractSelectedOfferMeta();
   return {
     url: normalizeOfferUrl(window.location.href),
     fullUrl: window.location.href,
     title: cleanText(document.title).slice(0, 140),
-    heading: extractSelectedOfferHeading(),
+    heading: selectedMeta.heading,
+    company: selectedMeta.company,
+    alreadyApplied: selectedMeta.alreadyApplied,
     textLength: bodyText.length,
     textHash: `${fnv1aHash(bodyText)}:${bodyText.length}`,
     textDigest: `${bodyText.slice(0, 700)}\n...\n${bodyText.slice(-1200)}`.slice(0, 1950),

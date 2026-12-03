@@ -6,6 +6,7 @@ import { agentActOnTab, agentObserveTab, els, sendTabCommand, state } from './st
 import {
   appendFeedCard,
   appendNextPageCard,
+  clearFeedCards,
   createAgentProgressCard,
   promptAgentBlocked,
   promptAgentUserInput,
@@ -110,7 +111,10 @@ function accumulateUsage(total, stepUsage) {
 }
 
 export async function processSingleJobTab(tabId, portal, { strictMatch = false, signal = null } = {}) {
-  if (!signal) state.abortBatch = false;
+  if (!signal) {
+    state.abortBatch = false;
+    clearFeedCards();
+  }
   let stoppedLocally = false;
   let isPaused = false;
   let resumeWaiter = null;
@@ -421,6 +425,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
 
 export async function runBatchFromSearchList(tabId, portal) {
   state.abortBatch = false;
+  clearFeedCards();
   state.batchAbortController = new AbortController();
   const signal = state.batchAbortController.signal;
   els.stopRunBtn.classList.remove('hidden');

@@ -84,6 +84,7 @@ export const state = {
   hasPdf: false,
   activeTab: null,
   tabInfo: null,
+  lastContextUrl: '',
   isRunning: false,
   abortBatch: false,
   refreshSeq: 0,
@@ -141,6 +142,7 @@ export function resetSessionState() {
   state.cvFileName = null;
   state.hasPdf = false;
   state.tabInfo = null;
+  state.lastContextUrl = '';
   els.creditsPill.classList.add('hidden');
   els.creditsPill.textContent = '0';
   els.feedContainer.innerHTML = '';

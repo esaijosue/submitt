@@ -200,8 +200,10 @@
       };
       const observer = new MutationObserver(emitChange);
       observer.observe(document.body, { childList: true, subtree: true });
+      window.addEventListener('hashchange', emitChange);
       window.addEventListener('pagehide', () => {
         clearTimeout(notifyTimer);
+        window.removeEventListener('hashchange', emitChange);
         observer.disconnect();
       }, { once: true });
     }
