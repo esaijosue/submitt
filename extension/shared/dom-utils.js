@@ -29,3 +29,41 @@ export function readFileAsBase64(file) {
     reader.readAsDataURL(file);
   });
 }
+
+export function extractMaxOfferedSalaryPen(text) {
+  const src = String(text || '');
+  const matches = [...src.matchAll(/(?:s\/\.?|pen)\s*(\d[\d.,]*)/gi)];
+  const amounts = [];
+  for (const m of matches) {
+    let rawNum = m[1].replace(/[.,]$/, '');
+    rawNum = rawNum.replace(/[.,]\d{2}$/, '');
+    const digits = rawNum.replace(/[^\d]/g, '');
+    const value = Number(digits);
+    if (Number.isFinite(value) && value >= 300 && value <= 100000) {
+      amounts.push(value);
+    }
+  }
+  return amounts.length ? Math.max(...amounts) : null;
+}
+
+export function evaluateJobLocalFilters(text, prefs = {}) {
+  const corpus = String(text || '').toLowerCase();
+  const excluded = (prefs.excludedKeywords || []).map((k) => String(k).trim().toLowerCase()).filter(Boolean);
+  const hitExcluded = excluded.find((kw) => corpus.includes(kw));
+  if (hitExcluded) {
+    return { skip: true, reason: 'excluded', matched: hitExcluded };
+  }
+
+  const required = (prefs.requiredKeywords || []).map((k) => String(k).trim().toLowerCase()).filter(Boolean);
+  if (required.length > 0 && !required.some((kw) => corpus.includes(kw))) {
+    return { skip: true, reason: 'missing_required' };
+  }
+
+  const offeredPen = extractMaxOfferedSalaryPen(text);
+  const targetSalary = Number(prefs.expectedSalaryPen || 0);
+  if (targetSalary > 0 && offeredPen !== null && offeredPen < Math.round(targetSalary * 0.8)) {
+    return { skip: true, reason: 'low_salary', offeredPen, targetSalary };
+  }
+
+  return { skip: false, offeredPen };
+}

@@ -125,7 +125,8 @@ export function getRuntimeConfig() {
       district: '',
       availability: 'Inmediata',
       driverLicense: null,
-      excludedKeywords: ['prácticas', 'practicante', 'ad honorem'],
+      excludedKeywords: ['prácticas', 'practicante', 'ad honorem', 'trainee', 'training'],
+      requiredKeywords: [],
       minMatchScore: 55
     }
   };

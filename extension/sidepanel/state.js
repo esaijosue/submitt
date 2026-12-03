@@ -55,6 +55,7 @@ export const els = {
   prefDistrict: document.getElementById('prefDistrict'),
   prefAvailability: document.getElementById('prefAvailability'),
   prefMinMatch: document.getElementById('prefMinMatch'),
+  prefRequired: document.getElementById('prefRequired'),
   prefExcluded: document.getElementById('prefExcluded'),
   savePrefsBtn: document.getElementById('savePrefsBtn'),
   reuploadCvBtn: document.getElementById('reuploadCvBtn'),

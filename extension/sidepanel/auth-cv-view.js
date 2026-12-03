@@ -17,6 +17,7 @@ function hydratePrefsUI() {
   els.prefDistrict.value = p.district || '';
   els.prefAvailability.value = p.availability || SP_COPY.common.defaultAvailability;
   els.prefMinMatch.value = p.minMatchScore ?? 55;
+  if (els.prefRequired) els.prefRequired.value = (p.requiredKeywords || []).join(', ');
   els.prefExcluded.value = (p.excludedKeywords || []).join(', ');
   els.profileSummaryTag.textContent = state.profile?.fullName || state.user?.fullName || SP_COPY.common.profileTitle;
 
@@ -250,6 +251,10 @@ export function createSessionController({ onRefreshTabState }) {
         .split(',')
         .map((s) => s.trim().toLowerCase())
         .filter(Boolean);
+      const requiredKeywords = (els.prefRequired?.value || '')
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
 
       clearTimeout(prefsMsgTimer);
       try {
@@ -261,7 +266,8 @@ export function createSessionController({ onRefreshTabState }) {
               district: els.prefDistrict.value.trim(),
               availability: els.prefAvailability.value.trim() || SP_COPY.common.defaultAvailability,
               minMatchScore: Number(els.prefMinMatch.value || 55),
-              excludedKeywords
+              excludedKeywords,
+              requiredKeywords
             }
           })
         });

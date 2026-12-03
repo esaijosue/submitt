@@ -53,6 +53,8 @@ function sanitizePrefsPatch(existing, patch) {
   }
   const excluded = sanitizeStringArray(patch.excludedKeywords, { lowercase: true, maxItems: 40 });
   if (excluded !== undefined) next.excludedKeywords = excluded;
+  const required = sanitizeStringArray(patch.requiredKeywords, { lowercase: true, maxItems: 40 });
+  if (required !== undefined) next.requiredKeywords = required;
   return next;
 }
 

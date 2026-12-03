@@ -18,7 +18,7 @@ const { makePasswordHash, verifyPassword } = await import('../server/auth/passwo
 const { buildPrepareCacheKey } = await import('../server/routes/apply.routes.js');
 const { sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate } = await import('../server/llm-gateway.js');
 const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults } = await import('../server/db/defaults.js');
-const { escapeHtml } = await import('../extension/shared/dom-utils.js');
+const { escapeHtml, extractMaxOfferedSalaryPen, evaluateJobLocalFilters } = await import('../extension/shared/dom-utils.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -83,6 +83,25 @@ assert.deepEqual(mapFallbackTarget('openrouter', 'google/gemini-2.5-flash-lite')
 assert.equal(
   stripJobBoilerplate('Buscamos ingeniero HSE. El contenido de este aviso es propiedad del anunciante. Todos los derechos.'),
   'Buscamos ingeniero HSE.'
+);
+assert.equal(extractMaxOfferedSalaryPen('Planilla S/. 1.130,00 mensual'), 1130);
+assert.equal(extractMaxOfferedSalaryPen('Sueldo S/ 2,200 - S/ 3,800 más bonos'), 3800);
+assert.equal(extractMaxOfferedSalaryPen('Salario acorde al mercado'), null);
+assert.deepEqual(
+  evaluateJobLocalFilters('Supervisor SSOMA · S/. 1.130,00', { expectedSalaryPen: 3500, excludedKeywords: ['trainee'] }),
+  { skip: true, reason: 'low_salary', offeredPen: 1130, targetSalary: 3500 }
+);
+assert.equal(
+  evaluateJobLocalFilters('Asesor Trainee HSE', { excludedKeywords: ['practicante', 'trainee'] }).reason,
+  'excluded'
+);
+assert.equal(
+  evaluateJobLocalFilters('Ejecutivo de Ventas', { requiredKeywords: ['hse', 'ssoma'] }).reason,
+  'missing_required'
+);
+assert.equal(
+  evaluateJobLocalFilters('Ingeniero HSE · S/ 3,200', { expectedSalaryPen: 3500, requiredKeywords: ['hse'] }).skip,
+  false
 );
 
 const upgradedPortals = mergePortalConfigDefaults({

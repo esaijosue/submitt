@@ -42,6 +42,7 @@ export function renderApprovalCard({
   matchScore,
   matchedKeywords = [],
   missingRequirements = [],
+  lowSalaryWarning = null,
   salaryTip = null,
   answers,
   usage,
@@ -60,6 +61,10 @@ export function renderApprovalCard({
 
   const missingHtml = missingRequirements.length
     ? `<p class="small warn-text">${escapeHtml(SP_COPY.apply.missingLabel(missingRequirements))}</p>`
+    : '';
+
+  const lowSalaryHtml = lowSalaryWarning
+    ? `<p class="small warn-text">${escapeHtml(lowSalaryWarning)}</p>`
     : '';
 
   const salaryTipHtml = salaryTip
@@ -88,6 +93,7 @@ export function renderApprovalCard({
     </div>
     <p class="small"><strong>${escapeHtml(detail.title)}</strong></p>
     ${keywordsHtml}
+    ${lowSalaryHtml}
     ${missingHtml}
     ${salaryTipHtml}
     <div>${fieldsHtml}</div>

@@ -80,6 +80,9 @@ export const SP_COPY = {
     skippedLowMatchTitle: (score) => `Omitido · Match ${score}%`,
     matchedLabel: 'Coincidencias detectadas',
     missingLabel: (reqs) => `Falta: ${reqs.join(', ')}`,
+    lowSalarySkipTitle: (offered) => `Omitido · Sueldo S/ ${offered}`,
+    lowSalaryWarn: (offered, target) => `Aviso: sueldo publicado S/ ${offered} (menor a tu objetivo S/ ${target}).`,
+    excludedSkipTitle: 'Omitido por tus filtros de palabras',
     nextStepQuestionsTitle: 'Preguntas adicionales del aviso',
     nextStepQuestionsBody: 'Responde las preguntas del modal para completar el envío.',
     defaultQuestionLabel: (idx) => `Pregunta ${idx}`,
@@ -99,7 +102,10 @@ export const SP_COPY = {
   },
   batch: {
     filteredTitle: 'Cola filtrada',
-    filteredBody: (fitCount, visibleCount) => `${fitCount} ofertas aptas de ${visibleCount} visibles.`,
+    filteredBody: (fitCount, visibleCount, extra = '') =>
+      `${fitCount} ofertas aptas de ${visibleCount} visibles${extra ? ` (${extra})` : ''}.`,
+    skippedKeywordCount: (n) => `${n} por palabras clave`,
+    skippedSalaryCount: (n) => `${n} por sueldo menor`,
     stoppedTitle: 'Detenido',
     stoppedBody: 'Lote detenido.',
     evaluating: (idx, total) => `Evaluando ${idx} de ${total}`,

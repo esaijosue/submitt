@@ -1,7 +1,7 @@
 import { ENDPOINTS, LIMITS, MSG_TYPES, PAGE_STATES, TIMINGS } from '../shared/constants.js';
 import { SP_COPY } from '../shared/copy.es.js';
 import { apiFetch } from '../shared/api.js';
-import { escapeHtml } from '../shared/dom-utils.js';
+import { escapeHtml, evaluateJobLocalFilters } from '../shared/dom-utils.js';
 import { els, sendTabCommand, state } from './state.js';
 import { appendFeedCard, appendNextPageCard, renderApprovalCard } from './feed-renderer.js';
 
@@ -120,7 +120,7 @@ async function logApplication(portal, detail, matchScore, answers, status, usage
 export async function processSingleJobTab(
   tabId,
   portal,
-  { autoSubmit = false, onApprovalResolved = null, depth = 0, parentReservationId = null } = {}
+  { autoSubmit = false, onApprovalResolved = null, depth = 0, parentReservationId = null, applyBatchFilters = false } = {}
 ) {
   const ping = await sendTabCommand(tabId, portal, { type: MSG_TYPES.extractJobAndForm });
   if (!ping.ok) throw new Error(ping.error || SP_COPY.apply.readError);
@@ -162,6 +162,23 @@ export async function processSingleJobTab(
       tone: 'warn'
     });
     return { status: 'duplicate' };
+  }
+
+  let lowSalaryWarning = null;
+  if (depth === 0 && detail) {
+    const localCheck = evaluateJobLocalFilters(`${detail.title || ''} ${detail.description || ''}`, state.preferences);
+    if (localCheck.skip) {
+      if (applyBatchFilters) {
+        const skipTitle = localCheck.reason === 'low_salary'
+          ? SP_COPY.apply.lowSalarySkipTitle(localCheck.offeredPen)
+          : SP_COPY.apply.excludedSkipTitle;
+        appendFeedCard({ title: skipTitle, bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`, tone: 'warn' });
+        return { status: `skipped_${localCheck.reason}` };
+      }
+      if (localCheck.reason === 'low_salary') {
+        lowSalaryWarning = SP_COPY.apply.lowSalaryWarn(localCheck.offeredPen, localCheck.targetSalary);
+      }
+    }
   }
 
   if (fields.length === 0 && (ping.pageState === PAGE_STATES.JOB_DETAIL || ping.pageState === PAGE_STATES.SPLIT_VIEW)) {
@@ -296,6 +313,7 @@ export async function processSingleJobTab(
     matchScore,
     matchedKeywords,
     missingRequirements,
+    lowSalaryWarning,
     salaryTip,
     answers,
     usage: prep.usage,
@@ -307,7 +325,8 @@ export async function processSingleJobTab(
         autoSubmit,
         onApprovalResolved,
         depth: depth + 1,
-        parentReservationId: activeReservationId
+        parentReservationId: activeReservationId,
+        applyBatchFilters
       })
       : null,
     onResolved: onApprovalResolved
@@ -324,18 +343,26 @@ export async function runBatchFromSearchList(tabId, portal, isSplitView) {
   try {
     const listRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.extractSearchList });
     const items = listRes.items || [];
-    const excluded = (state.preferences?.excludedKeywords || []).map((k) => String(k).toLowerCase()).filter(Boolean);
     const autoSend = Boolean(els.batchAutoSendCheck.checked);
 
+    let skippedKeywords = 0;
+    let skippedSalary = 0;
     const filtered = items.filter((item) => {
-      const txt = `${item.title} ${item.snippet}`.toLowerCase();
-      return !excluded.some((kw) => txt.includes(kw));
+      const check = evaluateJobLocalFilters(`${item.title} ${item.snippet}`, state.preferences);
+      if (!check.skip) return true;
+      if (check.reason === 'low_salary') skippedSalary += 1;
+      else skippedKeywords += 1;
+      return false;
     });
+
+    const summaryParts = [];
+    if (skippedKeywords) summaryParts.push(SP_COPY.batch.skippedKeywordCount(skippedKeywords));
+    if (skippedSalary) summaryParts.push(SP_COPY.batch.skippedSalaryCount(skippedSalary));
 
     const limit = Math.min(filtered.length, LIMITS.maxBatchJobs);
     appendFeedCard({
       title: SP_COPY.batch.filteredTitle,
-      bodyHtml: `<p class="small">${SP_COPY.batch.filteredBody(filtered.length, items.length)}</p>`
+      bodyHtml: `<p class="small">${SP_COPY.batch.filteredBody(filtered.length, items.length, summaryParts.join(', '))}</p>`
     });
 
     for (let i = 0; i < limit; i++) {
@@ -363,6 +390,7 @@ export async function runBatchFromSearchList(tabId, portal, isSplitView) {
 
       const out = await processSingleJobTab(tabId, portal, {
         autoSubmit: autoSend,
+        applyBatchFilters: true,
         onApprovalResolved: (action) => resolveCard?.(action)
       });
 
