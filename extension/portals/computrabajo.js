@@ -225,12 +225,16 @@ export const computrabajoModule = {
   },
 
   extractJobDetail(config) {
-    const detailRoot = findRightDetailPane(config);
+    const hiddenDetailBox = document.querySelector('[data-offers-grid-detail-container]');
+    const detailRoot = findRightDetailPane(config) || hiddenDetailBox;
     const jsonLd = extractJobPostingJsonLd();
-    const title = extractTitleFromDetail(detailRoot, config) || cleanText(jsonLd?.title || '');
+    const activeCardTitle = document.querySelector('article.box_offer.sel a.js-o-link, article.box_offer.active a.js-o-link')?.textContent;
+    const title = cleanText(activeCardTitle || '') || extractTitleFromDetail(detailRoot, config) || cleanText(jsonLd?.title || '');
     const company = extractCompanyFromDetail(detailRoot, config) || cleanText(jsonLd?.hiringOrganization?.name || '');
-    const detailTxt = detailRoot ? cleanText(detailRoot.innerText) : '';
-    const alreadyApplied = isDetailApplied(detailRoot, detailTxt.slice(0, 1200));
+    const rawDetailText = hiddenDetailBox && hiddenDetailBox.classList.contains('hide')
+      ? cleanText(hiddenDetailBox.textContent)
+      : cleanText(detailRoot?.innerText || detailRoot?.textContent || '');
+    const alreadyApplied = isDetailApplied(detailRoot, rawDetailText.slice(0, 1200));
 
     const activeLink = document.querySelector('article.box_offer.sel a.js-o-link, article.box_offer.active a.js-o-link');
     const url = activeLink?.href || window.location.href.split('#')[0];
@@ -241,7 +245,7 @@ export const computrabajoModule = {
       title,
       company,
       alreadyApplied,
-      description: cleanText(detailTxt || jsonLd?.description || document.body.innerText).slice(0, 4500)
+      description: cleanText(rawDetailText || jsonLd?.description || document.body.innerText).slice(0, 4500)
     };
   },
 
@@ -258,9 +262,34 @@ export const computrabajoModule = {
   },
 
   submitForm(config) {
+    const kqFinalBtn = queryFirstVisible('[data-apply-ac-kq], [form-apply-kq] [type="submit"], #popup-apply [type="submit"]');
+    if (kqFinalBtn && !isDisabledByAncestor(kqFinalBtn)) {
+      kqFinalBtn.click();
+      return { submitted: true };
+    }
+
+    const applyBox = queryFirstVisible('[data-offers-grid-apply-container]:not(.hide), [form-apply-kq]');
+    if (applyBox) {
+      const visibleInput = [...applyBox.querySelectorAll('textarea, input[type="text"], input:not([type])')]
+        .find((inp) => isElementVisible(inp) && !isDisabledByAncestor(inp));
+      if (visibleInput) {
+        const inputWrap = visibleInput.closest('form, div[class*="box"], div[class*="input"], div') || applyBox;
+        const chatSubmit = [...inputWrap.querySelectorAll('button, a, [role="button"], span[class]')]
+          .find((btn) => {
+            if (!isElementVisible(btn) || isDisabledByAncestor(btn)) return false;
+            if (btn.matches('[back-show-detail-container-click], [close-popup-apply], .i_close')) return false;
+            return !btn.contains(visibleInput);
+          });
+        if (chatSubmit) {
+          chatSubmit.click();
+          return { submitted: true };
+        }
+      }
+    }
+
     return submitPortalForm(
       config?.selectors?.submitButton || '[data-apply-ac-kq], [form-apply-kq] [type="submit"], #popup-apply [type="submit"]',
-      /(enviar|postular|confirmar|finalizar)/i
+      /(enviar|postular|confirmar|finalizar|siguiente|continuar)/i
     );
   }
 };

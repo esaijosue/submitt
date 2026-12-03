@@ -6,6 +6,9 @@ function getOptionLabel(el) {
   return cleanText(lbl ? lbl.textContent : (el.getAttribute('aria-label') || el.value || el.textContent));
 }
 
+const GENERIC_PLACEHOLDER_RE = /^(escribe|ingresa|introduce|completa|digita)?\s*(tu\s*)?(respuesta|texto|comentario|aquí|aqui)(\s*aquí|\s*aqui)?$/i;
+const INTRO_HEADING_RE = /^(preguntas de selecci[oó]n|ya casi estamos|responde las preguntas|es importante para la empresa)/i;
+
 function findFieldLabel(el) {
   if (el.id) {
     const explicit = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
@@ -18,8 +21,8 @@ function findFieldLabel(el) {
     const txt = cleanText(clone.textContent);
     if (txt) return txt;
   }
-  const aria = el.getAttribute('aria-label');
-  if (aria) return cleanText(aria);
+  const aria = cleanText(el.getAttribute('aria-label') || '');
+  if (aria && !GENERIC_PLACEHOLDER_RE.test(aria)) return aria;
 
   const labelledBy = el.getAttribute('aria-labelledby');
   if (labelledBy) {
@@ -27,15 +30,27 @@ function findFieldLabel(el) {
     if (ref) return cleanText(ref.textContent);
   }
 
+  const stepScope = el.closest('[data-step], [div-kq], [form-apply-kq], [data-offers-grid-apply-container], [role="dialog"], .question, .form-group, .field');
+  if (stepScope) {
+    const candidates = [...stepScope.querySelectorAll('legend, label, h1, h2, h3, h4, p, strong, span')].filter((node) => {
+      if (!isElementVisible(node) || node.contains(el) || el.contains(node)) return false;
+      const txt = cleanText(node.textContent);
+      return txt.length >= 4 && txt.length <= 240 && !INTRO_HEADING_RE.test(txt) && !GENERIC_PLACEHOLDER_RE.test(txt);
+    });
+    const questionMatch = candidates.find((n) => n.textContent.includes('?')) || candidates[candidates.length - 1];
+    if (questionMatch) return cleanText(questionMatch.textContent);
+  }
+
   const container = el.closest('.question, .form-group, .field, [class*="question"], [class*="pregunta"], [class*="field"], fieldset, li, div');
   if (container) {
     const heading = container.querySelector('legend, label, p, h3, h4, span[class*="title"], span[class*="label"]');
     if (heading && !heading.contains(el)) {
       const txt = cleanText(heading.textContent);
-      if (txt && txt.length < 220) return txt;
+      if (txt && txt.length < 220 && !INTRO_HEADING_RE.test(txt)) return txt;
     }
   }
-  return cleanText(el.getAttribute('placeholder') || el.name || SP_COPY.portals.defaultFieldLabel);
+  const rawPh = cleanText(el.getAttribute('placeholder') || '');
+  return (rawPh && !GENERIC_PLACEHOLDER_RE.test(rawPh) ? rawPh : cleanText(el.name || SP_COPY.portals.defaultFieldLabel));
 }
 
 function findScopeRoot(preferredContainerSelectors = []) {

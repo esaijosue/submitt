@@ -101,7 +101,14 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
         throw httpError.rateLimited(MESSAGES.apply.dailyLimitReached(user.dailyLimit));
       }
 
-      const nextBalance = await repo.deductOneCredit(user.id);
+      const incomingReservationId = body.reservationId ? String(body.reservationId).trim() : '';
+      const reuseExistingCredit = incomingReservationId
+        ? await repo.hasActiveReservation(incomingReservationId, user.id, jobUrl)
+        : false;
+
+      const nextBalance = reuseExistingCredit
+        ? user.creditsBalance
+        : await repo.deductOneCredit(user.id);
       if (nextBalance === null) {
         throw httpError.paymentRequired();
       }
@@ -121,11 +128,13 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
           runtimeConfig: config
         });
 
-        const reservation = await repo.createCreditReservation({
-          id: newId('rsv'),
-          userId: user.id,
-          jobUrl
-        });
+        const reservationId = reuseExistingCredit
+          ? incomingReservationId
+          : (await repo.createCreditReservation({
+            id: newId('rsv'),
+            userId: user.id,
+            jobUrl
+          })).id;
 
         if (urlHash && !cachedJobSpec && jobSpec) {
           await repo.setJobSpecCache(urlHash, jobSpec);
@@ -135,12 +144,14 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
         return {
           result,
           usage,
-          reservationId: reservation.id,
+          reservationId,
           creditsBalance: nextBalance,
           todayCount
         };
       } catch (err) {
-        await repo.adjustUserCredits(user.id, 1);
+        if (!reuseExistingCredit) {
+          await repo.adjustUserCredits(user.id, 1);
+        }
         throw err;
       }
     })();

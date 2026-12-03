@@ -155,16 +155,19 @@
       }
 
       if (msg.type === MSG_TYPES.submitForm) {
+        const prevSig = mod.extractFormFields(config).map((f) => f.label).join('|');
         const res = mod.submitForm(config);
         if (res.submitted) {
           await waitForDomSettlement(() => {
             const st = mod.detectPageState(config);
-            return [
-              PAGE_STATES.APPLIED_CONFIRMATION,
-              PAGE_STATES.APPLY_FORM,
-              PAGE_STATES.LOGIN_REQUIRED,
-              PAGE_STATES.CAPTCHA
-            ].includes(st);
+            if ([PAGE_STATES.APPLIED_CONFIRMATION, PAGE_STATES.LOGIN_REQUIRED, PAGE_STATES.CAPTCHA].includes(st)) {
+              return true;
+            }
+            if (st === PAGE_STATES.APPLY_FORM) {
+              const curSig = mod.extractFormFields(config).map((f) => f.label).join('|');
+              return Boolean(curSig && curSig !== prevSig);
+            }
+            return st === PAGE_STATES.SPLIT_VIEW || st === PAGE_STATES.JOB_DETAIL;
           }, 1800);
         }
         const pageState = mod.detectPageState(config);

@@ -324,6 +324,26 @@ try {
   assert.equal(prepFail.status, 200);
   assert.equal(prepFail.data.creditsBalance, 3);
 
+  // Paso 2 del mismo aviso (flujo conversacional) no debe cobrar segundo crédito
+  const prepStep2 = await req('/api/apply/prepare', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      reservationId: prepFail.data.reservationId,
+      job: {
+        portal: 'bumeran',
+        url: 'https://www.bumeran.com.pe/empleos/otro-aviso-999.html',
+        title: 'Supervisor HSE',
+        company: 'Minera Sur',
+        description: 'Experiencia en SSOMA y SAP en Lima.'
+      },
+      fields: [{ id: 's2', type: 'text', label: '¿Cuál es su lugar de residencia?', required: true }]
+    })
+  });
+  assert.equal(prepStep2.status, 200);
+  assert.equal(prepStep2.data.creditsBalance, 3);
+  assert.equal(prepStep2.data.reservationId, prepFail.data.reservationId);
+
   const refundOk = await req('/api/apply/refund', {
     method: 'POST',
     headers: { Authorization: `Bearer ${userToken}` },

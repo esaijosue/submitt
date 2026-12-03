@@ -3,7 +3,7 @@ import { SP_COPY } from '../shared/copy.es.js';
 import { apiFetch } from '../shared/api.js';
 import { escapeHtml, evaluateJobLocalFilters } from '../shared/dom-utils.js';
 import { els, sendTabCommand, state } from './state.js';
-import { appendFeedCard, appendNextPageCard, renderApprovalCard } from './feed-renderer.js';
+import { appendFeedCard, appendNextPageCard, clearPendingApprovalCards, renderApprovalCard } from './feed-renderer.js';
 
 function abortableSleep(ms, signal) {
   return new Promise((resolve) => {
@@ -122,6 +122,9 @@ export async function processSingleJobTab(
   portal,
   { autoSubmit = false, onApprovalResolved = null, depth = 0, parentReservationId = null, applyBatchFilters = false } = {}
 ) {
+  if (depth === 0) {
+    clearPendingApprovalCards();
+  }
   const ping = await sendTabCommand(tabId, portal, { type: MSG_TYPES.extractJobAndForm });
   if (!ping.ok) throw new Error(ping.error || SP_COPY.apply.readError);
 
@@ -217,7 +220,7 @@ export async function processSingleJobTab(
 
   const prep = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyPrepare, {
     method: 'POST',
-    body: JSON.stringify({ job: detail, fields })
+    body: JSON.stringify({ job: detail, fields, reservationId: parentReservationId })
   });
   const activeReservationId = prep.reservationId || parentReservationId || null;
 
@@ -277,12 +280,13 @@ export async function processSingleJobTab(
       });
       return { status: 'login_required' };
     }
-    if (subRes.ok && subRes.pageState === PAGE_STATES.APPLY_FORM && depth < 2) {
+    if (subRes.ok && subRes.pageState === PAGE_STATES.APPLY_FORM && depth < 6) {
       return processSingleJobTab(tabId, portal, {
         autoSubmit,
         onApprovalResolved,
         depth: depth + 1,
-        parentReservationId: activeReservationId
+        parentReservationId: activeReservationId,
+        applyBatchFilters
       });
     }
     if (subRes.ok) {
@@ -320,7 +324,7 @@ export async function processSingleJobTab(
     reservationId: activeReservationId,
     onLogApplication: logApplication,
     onReportOrRefund: handleReportOrRefund,
-    onNextStepForm: depth < 2
+    onNextStepForm: depth < 6
       ? () => processSingleJobTab(tabId, portal, {
         autoSubmit,
         onApprovalResolved,

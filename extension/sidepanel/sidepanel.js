@@ -4,7 +4,7 @@ import { ApiError } from '../shared/api.js';
 import { escapeHtml } from '../shared/dom-utils.js';
 import { els, sendTabCommand, state } from './state.js';
 import { applyThemeUI, initSidepanelTheme } from './theme.js';
-import { appendFeedCard } from './feed-renderer.js';
+import { appendFeedCard, clearPendingApprovalCards } from './feed-renderer.js';
 import { processSingleJobTab, runBatchFromSearchList } from './apply-runner.js';
 import { createSessionController } from './auth-cv-view.js';
 
@@ -89,10 +89,20 @@ async function refreshActiveTabState() {
       showContextBanner(label, info.detail.title || SP_COPY.tabState.defaultJobTitle, info.detail.company || '');
 
       if (!info.detail.alreadyApplied) {
-        els.applyCurrentBtn.textContent = info.pageState === PAGE_STATES.APPLY_FORM
-          ? SP_COPY.tabState.fillFormBtn
-          : SP_COPY.tabState.applyBtn;
-        els.applyCurrentBtn.classList.remove('hidden');
+        const activeApproval = els.feedContainer.querySelector('.step-card[data-active-approval="1"]');
+        if (activeApproval && activeApproval.dataset.jobUrl && info.detail.url && activeApproval.dataset.jobUrl !== info.detail.url) {
+          clearPendingApprovalCards();
+        }
+        const stillShowingSameApproval = Boolean(
+          els.feedContainer.querySelector('.step-card[data-active-approval="1"]') &&
+          info.pageState === PAGE_STATES.APPLY_FORM
+        );
+        if (!stillShowingSameApproval) {
+          els.applyCurrentBtn.textContent = info.pageState === PAGE_STATES.APPLY_FORM
+            ? SP_COPY.tabState.fillFormBtn
+            : SP_COPY.tabState.applyBtn;
+          els.applyCurrentBtn.classList.remove('hidden');
+        }
       }
     }
 
@@ -138,7 +148,10 @@ async function runAction(mode) {
         state.tabInfo.pageState === PAGE_STATES.SPLIT_VIEW
       );
     } else {
-      await processSingleJobTab(state.activeTab.id, portalMeta.id, { autoSubmit: false });
+      await processSingleJobTab(state.activeTab.id, portalMeta.id, {
+        autoSubmit: false,
+        onApprovalResolved: () => refreshActiveTabState().catch(() => {})
+      });
     }
   } catch (err) {
     const isNetworkErr = !(err instanceof ApiError) && err instanceof TypeError;

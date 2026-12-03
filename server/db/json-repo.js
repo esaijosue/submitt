@@ -246,6 +246,12 @@ export async function createLocalJsonRepo(config) {
       await persist();
       return true;
     },
+    async hasActiveReservation(id, userId, jobUrl = '') {
+      if (!id) return false;
+      const rsv = (await load()).creditReservations?.[id];
+      if (!rsv || rsv.userId !== userId || rsv.status !== 'reserved') return false;
+      return !jobUrl || !rsv.jobUrl || rsv.jobUrl === jobUrl;
+    },
     async refundCreditReservation(id, userId) {
       if (!id) return { error: 'not_found' };
       const s = await load();

@@ -392,6 +392,15 @@ export async function createPostgresRepo(config) {
       );
       return rowCount > 0;
     },
+    async hasActiveReservation(id, userId, jobUrl = '') {
+      if (!id) return false;
+      const { rows } = await pool.query(
+        `SELECT job_url FROM credit_reservations WHERE id = $1 AND user_id = $2 AND status = 'reserved'`,
+        [id, userId]
+      );
+      if (!rows[0]) return false;
+      return !jobUrl || !rows[0].job_url || rows[0].job_url === jobUrl;
+    },
     async refundCreditReservation(id, userId) {
       if (!id) return { error: 'not_found' };
       const client = await pool.connect();

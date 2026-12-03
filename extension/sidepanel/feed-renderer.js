@@ -3,9 +3,16 @@ import { SP_COPY } from '../shared/copy.es.js';
 import { escapeHtml } from '../shared/dom-utils.js';
 import { els, sendTabCommand } from './state.js';
 
-export function appendFeedCard({ title, bodyHtml, tone = 'neutral' }) {
+export function clearPendingApprovalCards() {
+  els.feedContainer
+    .querySelectorAll('.step-card[data-active-approval="1"], .step-card[data-transient="1"]')
+    .forEach((el) => el.remove());
+}
+
+export function appendFeedCard({ title, bodyHtml, tone = 'neutral', transient = false }) {
   const card = document.createElement('div');
   card.className = `step-card ${tone}`;
+  if (transient) card.dataset.transient = '1';
   card.innerHTML = `<div class="step-head"><span>${escapeHtml(title)}</span></div><div>${bodyHtml}</div>`;
   els.feedContainer.prepend(card);
 
@@ -18,6 +25,9 @@ export function appendFeedCard({ title, bodyHtml, tone = 'neutral' }) {
 export function appendNextPageCard({ onContinue }) {
   const card = document.createElement('div');
   card.className = 'step-card';
+  card.dataset.activeApproval = '1';
+  card.dataset.jobUrl = String(detail?.url || '');
+  clearPendingApprovalCards();
   card.innerHTML = `
     <div class="step-head"><span>${SP_COPY.batch.nextPageTitle}</span></div>
     <p class="small">${SP_COPY.batch.nextPageBody}</p>
@@ -54,6 +64,9 @@ export function renderApprovalCard({
 }) {
   const card = document.createElement('div');
   card.className = 'step-card';
+  card.dataset.activeApproval = '1';
+  card.dataset.jobUrl = String(detail?.url || '');
+  clearPendingApprovalCards();
 
   const keywordsHtml = matchedKeywords.length
     ? `<div class="kw-row">${matchedKeywords.map((kw) => `<span class="kw-chip">${escapeHtml(kw)}</span>`).join('')}</div>`
@@ -144,12 +157,15 @@ export function renderApprovalCard({
         return;
       }
       if (subRes.ok && subRes.pageState === PAGE_STATES.APPLY_FORM && onNextStepForm) {
+        delete card.dataset.activeApproval;
+        card.dataset.transient = '1';
         card.className = 'step-card';
         card.innerHTML = `<div class="step-head"><span>${SP_COPY.apply.nextStepQuestionsTitle}</span></div><p class="small">${SP_COPY.apply.nextStepQuestionsBody}</p>`;
         await onNextStepForm();
         return;
       }
       if (subRes.ok) {
+        delete card.dataset.activeApproval;
         await onLogApplication(portal, detail, matchScore, finalAnswers, 'applied', usage, reservationId);
         card.className = 'step-card ok';
         card.innerHTML = `<div class="step-head"><span>${SP_COPY.apply.sentTitle}</span></div><p class="small">${escapeHtml(detail.title)}</p>`;
@@ -163,7 +179,8 @@ export function renderApprovalCard({
               <button class="btn btn-secondary btn-sm recover-btn">${reservationId ? SP_COPY.apply.reportAndRefundBtn : SP_COPY.apply.reportFailBtn}</button>
             </div>
           `,
-          tone: 'warn'
+          tone: 'warn',
+          transient: true
         });
         const recBtn = recoverCard.querySelector('.recover-btn');
         recBtn?.addEventListener('click', async () => {
@@ -184,7 +201,8 @@ export function renderApprovalCard({
             <button class="btn btn-secondary btn-sm recover-btn">${reservationId ? SP_COPY.apply.reportAndRefundBtn : SP_COPY.apply.reportFailBtn}</button>
           </div>
         `,
-        tone: 'error'
+        tone: 'error',
+        transient: true
       });
       const recBtn = errCard.querySelector('.recover-btn');
       recBtn?.addEventListener('click', async () => {
