@@ -47,7 +47,9 @@ export async function createLocalJsonRepo(config) {
       applications: [],
       payments: [],
       telemetryAlerts: [],
-      prepareCache: {}
+      prepareCache: {},
+      jobSpecCache: {},
+      creditReservations: {}
     };
   }
 
@@ -201,6 +203,60 @@ export async function createLocalJsonRepo(config) {
         for (const k of toDelete) delete s.prepareCache[k];
       }
       await persist();
+    },
+    async getJobSpecCache(urlHash) {
+      return (await load()).jobSpecCache?.[urlHash] || null;
+    },
+    async setJobSpecCache(urlHash, spec) {
+      const s = await load();
+      if (!s.jobSpecCache) s.jobSpecCache = {};
+      s.jobSpecCache[urlHash] = spec;
+      const keys = Object.keys(s.jobSpecCache);
+      if (keys.length > MAX_PREPARE_CACHE_ENTRIES) {
+        const toDelete = keys.slice(0, keys.length - MAX_PREPARE_CACHE_ENTRIES);
+        for (const k of toDelete) delete s.jobSpecCache[k];
+      }
+      await persist();
+    },
+    async createCreditReservation({ id, userId, jobUrl }) {
+      const s = await load();
+      if (!s.creditReservations) s.creditReservations = {};
+      s.creditReservations[id] = {
+        id,
+        userId,
+        jobUrl: String(jobUrl || ''),
+        status: 'reserved',
+        createdAt: new Date().toISOString()
+      };
+      const keys = Object.keys(s.creditReservations);
+      if (keys.length > MAX_PREPARE_CACHE_ENTRIES * 2) {
+        for (const k of keys.slice(0, keys.length - MAX_PREPARE_CACHE_ENTRIES * 2)) {
+          delete s.creditReservations[k];
+        }
+      }
+      await persist();
+      return s.creditReservations[id];
+    },
+    async consumeCreditReservation(id, userId) {
+      if (!id) return false;
+      const s = await load();
+      const rsv = s.creditReservations?.[id];
+      if (!rsv || rsv.userId !== userId || rsv.status !== 'reserved') return false;
+      rsv.status = 'consumed';
+      await persist();
+      return true;
+    },
+    async refundCreditReservation(id, userId) {
+      if (!id) return { error: 'not_found' };
+      const s = await load();
+      const rsv = s.creditReservations?.[id];
+      if (!rsv || rsv.userId !== userId) return { error: 'not_found' };
+      if (rsv.status !== 'reserved') return { error: 'already_processed' };
+      rsv.status = 'refunded';
+      const u = s.users.find((x) => x.id === userId);
+      if (u) u.creditsBalance += 1;
+      await persist();
+      return { ok: true, creditsBalance: u?.creditsBalance ?? 0 };
     },
     async createApplication(app) {
       const s = await load();

@@ -358,6 +358,75 @@ export async function createPostgresRepo(config) {
         [MAX_PREPARE_CACHE_ENTRIES]
       );
     },
+    async getJobSpecCache(urlHash) {
+      const { rows } = await pool.query(`SELECT spec FROM job_spec_cache WHERE url_hash = $1`, [urlHash]);
+      return rows[0]?.spec || null;
+    },
+    async setJobSpecCache(urlHash, spec) {
+      await pool.query(
+        `INSERT INTO job_spec_cache (url_hash, spec, created_at) VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (url_hash) DO UPDATE SET spec = EXCLUDED.spec, created_at = NOW()`,
+        [urlHash, JSON.stringify(spec)]
+      );
+      await pool.query(
+        `DELETE FROM job_spec_cache WHERE url_hash IN (
+           SELECT url_hash FROM job_spec_cache ORDER BY created_at DESC OFFSET $1
+         )`,
+        [MAX_PREPARE_CACHE_ENTRIES]
+      );
+    },
+    async createCreditReservation({ id, userId, jobUrl }) {
+      const { rows } = await pool.query(
+        `INSERT INTO credit_reservations (id, user_id, job_url, status)
+         VALUES ($1, $2, $3, 'reserved') RETURNING *`,
+        [id, userId, String(jobUrl || '')]
+      );
+      return rows[0];
+    },
+    async consumeCreditReservation(id, userId) {
+      if (!id) return false;
+      const { rowCount } = await pool.query(
+        `UPDATE credit_reservations SET status = 'consumed'
+         WHERE id = $1 AND user_id = $2 AND status = 'reserved'`,
+        [id, userId]
+      );
+      return rowCount > 0;
+    },
+    async refundCreditReservation(id, userId) {
+      if (!id) return { error: 'not_found' };
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rows: curRows } = await client.query(
+          `SELECT status FROM credit_reservations WHERE id = $1 AND user_id = $2 FOR UPDATE`,
+          [id, userId]
+        );
+        const cur = curRows[0];
+        if (!cur) {
+          await client.query('ROLLBACK');
+          return { error: 'not_found' };
+        }
+        if (cur.status !== 'reserved') {
+          await client.query('ROLLBACK');
+          return { error: 'already_processed' };
+        }
+        await client.query(
+          `UPDATE credit_reservations SET status = 'refunded' WHERE id = $1`,
+          [id]
+        );
+        const { rows: userRows } = await client.query(
+          `UPDATE users SET credits_balance = credits_balance + 1 WHERE id = $1 RETURNING credits_balance`,
+          [userId]
+        );
+        await client.query('COMMIT');
+        return { ok: true, creditsBalance: userRows[0]?.credits_balance ?? 0 };
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
     async createApplication(app) {
       const { rows } = await pool.query(
         `INSERT INTO applications (id, user_id, portal, job_url, job_title, company_name, match_score, answers, status, usage)

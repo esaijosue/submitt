@@ -1,9 +1,9 @@
 import { SP_COPY } from '../shared/copy.es.js';
-import { cleanText, isElementVisible } from './dom-helpers.js';
+import { cleanText, isDisabledByAncestor, isElementVisible, queryAllDeep } from './dom-helpers.js';
 
 function getOptionLabel(el) {
   const lbl = el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : el.closest('label');
-  return cleanText(lbl ? lbl.textContent : el.value);
+  return cleanText(lbl ? lbl.textContent : (el.getAttribute('aria-label') || el.value || el.textContent));
 }
 
 function findFieldLabel(el) {
@@ -67,9 +67,9 @@ export function extractSemanticFormFields(
   const seenRadioKeys = new Set();
   let counter = 0;
 
-  const elements = [...root.querySelectorAll('input, textarea, select')];
+  const elements = queryAllDeep('input, textarea, select', root);
   for (const el of elements) {
-    if (!isElementVisible(el) || el.disabled) continue;
+    if (!isElementVisible(el) || isDisabledByAncestor(el)) continue;
     if (typeof excludeElement === 'function' && excludeElement(el)) continue;
     const tag = el.tagName.toLowerCase();
     const type = (el.getAttribute('type') || (tag === 'textarea' ? 'textarea' : tag === 'select' ? 'select' : 'text')).toLowerCase();
@@ -122,6 +122,55 @@ export function extractSemanticFormFields(
     fields.push(field);
   }
 
+  for (const group of queryAllDeep('[role="radiogroup"]', root)) {
+    if (!isElementVisible(group) || isDisabledByAncestor(group)) continue;
+    if (group.querySelector('input[type="radio"]')) continue;
+    const roleRadios = [...group.querySelectorAll('[role="radio"]')].filter((r) => isElementVisible(r) && !isDisabledByAncestor(r));
+    if (!roleRadios.length) continue;
+
+    const fieldId = `submitt_rg_${counter++}`;
+    if (mutateDom) roleRadios.forEach((r) => { r.dataset.submittGroup = fieldId; });
+    fields.push({
+      id: fieldId,
+      type: 'radio',
+      label: findFieldLabel(group),
+      required: group.getAttribute('aria-required') === 'true',
+      options: roleRadios.map((r, i) => ({
+        value: r.getAttribute('data-value') || getOptionLabel(r) || String(i),
+        label: getOptionLabel(r)
+      })),
+      isPreApply: markPreApply
+    });
+  }
+
+  for (const combo of queryAllDeep('[role="combobox"], button[aria-haspopup="listbox"], [aria-haspopup="listbox"]', root)) {
+    if (!isElementVisible(combo) || isDisabledByAncestor(combo)) continue;
+    if (combo.tagName === 'INPUT' || combo.tagName === 'SELECT' || combo.closest('header, nav, [role="search"]')) continue;
+    if (combo.dataset.submittId) continue;
+
+    const fieldId = `submitt_f_${counter++}`;
+    if (mutateDom) combo.dataset.submittId = fieldId;
+    const controlledId = combo.getAttribute('aria-controls');
+    const popupBox = controlledId ? document.getElementById(controlledId) : null;
+    const rawOpts = popupBox ? [...popupBox.querySelectorAll('[role="option"], li')] : [];
+
+    fields.push({
+      id: fieldId,
+      type: rawOpts.length ? 'select' : 'text',
+      label: findFieldLabel(combo),
+      placeholder: cleanText(combo.textContent),
+      required: combo.getAttribute('aria-required') === 'true',
+      currentValue: cleanText(combo.getAttribute('data-value') || ''),
+      ...(rawOpts.length ? {
+        options: rawOpts.map((opt) => ({
+          value: opt.getAttribute('data-value') || cleanText(opt.textContent),
+          label: cleanText(opt.textContent)
+        }))
+      } : {}),
+      isPreApply: markPreApply
+    });
+  }
+
   return fields;
 }
 
@@ -137,10 +186,28 @@ function setNativeValue(el, value) {
   } else {
     el.value = value;
   }
-  el.dispatchEvent(new Event('focus', { bubbles: true }));
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-  el.dispatchEvent(new Event('change', { bubbles: true }));
-  el.dispatchEvent(new Event('blur', { bubbles: true }));
+  el.dispatchEvent(new Event('focus', { bubbles: true, composed: true }));
+  el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+  el.dispatchEvent(new Event('blur', { bubbles: true, composed: true }));
+}
+
+function fillAriaCombobox(combo, targetVal) {
+  const normTarget = cleanText(targetVal).toLowerCase();
+  combo.click();
+  const controlledId = combo.getAttribute('aria-controls');
+  const scope = (controlledId && document.getElementById(controlledId)) || document;
+  const options = queryAllDeep('[role="option"], [role="listbox"] li, [role="listbox"] button', scope)
+    .filter((o) => isElementVisible(o) && !isDisabledByAncestor(o));
+  const match = options.find((o) => {
+    const val = (o.getAttribute('data-value') || '').toLowerCase();
+    const txt = cleanText(o.textContent).toLowerCase();
+    return val === normTarget || txt === normTarget || txt.includes(normTarget);
+  });
+  if (!match) return false;
+  match.click();
+  combo.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+  return true;
 }
 
 export function fillSemanticFormFields(answers) {
@@ -148,18 +215,19 @@ export function fillSemanticFormFields(answers) {
   for (const ans of answers || []) {
     if (ans.value === null || ans.value === undefined || ans.value === '') continue;
 
-    const radioGroup = document.querySelectorAll(`[data-submitt-group="${CSS.escape(ans.fieldId)}"]`);
+    const radioGroup = queryAllDeep(`[data-submitt-group="${CSS.escape(ans.fieldId)}"]`);
     if (radioGroup.length) {
       const targetStr = cleanText(ans.value).toLowerCase();
       for (const radio of radioGroup) {
-        if (radio.value === String(ans.value) || getOptionLabel(radio).toLowerCase() === targetStr) {
+        const radioVal = radio.value || radio.getAttribute('data-value') || '';
+        if (radioVal === String(ans.value) || getOptionLabel(radio).toLowerCase() === targetStr) {
           const parentLbl = radio.closest('label');
           if (parentLbl) parentLbl.click();
-          radio.checked = true;
+          if ('checked' in radio) radio.checked = true;
           radio.click();
-          radio.dispatchEvent(new Event('input', { bubbles: true }));
-          radio.dispatchEvent(new Event('change', { bubbles: true }));
-          radio.dispatchEvent(new Event('blur', { bubbles: true }));
+          radio.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+          radio.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+          radio.dispatchEvent(new Event('blur', { bubbles: true, composed: true }));
           filled.push(ans.fieldId);
           break;
         }
@@ -167,10 +235,14 @@ export function fillSemanticFormFields(answers) {
       continue;
     }
 
-    const el = document.querySelector(`[data-submitt-id="${CSS.escape(ans.fieldId)}"]`);
+    const el = queryAllDeep(`[data-submitt-id="${CSS.escape(ans.fieldId)}"]`)[0];
     if (!el) continue;
 
-    if (el.type === 'checkbox') {
+    if (el.getAttribute('role') === 'combobox' || el.getAttribute('aria-haspopup') === 'listbox') {
+      if (fillAriaCombobox(el, String(ans.value))) {
+        filled.push(ans.fieldId);
+      }
+    } else if (el.type === 'checkbox') {
       const shouldCheck = ans.value === true || String(ans.value).toLowerCase() === 'true' || String(ans.value).toLowerCase() === 'si';
       if (el.checked !== shouldCheck) el.click();
       filled.push(ans.fieldId);

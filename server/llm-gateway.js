@@ -536,13 +536,50 @@ export async function parseCvWithGateway({ rawText, pdfBase64, llmConfig, runtim
   };
 }
 
-export async function prepareApplicationWithGateway({ profile, prefs, job, fields, extraInstruction, llmConfig, runtimeConfig }) {
+export function stripJobBoilerplate(rawText) {
+  let text = String(rawText || '');
+  text = text
+    .replace(/el contenido de este aviso es propiedad del anunciante[\s\S]{0,400}/gi, ' ')
+    .replace(/(compartir aviso|denunciar aviso|postularme ahora|ver oferta completa|inicia sesi[oó]n para postular)/gi, ' ')
+    .replace(/beneficios\s+de\s+ley\s+desde\s+el\s+primer\s+d[ií]a/gi, 'beneficios de ley')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text;
+}
+
+export function buildDistilledJobSpec(job = {}) {
+  const cleaned = stripJobBoilerplate(job.description || '');
+  const sentences = cleaned.split(/(?<=[.!?])\s+|\s*•\s*|\s*-\s+/);
+  const kept = [];
+  for (const part of sentences) {
+    const line = part.trim();
+    if (!line || line.length < 4) continue;
+    if (/^(requerimientos|funciones|beneficios|competencias|ubicaci[oó]n)$/i.test(line)) continue;
+    kept.push(line);
+    if (kept.join(' ').length >= 1600) break;
+  }
+  const distilled = kept.join(' ').slice(0, 1600) || cleaned.slice(0, 1600);
+  return {
+    title: String(job.title || '').slice(0, 140),
+    company: String(job.company || '').slice(0, 100),
+    distilledDescription: distilled
+  };
+}
+
+export async function prepareApplicationWithGateway({ profile, prefs, job, cachedJobSpec = null, fields, extraInstruction, llmConfig, runtimeConfig }) {
   const provider = llmConfig.provider || 'openrouter';
   assertValidProvider(provider, runtimeConfig);
 
+  const effectiveDescription = cachedJobSpec?.distilledDescription || stripJobBoilerplate(job.description || '');
+  const normalizedJob = {
+    ...job,
+    description: effectiveDescription
+  };
+
   if (provider === 'local_heuristic') {
     return {
-      result: answerFormHeuristic(profile, prefs, job, fields),
+      result: answerFormHeuristic(profile, prefs, normalizedJob, fields),
+      jobSpec: cachedJobSpec || buildDistilledJobSpec(normalizedJob),
       usage: { provider: 'local_heuristic', model: 'local_heuristic', inputTokens: 0, outputTokens: 0, costUsd: 0 }
     };
   }
@@ -563,9 +600,9 @@ export async function prepareApplicationWithGateway({ profile, prefs, job, field
   };
 
   const compactJob = {
-    titulo: String(job.title || '').slice(0, 140),
-    empresa: String(job.company || '').slice(0, 100),
-    descripcion: String(job.description || '').slice(0, llmConfig.maxInputCharsJob || 3500)
+    titulo: String(normalizedJob.title || '').slice(0, 140),
+    empresa: String(normalizedJob.company || '').slice(0, 100),
+    descripcion: String(normalizedJob.description || '').slice(0, llmConfig.maxInputCharsJob || 2200)
   };
 
   const userPrompt = JSON.stringify({
@@ -584,7 +621,8 @@ export async function prepareApplicationWithGateway({ profile, prefs, job, field
   });
   const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
   return {
-    result: normalizePrepareResult(res.parsed, fields, profile, prefs, job),
+    result: normalizePrepareResult(res.parsed, fields, profile, prefs, normalizedJob),
+    jobSpec: cachedJobSpec || buildDistilledJobSpec(normalizedJob),
     usage: { ...res, costUsd }
   };
 }

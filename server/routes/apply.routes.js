@@ -106,21 +106,36 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
         throw httpError.paymentRequired();
       }
 
+      const urlHash = jobUrl ? crypto.createHash('sha256').update(jobUrl).digest('hex') : '';
+      const cachedJobSpec = urlHash ? await repo.getJobSpecCache(urlHash) : null;
+
       try {
-        const { result, usage } = await prepareApplicationWithGateway({
+        const { result, jobSpec, usage } = await prepareApplicationWithGateway({
           profile: profileEntry.structured,
           prefs: profileEntry.preferences,
           job,
+          cachedJobSpec,
           fields,
           extraInstruction: body.extraInstruction,
           llmConfig: settings.llm,
           runtimeConfig: config
         });
 
+        const reservation = await repo.createCreditReservation({
+          id: newId('rsv'),
+          userId: user.id,
+          jobUrl
+        });
+
+        if (urlHash && !cachedJobSpec && jobSpec) {
+          await repo.setJobSpecCache(urlHash, jobSpec);
+        }
+
         await repo.setPrepareCache(cacheKey, result);
         return {
           result,
           usage,
+          reservationId: reservation.id,
           creditsBalance: nextBalance,
           todayCount
         };
@@ -167,11 +182,44 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
       appliedAt: new Date().toISOString()
     });
 
+    if (status === 'applied' && body.reservationId) {
+      await repo.consumeCreditReservation(String(body.reservationId), user.id);
+    }
+
     const freshUser = await repo.findUserById(user.id);
     sendJson(req, res, 201, {
       application: appRecord,
       creditsBalance: freshUser?.creditsBalance ?? user.creditsBalance
     }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/apply/refund') {
+    const user = await getAuthUser(req, repo, config.jwtSecret);
+    if (!user) throw httpError.unauthorized();
+
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const reservationId = String(body.reservationId || '').trim();
+    const out = await repo.refundCreditReservation(reservationId, user.id);
+
+    if (out.error === 'not_found') {
+      throw httpError.notFound(MESSAGES.apply.refundNotFound);
+    }
+    if (out.error === 'already_processed') {
+      throw httpError.conflict(MESSAGES.apply.refundAlreadyProcessed);
+    }
+
+    if (body.portal && body.issue) {
+      await repo.addTelemetryAlert({
+        id: newId('alrt'),
+        portal: String(body.portal).slice(0, 60),
+        issue: String(body.issue).slice(0, 120),
+        url: String(body.jobUrl || '').slice(0, 500),
+        createdAt: new Date().toISOString()
+      });
+    }
+
+    sendJson(req, res, 200, { ok: true, refunded: 1, creditsBalance: out.creditsBalance }, config);
     return true;
   }
 

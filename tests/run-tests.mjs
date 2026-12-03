@@ -16,7 +16,7 @@ const { createAppServer } = await import('../server/server.js');
 const { timingSafeEqualHex } = await import('../server/auth/jwt.js');
 const { makePasswordHash, verifyPassword } = await import('../server/auth/password.js');
 const { buildPrepareCacheKey } = await import('../server/routes/apply.routes.js');
-const { sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget } = await import('../server/llm-gateway.js');
+const { sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate } = await import('../server/llm-gateway.js');
 const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults } = await import('../server/db/defaults.js');
 const { escapeHtml } = await import('../extension/shared/dom-utils.js');
 
@@ -80,6 +80,10 @@ assert.deepEqual(mapFallbackTarget('openrouter', 'google/gemini-2.5-flash-lite')
   provider: 'gemini',
   model: 'gemini-2.5-flash-lite'
 });
+assert.equal(
+  stripJobBoilerplate('Buscamos ingeniero HSE. El contenido de este aviso es propiedad del anunciante. Todos los derechos.'),
+  'Buscamos ingeniero HSE.'
+);
 
 const upgradedPortals = mergePortalConfigDefaults({
   computrabajo: { portal: 'computrabajo', label: 'Computrabajo', enabled: false, version: 1, selectors: { jobCards: 'legacy' } }
@@ -245,6 +249,7 @@ try {
   assert.ok(Array.isArray(prep.data.result.matchedKeywords));
   assert.ok(prep.data.result.matchedKeywords.length >= 1);
   assert.ok(prep.data.result.salaryTip?.includes('3500'));
+  assert.ok(prep.data.reservationId, 'Debe devolver reservationId para reembolso seguro');
 
   const f1 = prep.data.result.answers.find((a) => a.fieldId === 'f1');
   const f2 = prep.data.result.answers.find((a) => a.fieldId === 'f2');
@@ -254,6 +259,7 @@ try {
   assert.equal(f2.needsUserInput, true);
   assert.ok(f3.value.length > 20);
 
+  // Consumo idempotente al registrar postulación aplicada + bloqueo de doble reembolso
   const logRes = await req('/api/apply/log', {
     method: 'POST',
     headers: { Authorization: `Bearer ${userToken}` },
@@ -264,6 +270,7 @@ try {
       companyName: 'Andes SAC',
       matchScore: prep.data.result.matchScore,
       answers: prep.data.result.answers,
+      reservationId: prep.data.reservationId,
       usage: { inputTokens: 'not-a-number', costUsd: -5 },
       status: 'applied'
     })
@@ -272,6 +279,51 @@ try {
   assert.equal(logRes.data.application.usage.inputTokens, 0);
   assert.equal(logRes.data.application.usage.costUsd, 0);
   const appId = logRes.data.application.id;
+
+  const refundConsumed = await req('/api/apply/refund', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({ reservationId: prep.data.reservationId })
+  });
+  assert.equal(refundConsumed.status, 409);
+
+  // Preparar segundo aviso distinto y reembolsar por fallo simulado del portal (crédito protegido)
+  const prepFail = await req('/api/apply/prepare', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      job: {
+        portal: 'bumeran',
+        url: 'https://www.bumeran.com.pe/empleos/otro-aviso-999.html',
+        title: 'Supervisor HSE',
+        company: 'Minera Sur',
+        description: 'Experiencia en SSOMA y SAP en Lima.'
+      },
+      fields: [{ id: 's1', type: 'number', label: 'Sueldo pretendido', required: true }]
+    })
+  });
+  assert.equal(prepFail.status, 200);
+  assert.equal(prepFail.data.creditsBalance, 3);
+
+  const refundOk = await req('/api/apply/refund', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      reservationId: prepFail.data.reservationId,
+      portal: 'bumeran',
+      jobUrl: 'https://www.bumeran.com.pe/empleos/otro-aviso-999.html',
+      issue: 'submit_missing'
+    })
+  });
+  assert.equal(refundOk.status, 200);
+  assert.equal(refundOk.data.creditsBalance, 4);
+
+  const refundDouble = await req('/api/apply/refund', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({ reservationId: prepFail.data.reservationId })
+  });
+  assert.equal(refundDouble.status, 409);
 
   // Protección IDOR y estado inválido
   const idorPatch = await req(`/api/applications/${appId}`, {

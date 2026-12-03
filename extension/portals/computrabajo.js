@@ -6,6 +6,8 @@ import {
   cleanText,
   clickElementSafely,
   extractJobPostingJsonLd,
+  findAccessibleActionButton,
+  isDisabledByAncestor,
   isElementVisible,
   queryFirstVisible,
   selectJobByUrl,
@@ -45,20 +47,14 @@ function findApplyButton(config) {
   const prioritized = queryFirstVisible(
     sel.applyButton || '[data-apply-ac], [offer-detail-button], a#btn_apply, button#btn_apply'
   );
-  if (prioritized && !prioritized.closest('header, nav, article.box_offer')) {
+  if (prioritized && !isDisabledByAncestor(prioritized) && !prioritized.closest('header, nav, article.box_offer')) {
     const txt = cleanText(prioritized.innerText || prioritized.textContent || prioritized.value).toLowerCase();
     if (/(postular|aplicar)/i.test(txt) && txt.length <= 40) {
       return prioritized;
     }
   }
 
-  const candidates = [...document.querySelectorAll('a, button, input[type="submit"], input[type="button"], [role="button"]')];
-  return candidates.find((el) => {
-    if (!isElementVisible(el) || el.closest('header, nav, article.box_offer')) return false;
-    const txt = cleanText(el.innerText || el.textContent || el.value).toLowerCase();
-    if (!txt || txt.length > 36) return false;
-    return /^postular(me)?$/i.test(txt) || /^aplicar$/i.test(txt) || txt.includes('postularme');
-  }) || null;
+  return findAccessibleActionButton(/(^postular(me)?$|^aplicar$|postularme)/i);
 }
 
 function findRightDetailPane(config, applyBtn = findApplyButton(config)) {

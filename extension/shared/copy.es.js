@@ -90,6 +90,11 @@ export const SP_COPY = {
     skipBtn: 'Omitir',
     manualSubmitTitle: 'Envío manual requerido',
     manualSubmitBody: 'Pulsa Enviar directamente en el portal y luego elige Omitir si quieres continuar.',
+    reportFailBtn: 'Reportar fallo',
+    reportAndRefundBtn: 'Reportar fallo y recuperar crédito',
+    refundedTitle: 'Crédito devuelto automáticamente',
+    refundedBody: 'No se pudo completar el envío en el portal. Tu crédito fue reembolsado y reportamos el fallo.',
+    reportedOnlyBody: 'Reporte enviado al equipo para revisar este aviso.',
     actionFailedTitle: 'No se pudo completar'
   },
   batch: {

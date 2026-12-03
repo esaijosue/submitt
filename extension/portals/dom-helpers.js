@@ -4,7 +4,53 @@ export const ALREADY_APPLIED_RE = /ya te postulaste|postulaci[oó]n enviada|post
 export const CLOSED_JOB_RE = /la empresa ya no recibe postulaciones|oferta (ha )?caducad[ao]|aviso finalizado|oferta cerrada|no est[aá] disponible/i;
 
 export function cleanText(text) {
-  return String(text || '').replace(/\s+/g, ' ').trim();
+  return String(text || '')
+    .replace(/[\uE000-\uF8FF\u200B\uFEFF\u202F]/g, '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function isDisabledByAncestor(el) {
+  let node = el;
+  while (node) {
+    if (node.inert) return true;
+    if (node.getAttribute?.('aria-disabled') === 'true') return true;
+    if (node.tagName === 'FIELDSET' && node !== el && node.disabled) {
+      const legend = node.querySelector(':scope > legend');
+      if (!legend || !legend.contains(el)) return true;
+    } else if (node.disabled === true && 'disabled' in node) {
+      return true;
+    }
+    const parent = node.parentNode;
+    node = parent instanceof ShadowRoot ? parent.host : (parent?.nodeType === 1 ? parent : null);
+  }
+  return false;
+}
+
+export function queryAllDeep(selector, root = document) {
+  const results = [];
+  const visit = (scope) => {
+    try {
+      results.push(...scope.querySelectorAll(selector));
+    } catch {
+      return;
+    }
+    for (const el of scope.querySelectorAll('*')) {
+      if (el.shadowRoot) visit(el.shadowRoot);
+    }
+  };
+  visit(root);
+  return results;
+}
+
+export function findAccessibleActionButton(regex, root = document) {
+  const candidates = queryAllDeep('button, a[role="button"], input[type="submit"], input[type="button"], [role="button"]', root);
+  return candidates.find((el) => {
+    if (!isElementVisible(el) || isDisabledByAncestor(el) || el.closest('header, nav')) return false;
+    const label = cleanText(el.getAttribute('aria-label') || el.innerText || el.textContent || el.value);
+    return label && label.length <= 48 && regex.test(label);
+  }) || null;
 }
 
 export function getCookieValue(name) {
@@ -43,6 +89,8 @@ export function queryFirstVisible(selectors, root = document) {
     try {
       const el = root.querySelector(sel);
       if (el && isElementVisible(el)) return el;
+      const deepEl = queryAllDeep(sel, root).find((node) => isElementVisible(node));
+      if (deepEl) return deepEl;
     } catch {
       // Ignorar selector remoto malformado sin romper el portal
     }
@@ -81,13 +129,9 @@ export function clickElementSafely(btn, missingReason = SP_COPY.portals.applyBtn
 
 export function submitPortalForm(submitSelector, textRegex) {
   let btn = queryFirstVisible(submitSelector);
+  if (btn && isDisabledByAncestor(btn)) btn = null;
   if (!btn) {
-    const candidates = [...document.querySelectorAll('button, input[type="submit"]')];
-    btn = candidates.find((el) => {
-      if (!isElementVisible(el) || el.closest('header, nav')) return false;
-      const txt = cleanText(el.innerText || el.textContent || el.value);
-      return textRegex.test(txt);
-    });
+    btn = findAccessibleActionButton(textRegex);
   }
   if (!btn) return { submitted: false, reason: SP_COPY.portals.submitBtnMissing };
   btn.click();

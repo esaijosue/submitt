@@ -30,7 +30,9 @@ export const ENDPOINTS = {
   profileCv: '/api/profile/cv',
   applyPrepare: '/api/apply/prepare',
   applyLog: '/api/apply/log',
-  portalConfigs: '/api/portals/config'
+  applyRefund: '/api/apply/refund',
+  portalConfigs: '/api/portals/config',
+  portalsTelemetry: '/api/portals/telemetry'
 };
 
 export const THEMES = ['system', 'light', 'dark'];

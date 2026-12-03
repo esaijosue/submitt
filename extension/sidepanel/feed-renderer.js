@@ -45,7 +45,9 @@ export function renderApprovalCard({
   salaryTip = null,
   answers,
   usage,
+  reservationId = null,
   onLogApplication,
+  onReportOrRefund,
   onNextStepForm,
   onResolved
 }) {
@@ -142,24 +144,48 @@ export function renderApprovalCard({
         return;
       }
       if (subRes.ok) {
-        await onLogApplication(portal, detail, matchScore, finalAnswers, 'applied', usage);
+        await onLogApplication(portal, detail, matchScore, finalAnswers, 'applied', usage, reservationId);
         card.className = 'step-card ok';
         card.innerHTML = `<div class="step-head"><span>${SP_COPY.apply.sentTitle}</span></div><p class="small">${escapeHtml(detail.title)}</p>`;
         onResolved?.('applied');
       } else {
-        appendFeedCard({
+        const recoverCard = appendFeedCard({
           title: SP_COPY.apply.manualSubmitTitle,
-          bodyHtml: `<p class="small">${SP_COPY.apply.manualSubmitBody}</p>`,
+          bodyHtml: `
+            <p class="small">${SP_COPY.apply.manualSubmitBody}</p>
+            <div class="row top-gap">
+              <button class="btn btn-secondary btn-sm recover-btn">${reservationId ? SP_COPY.apply.reportAndRefundBtn : SP_COPY.apply.reportFailBtn}</button>
+            </div>
+          `,
           tone: 'warn'
+        });
+        const recBtn = recoverCard.querySelector('.recover-btn');
+        recBtn?.addEventListener('click', async () => {
+          recBtn.disabled = true;
+          await onReportOrRefund?.({ reservationId, portal, jobUrl: detail.url, issue: subRes.reason || 'submit_failed', card: recoverCard });
+          card.remove();
+          onResolved?.('skipped');
         });
         confirmBtn.disabled = false;
         skipBtn.disabled = false;
       }
     } catch (err) {
-      appendFeedCard({
+      const errCard = appendFeedCard({
         title: SP_COPY.apply.actionFailedTitle,
-        bodyHtml: `<p class="small">${escapeHtml(err.message)}</p>`,
+        bodyHtml: `
+          <p class="small">${escapeHtml(err.message)}</p>
+          <div class="row top-gap">
+            <button class="btn btn-secondary btn-sm recover-btn">${reservationId ? SP_COPY.apply.reportAndRefundBtn : SP_COPY.apply.reportFailBtn}</button>
+          </div>
+        `,
         tone: 'error'
+      });
+      const recBtn = errCard.querySelector('.recover-btn');
+      recBtn?.addEventListener('click', async () => {
+        recBtn.disabled = true;
+        await onReportOrRefund?.({ reservationId, portal, jobUrl: detail.url, issue: err.message, card: errCard });
+        card.remove();
+        onResolved?.('skipped');
       });
       confirmBtn.disabled = false;
       skipBtn.disabled = false;
@@ -171,7 +197,7 @@ export function renderApprovalCard({
     confirmBtn.disabled = true;
     skipBtn.disabled = true;
     try {
-      await onLogApplication(portal, detail, matchScore, answers, 'skipped', usage);
+      await onLogApplication(portal, detail, matchScore, answers, 'skipped', usage, reservationId);
     } finally {
       card.remove();
       onResolved?.('skipped');

@@ -37,7 +37,9 @@ export const MESSAGES = {
     untitledJob: 'Puesto sin título',
     invalidStatus: 'Estado de postulación no válido.',
     applicationNotFound: 'Postulación no encontrada.',
-    clickApplyMissing: 'No se pudo pulsar Postularme.'
+    clickApplyMissing: 'No se pudo pulsar Postularme.',
+    refundNotFound: 'No existe una reserva de crédito reembolsable para ese intento.',
+    refundAlreadyProcessed: 'Ese crédito ya fue utilizado o reembolsado anteriormente.'
   },
   billing: {
     invalidPlan: 'Plan inválido.',

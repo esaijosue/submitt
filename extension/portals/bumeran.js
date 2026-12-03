@@ -6,7 +6,9 @@ import {
   cleanText,
   clickElementSafely,
   extractJobPostingJsonLd,
+  findAccessibleActionButton,
   getCookieValue,
+  isDisabledByAncestor,
   isElementVisible,
   queryFirstVisible,
   selectJobByUrl,
@@ -45,18 +47,14 @@ function excludeBumeranNoiseInputs(el) {
 function findApplyButton(config) {
   const sel = config?.selectors || {};
   const direct = queryFirstVisible(sel.applyButton || '#section-postular-bar button, #pre-postular-bar button, button[data-testid="apply-button"], button#postularme');
-  if (direct && !direct.closest('header, nav') && !direct.disabled) {
+  if (direct && !direct.closest('header, nav') && !isDisabledByAncestor(direct)) {
     const directTxt = cleanText(direct.innerText || direct.textContent).toLowerCase();
     if (/(postular|aplicar)/i.test(directTxt)) return direct;
   }
 
   const targets = sel.applyButtonTextMatch || ['postularme', 'postular'];
-  const buttons = [...document.querySelectorAll('button, a[role="button"]')];
-  return buttons.find((b) => {
-    if (!isElementVisible(b) || b.disabled || b.closest('header, nav')) return false;
-    const txt = cleanText(b.innerText || b.textContent).toLowerCase();
-    return txt.length <= 36 && targets.some((t) => txt === t || txt.startsWith(t));
-  }) || null;
+  const escaped = targets.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  return findAccessibleActionButton(new RegExp(`^(?:${escaped})`, 'i'));
 }
 
 function findDetailContainer(config, applyBtn = null) {

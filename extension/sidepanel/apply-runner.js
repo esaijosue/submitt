@@ -54,7 +54,50 @@ async function navigateTabAndWait(tabId, url, signal) {
   }
 }
 
-async function logApplication(portal, detail, matchScore, answers, status, usage) {
+const sentTelemetryKeys = new Set();
+
+async function reportPortalTelemetry(portal, issue, url) {
+  const key = `${portal}|${issue}|${String(url || '').slice(0, 140)}`;
+  if (sentTelemetryKeys.has(key)) return;
+  sentTelemetryKeys.add(key);
+  try {
+    await apiFetch(state.apiBase, null, ENDPOINTS.portalsTelemetry, {
+      method: 'POST',
+      body: JSON.stringify({ portal, issue, url })
+    });
+  } catch {
+    // Telemetría en segundo plano no debe bloquear al usuario
+  }
+}
+
+async function handleReportOrRefund({ reservationId, portal, jobUrl, issue, card = null }) {
+  if (reservationId) {
+    try {
+      const res = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyRefund, {
+        method: 'POST',
+        body: JSON.stringify({ reservationId, portal, jobUrl, issue })
+      });
+      if (res.creditsBalance !== undefined) {
+        els.creditsPill.textContent = SP_COPY.common.creditsSuffix(res.creditsBalance);
+      }
+      if (card) {
+        card.className = 'step-card ok';
+        card.innerHTML = `<div class="step-head"><span>${SP_COPY.apply.refundedTitle}</span></div><p class="small">${SP_COPY.apply.refundedBody}</p>`;
+      }
+      return true;
+    } catch {
+      // Si ya estaba procesado, al menos registra telemetría
+    }
+  }
+  await reportPortalTelemetry(portal, issue, jobUrl);
+  if (card) {
+    card.className = 'step-card';
+    card.innerHTML = `<div class="step-head"><span>${SP_COPY.apply.actionFailedTitle}</span></div><p class="small">${SP_COPY.apply.reportedOnlyBody}</p>`;
+  }
+  return false;
+}
+
+async function logApplication(portal, detail, matchScore, answers, status, usage, reservationId = null) {
   const res = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyLog, {
     method: 'POST',
     body: JSON.stringify({
@@ -65,7 +108,8 @@ async function logApplication(portal, detail, matchScore, answers, status, usage
       matchScore,
       answers,
       status,
-      usage
+      usage,
+      reservationId
     })
   });
   if (res.creditsBalance !== undefined) {
@@ -76,7 +120,7 @@ async function logApplication(portal, detail, matchScore, answers, status, usage
 export async function processSingleJobTab(
   tabId,
   portal,
-  { autoSubmit = false, onApprovalResolved = null, depth = 0 } = {}
+  { autoSubmit = false, onApprovalResolved = null, depth = 0, parentReservationId = null } = {}
 ) {
   const ping = await sendTabCommand(tabId, portal, { type: MSG_TYPES.extractJobAndForm });
   if (!ping.ok) throw new Error(ping.error || SP_COPY.apply.readError);
@@ -123,6 +167,7 @@ export async function processSingleJobTab(
   if (fields.length === 0 && (ping.pageState === PAGE_STATES.JOB_DETAIL || ping.pageState === PAGE_STATES.SPLIT_VIEW)) {
     const clickRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.clickApply });
     if (!clickRes.ok) {
+      await reportPortalTelemetry(portal, clickRes.reason || 'click_apply_failed', detail?.url);
       throw new Error(clickRes.reason || SP_COPY.apply.clickApplyError);
     }
     if (clickRes.pageState === PAGE_STATES.CAPTCHA) {
@@ -157,6 +202,7 @@ export async function processSingleJobTab(
     method: 'POST',
     body: JSON.stringify({ job: detail, fields })
   });
+  const activeReservationId = prep.reservationId || parentReservationId || null;
 
   if (prep.creditsBalance !== undefined) {
     els.creditsPill.textContent = SP_COPY.common.creditsSuffix(prep.creditsBalance);
@@ -201,6 +247,12 @@ export async function processSingleJobTab(
   if (autoSubmit && !hasMissing) {
     const subRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.submitForm });
     if (subRes.pageState === PAGE_STATES.LOGIN_REQUIRED) {
+      await handleReportOrRefund({
+        reservationId: activeReservationId,
+        portal,
+        jobUrl: detail?.url,
+        issue: 'login_required_after_submit'
+      });
       appendFeedCard({
         title: SP_COPY.apply.loginRequiredTitle,
         bodyHtml: `<p class="small">${SP_COPY.apply.loginRequiredBody}</p>`,
@@ -209,10 +261,15 @@ export async function processSingleJobTab(
       return { status: 'login_required' };
     }
     if (subRes.ok && subRes.pageState === PAGE_STATES.APPLY_FORM && depth < 2) {
-      return processSingleJobTab(tabId, portal, { autoSubmit, onApprovalResolved, depth: depth + 1 });
+      return processSingleJobTab(tabId, portal, {
+        autoSubmit,
+        onApprovalResolved,
+        depth: depth + 1,
+        parentReservationId: activeReservationId
+      });
     }
     if (subRes.ok) {
-      await logApplication(portal, detail, matchScore, answers, 'applied', prep.usage);
+      await logApplication(portal, detail, matchScore, answers, 'applied', prep.usage, activeReservationId);
       appendFeedCard({
         title: SP_COPY.apply.sentWithScoreTitle(matchScore),
         bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
@@ -220,6 +277,16 @@ export async function processSingleJobTab(
       });
       return { status: 'applied' };
     }
+
+    const card = appendFeedCard({ title: SP_COPY.apply.actionFailedTitle, bodyHtml: '', tone: 'warn' });
+    await handleReportOrRefund({
+      reservationId: activeReservationId,
+      portal,
+      jobUrl: detail?.url,
+      issue: subRes.reason || 'auto_submit_failed',
+      card
+    });
+    return { status: 'error_refunded' };
   }
 
   const cardEl = renderApprovalCard({
@@ -232,9 +299,16 @@ export async function processSingleJobTab(
     salaryTip,
     answers,
     usage: prep.usage,
+    reservationId: activeReservationId,
     onLogApplication: logApplication,
+    onReportOrRefund: handleReportOrRefund,
     onNextStepForm: depth < 2
-      ? () => processSingleJobTab(tabId, portal, { autoSubmit, onApprovalResolved, depth: depth + 1 })
+      ? () => processSingleJobTab(tabId, portal, {
+        autoSubmit,
+        onApprovalResolved,
+        depth: depth + 1,
+        parentReservationId: activeReservationId
+      })
       : null,
     onResolved: onApprovalResolved
   });
