@@ -373,6 +373,10 @@ function extractSelectedOfferMeta() {
     || /^(empleos?|ofertas)\s+de\b/i.test(txt)
     || /^(preguntas de selecci[oó]n|ofertas similares|¡?te postulaste)/i.test(txt)
   );
+  const stripTrailingBadges = (txt) => (
+    txt.replace(/\s+(Postulado|Vista|Nuevo|Empleo destacado)+\s*$/gi, '').trim()
+  );
+  const isVisible = (el) => Boolean(el && (el.offsetParent === undefined || el.offsetParent !== null));
 
   const hashId = (window.location.hash || '').replace(/^#/, '').trim();
   const activeCard = /^[0-9a-f]{16,}$/i.test(hashId)
@@ -382,8 +386,8 @@ function extractSelectedOfferMeta() {
   const detailRoot = document.querySelector('.box_detail, [data-offers-grid-detail-container], [class*="offer-detail"], [class*="OfferDetail"]');
 
   let heading = '';
-  const cardTitle = activeCard?.querySelector('h2 a, h2, a.js-o-link');
-  const cardHeadingTxt = cleanText(cardTitle?.textContent || '').slice(0, 140);
+  const cardTitle = activeCard?.querySelector('a.js-o-link, h2 a, h1 a, h2');
+  const cardHeadingTxt = stripTrailingBadges(cleanText(cardTitle?.textContent || '')).slice(0, 140);
   if (!isIgnoredHeading(cardHeadingTxt)) heading = cardHeadingTxt;
 
   if (!heading) {
@@ -400,7 +404,7 @@ function extractSelectedOfferMeta() {
       'h1'
     ];
     for (const sel of detailSelectors) {
-      const txt = cleanText(document.querySelector(sel)?.textContent || '').slice(0, 140);
+      const txt = stripTrailingBadges(cleanText(document.querySelector(sel)?.textContent || '')).slice(0, 140);
       if (!isIgnoredHeading(txt)) {
         heading = txt;
         break;
@@ -409,21 +413,44 @@ function extractSelectedOfferMeta() {
   }
 
   let company = '';
-  const companyEl = detailRoot?.querySelector('a[href*="/empresas/"], a[data-company], [class*="company"], p.fs16 > a')
-    || activeCard?.querySelector('a[href*="/empresas/"], p.fs16 > a, .fc_base');
-  if (companyEl) {
-    company = cleanText(companyEl.textContent || '').slice(0, 90);
+  const companySelectors = 'a[href*="/empresas/"], a[href*="empresa"], a[data-company], [class*="company"] a, [class*="company"], p.fs16 a, .fc_base a';
+  const companyCandidates = [
+    ...(detailRoot ? [detailRoot.querySelector(companySelectors)] : []),
+    ...(activeCard ? [activeCard.querySelector(companySelectors)] : [])
+  ].filter(Boolean);
+  for (const el of companyCandidates) {
+    const txt = cleanText(el.textContent || '').replace(/^\d+[.,]\d+\s*/, '').slice(0, 80);
+    if (txt && !/^(empresa verificada|postularme|seguir)$/i.test(txt)) {
+      company = txt;
+      break;
+    }
   }
 
-  const cardText = cleanText(activeCard?.innerText || '');
-  const detailText = cleanText(detailRoot?.innerText || '');
+  let location = '';
+  const locEl = detailRoot?.querySelector('[class*="location"], [data-location]')
+    || activeCard?.querySelector('[class*="location"], p.fs13, span.fs13');
+  if (locEl) {
+    const locTxt = cleanText(locEl.textContent || '');
+    if (locTxt && !/^(hace\s+\d+|vista|postulado|nuevo|\d+[.,]\d+)$/i.test(locTxt) && !/^s\/\./i.test(locTxt)) {
+      location = locTxt.slice(0, 60);
+    }
+  }
+
+  const rawDetailText = cleanText(detailRoot?.innerText || '').split(/ofertas similares/i)[0] || '';
+  const topDetailText = rawDetailText.slice(0, 650);
+  const salaryMatch = topDetailText.match(/S\/\.?\s*\d[\d.,]*(?:\s*-\s*S\/\.?\s*\d[\d.,]*)?/i)
+    || cleanText(activeCard?.innerText || '').match(/S\/\.?\s*\d[\d.,]*(?:\s*-\s*S\/\.?\s*\d[\d.,]*)?/i);
+  const salary = salaryMatch ? salaryMatch[0].replace(/\s+/g, ' ').trim() : '';
+
+  const visibleAppliedBadge = Array.from(activeCard?.querySelectorAll?.('.postulado, [class*="applied"], [class*="postulad"]') || [])
+    .some((el) => isVisible(el) && /\bpostulad[oa]\b/i.test(cleanText(el.textContent || '')));
+
   const alreadyApplied = Boolean(
-    activeCard?.querySelector('.postulado, [class*="applied"], [class*="postulad"]')
-    || /\bpostulado\b/i.test(cardText)
-    || /(¡?\s*te postulaste correctamente|ya te has postulado|ya postulaste a esta)/i.test(detailText)
+    visibleAppliedBadge
+    || /(¡?\s*te postulaste correctamente|ya te has postulado|ya postulaste a esta)/i.test(rawDetailText)
   );
 
-  return { heading, company, alreadyApplied };
+  return { heading, company, location, salary, alreadyApplied };
 }
 
 export function getLightweightDigest() {
@@ -446,6 +473,8 @@ export function getLightweightDigest() {
     title: cleanText(document.title).slice(0, 140),
     heading: selectedMeta.heading,
     company: selectedMeta.company,
+    location: selectedMeta.location,
+    salary: selectedMeta.salary,
     alreadyApplied: selectedMeta.alreadyApplied,
     textLength: bodyText.length,
     textHash: `${fnv1aHash(bodyText)}:${bodyText.length}`,

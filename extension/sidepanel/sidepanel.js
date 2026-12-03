@@ -22,6 +22,7 @@ function showContextBanner(label, title, sub = '') {
   els.contextStateLabel.textContent = label;
   els.contextTitle.textContent = title;
   els.contextSub.textContent = sub;
+  els.contextSub.classList.toggle('hidden', !sub);
 }
 
 async function getActiveTab() {
@@ -80,12 +81,13 @@ async function refreshActiveTabState() {
     };
 
     const heading = digest.heading || '';
-    const subLabel = digest.company || portalMeta.label;
+    const subParts = [digest.company, digest.location, digest.salary].filter(Boolean);
+    const subLabel = subParts.join(' · ');
     if (digest.alreadyApplied) {
       showContextBanner(
         SP_COPY.tabState.alreadyAppliedLabel,
         heading || SP_COPY.tabState.defaultJobTitle,
-        digest.company || SP_COPY.tabState.alreadyAppliedSub
+        subLabel || SP_COPY.tabState.alreadyAppliedSub
       );
       els.applyCurrentBtn.classList.add('hidden');
     } else if (heading) {
@@ -93,7 +95,7 @@ async function refreshActiveTabState() {
       els.applyCurrentBtn.textContent = SP_COPY.apply.agentBtn;
       els.applyCurrentBtn.classList.remove('hidden');
     } else {
-      showContextBanner(SP_COPY.tabState.readyLabel, SP_COPY.tabState.readyTitle, portalMeta.label);
+      showContextBanner(SP_COPY.tabState.readyLabel, SP_COPY.tabState.readyTitle, '');
       els.applyCurrentBtn.classList.add('hidden');
     }
     els.matchBadge.classList.add('hidden');
