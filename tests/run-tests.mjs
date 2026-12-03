@@ -16,7 +16,7 @@ const { createAppServer } = await import('../server/server.js');
 const { timingSafeEqualHex } = await import('../server/auth/jwt.js');
 const { makePasswordHash, verifyPassword } = await import('../server/auth/password.js');
 const { buildPrepareCacheKey } = await import('../server/routes/apply.routes.js');
-const { sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate } = await import('../server/llm-gateway.js');
+const { sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult } = await import('../server/llm-gateway.js');
 const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults } = await import('../server/db/defaults.js');
 const { escapeHtml, extractMaxOfferedSalaryPen, evaluateJobLocalFilters } = await import('../extension/shared/dom-utils.js');
 
@@ -419,6 +419,57 @@ try {
   });
   assert.equal(meAfter.data.user.creditsBalance, 34);
   assert.equal(meAfter.data.user.dailyLimit, 20);
+
+  // Normalización estricta de Visión Set-of-Mark (filtra índices inválidos y limpia dígitos numéricos)
+  const normVis = normalizeVisionResult(
+    {
+      matchScore: 88,
+      pageAction: 'fill_and_submit',
+      questionSummary: '¿Pretensión salarial?',
+      fillActions: [
+        { idx: 12, question: '¿Pretensión salarial?', value: 'S/ 4,500 brutos', needsUserInput: false },
+        { idx: 999, question: 'Elemento fantasma', value: 'x', needsUserInput: false }
+      ],
+      clickIdx: 15
+    },
+    [{ idx: 12, tag: 'input', type: 'text' }, { idx: 15, tag: 'button' }],
+    {},
+    { expectedSalaryPen: 4500 },
+    { title: 'Supervisor SSOMA', description: 'Minería' }
+  );
+  assert.equal(normVis.matchScore, 88);
+  assert.equal(normVis.fillActions.length, 1);
+  assert.equal(normVis.fillActions[0].value, '4500');
+  assert.equal(normVis.clickIdx, 15);
+
+  const visMissing = await req('/api/apply/vision-step', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({ job: { url: 'https://pe.computrabajo.com/ofertas-v1' }, elements: [] })
+  });
+  assert.equal(visMissing.status, 400);
+
+  const tinyJpegBase64 = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
+  const visOk = await req('/api/apply/vision-step', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      reservationId: prepFail.data.reservationId,
+      imageBase64: tinyJpegBase64,
+      digest: { url: 'https://www.bumeran.com.pe/empleos/otro-aviso-999.html', heading: 'Preguntas' },
+      elements: [{ idx: 4, tag: 'textarea', placeholder: 'Escribe tu respuesta' }],
+      job: {
+        portal: 'bumeran',
+        url: 'https://www.bumeran.com.pe/empleos/otro-aviso-999.html',
+        title: 'Supervisor HSE',
+        company: 'Minera Sur',
+        description: 'Experiencia SSOMA'
+      }
+    })
+  });
+  assert.equal(visOk.status, 200);
+  assert.ok(visOk.data.reservationId);
+  assert.ok(Array.isArray(visOk.data.result.fillActions));
 
   const overview = await req('/api/admin/overview', {
     headers: { Authorization: `Bearer ${adminToken}` }

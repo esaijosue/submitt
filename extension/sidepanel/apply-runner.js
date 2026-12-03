@@ -2,8 +2,25 @@ import { ENDPOINTS, LIMITS, MSG_TYPES, PAGE_STATES, TIMINGS } from '../shared/co
 import { SP_COPY } from '../shared/copy.es.js';
 import { apiFetch } from '../shared/api.js';
 import { escapeHtml, evaluateJobLocalFilters } from '../shared/dom-utils.js';
-import { els, sendTabCommand, state } from './state.js';
-import { appendFeedCard, appendNextPageCard, clearPendingApprovalCards, renderApprovalCard } from './feed-renderer.js';
+import { captureTabSom, els, sendTabCommand, state } from './state.js';
+import {
+  appendFeedCard,
+  appendNextPageCard,
+  clearPendingApprovalCards,
+  renderApprovalCard,
+  syncOrSubmitAnswers
+} from './feed-renderer.js';
+
+const UNREADABLE_LABEL_RE = /^pregunta(\s*\d+)?$/i;
+
+function needsVisualPerception({ fields = [], pageState, forceVision = false }) {
+  if (forceVision) return true;
+  if (fields.length === 0 && pageState !== PAGE_STATES.JOB_DETAIL && pageState !== PAGE_STATES.SPLIT_VIEW) return true;
+  return fields.some((f) => {
+    const lbl = String(f?.label || '').trim();
+    return !lbl || lbl.length < 3 || UNREADABLE_LABEL_RE.test(lbl);
+  });
+}
 
 function abortableSleep(ms, signal) {
   return new Promise((resolve) => {
@@ -120,9 +137,9 @@ async function logApplication(portal, detail, matchScore, answers, status, usage
 export async function processSingleJobTab(
   tabId,
   portal,
-  { autoSubmit = false, onApprovalResolved = null, depth = 0, parentReservationId = null, applyBatchFilters = false } = {}
+  { autoSubmit = false, onApprovalResolved = null, depth = 0, parentReservationId = null, applyBatchFilters = false, forceVision = false } = {}
 ) {
-  if (depth === 0) {
+  if (depth === 0 && !forceVision) {
     clearPendingApprovalCards();
   }
   const ping = await sendTabCommand(tabId, portal, { type: MSG_TYPES.extractJobAndForm });
@@ -156,6 +173,7 @@ export async function processSingleJobTab(
   }
 
   let fields = ping.fields || [];
+  let effectivePageState = ping.pageState;
   const detail = ping.detail;
 
   if (detail?.alreadyApplied) {
@@ -168,7 +186,7 @@ export async function processSingleJobTab(
   }
 
   let lowSalaryWarning = null;
-  if (depth === 0 && detail) {
+  if (depth === 0 && !forceVision && detail) {
     const localCheck = evaluateJobLocalFilters(`${detail.title || ''} ${detail.description || ''}`, state.preferences);
     if (localCheck.skip) {
       if (applyBatchFilters) {
@@ -184,72 +202,164 @@ export async function processSingleJobTab(
     }
   }
 
-  if (fields.length === 0 && (ping.pageState === PAGE_STATES.JOB_DETAIL || ping.pageState === PAGE_STATES.SPLIT_VIEW)) {
+  let triggerVision = forceVision;
+  if (!triggerVision && fields.length === 0 && (ping.pageState === PAGE_STATES.JOB_DETAIL || ping.pageState === PAGE_STATES.SPLIT_VIEW)) {
     const clickRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.clickApply });
     if (!clickRes.ok) {
       await reportPortalTelemetry(portal, clickRes.reason || 'click_apply_failed', detail?.url);
-      throw new Error(clickRes.reason || SP_COPY.apply.clickApplyError);
-    }
-    if (clickRes.pageState === PAGE_STATES.CAPTCHA) {
-      appendFeedCard({
-        title: SP_COPY.apply.captchaTitle,
-        bodyHtml: `<p class="small">${SP_COPY.apply.captchaBody}</p>`,
-        tone: 'warn'
-      });
-      return { status: 'captcha' };
-    }
-    if (clickRes.pageState === PAGE_STATES.LOGIN_REQUIRED) {
-      appendFeedCard({
-        title: SP_COPY.apply.loginRequiredTitle,
-        bodyHtml: `<p class="small">${SP_COPY.apply.loginRequiredBody}</p>`,
-        tone: 'warn'
-      });
-      return { status: 'login_required' };
-    }
-    fields = clickRes.fields || [];
-    if (clickRes.pageState === PAGE_STATES.APPLIED_CONFIRMATION) {
-      await logApplication(portal, detail, 100, [], 'applied', { inputTokens: 0, outputTokens: 0, costUsd: 0 });
-      appendFeedCard({
-        title: SP_COPY.apply.sentTitle,
-        bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
-        tone: 'ok'
-      });
-      return { status: 'applied' };
+      triggerVision = true;
+    } else {
+      if (clickRes.pageState === PAGE_STATES.CAPTCHA) {
+        appendFeedCard({
+          title: SP_COPY.apply.captchaTitle,
+          bodyHtml: `<p class="small">${SP_COPY.apply.captchaBody}</p>`,
+          tone: 'warn'
+        });
+        return { status: 'captcha' };
+      }
+      if (clickRes.pageState === PAGE_STATES.LOGIN_REQUIRED) {
+        appendFeedCard({
+          title: SP_COPY.apply.loginRequiredTitle,
+          bodyHtml: `<p class="small">${SP_COPY.apply.loginRequiredBody}</p>`,
+          tone: 'warn'
+        });
+        return { status: 'login_required' };
+      }
+      fields = clickRes.fields || [];
+      effectivePageState = clickRes.pageState;
+      if (clickRes.pageState === PAGE_STATES.APPLIED_CONFIRMATION) {
+        await logApplication(portal, detail, 100, [], 'applied', { inputTokens: 0, outputTokens: 0, costUsd: 0 });
+        appendFeedCard({
+          title: SP_COPY.apply.sentTitle,
+          bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
+          tone: 'ok'
+        });
+        return { status: 'applied' };
+      }
     }
   }
 
-  const prep = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyPrepare, {
-    method: 'POST',
-    body: JSON.stringify({ job: detail, fields, reservationId: parentReservationId })
-  });
-  const activeReservationId = prep.reservationId || parentReservationId || null;
+  let activeReservationId = parentReservationId || null;
+  let matchScore = 70;
+  let matchedKeywords = [];
+  let missingRequirements = [];
+  let salaryTip = null;
+  let answers = [];
+  let somClickIdx = null;
+  let usage = { inputTokens: 0, outputTokens: 0, costUsd: 0 };
 
-  if (prep.creditsBalance !== undefined) {
-    els.creditsPill.textContent = SP_COPY.common.creditsSuffix(prep.creditsBalance);
-  }
-
-  if (prep.alreadyApplied) {
-    appendFeedCard({
-      title: SP_COPY.apply.alreadyAppliedBeforeTitle,
-      bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
-      tone: 'warn'
+  if (triggerVision || needsVisualPerception({ fields, pageState: effectivePageState })) {
+    const obsCard = appendFeedCard({
+      title: SP_COPY.apply.visionObservingTitle,
+      bodyHtml: `<p class="small">${SP_COPY.apply.visionObservingBody}</p>`,
+      transient: true
     });
-    return { status: 'duplicate' };
+    try {
+      const cap = await captureTabSom(tabId);
+      if (!cap?.ok || !cap.imageBase64) {
+        throw new Error(cap?.error || SP_COPY.apply.readError);
+      }
+      const vis = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyVisionStep, {
+        method: 'POST',
+        body: JSON.stringify({
+          job: detail,
+          elements: cap.elements,
+          digest: cap.digest,
+          imageBase64: cap.imageBase64,
+          reservationId: activeReservationId
+        })
+      });
+      activeReservationId = vis.reservationId || activeReservationId;
+      usage = vis.usage || usage;
+      if (vis.creditsBalance !== undefined) {
+        els.creditsPill.textContent = SP_COPY.common.creditsSuffix(vis.creditsBalance);
+      }
+      if (vis.alreadyApplied || vis.result?.pageAction === 'already_applied') {
+        appendFeedCard({
+          title: SP_COPY.apply.alreadyAppliedBeforeTitle,
+          bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
+          tone: 'warn'
+        });
+        return { status: 'duplicate' };
+      }
+      if (vis.result?.pageAction === 'closed') {
+        appendFeedCard({
+          title: SP_COPY.apply.jobClosedTitle,
+          bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
+          tone: 'warn'
+        });
+        return { status: 'closed' };
+      }
+
+      const vRes = vis.result || {};
+      if ((vRes.pageAction === 'click_apply' || vRes.pageAction === 'click_next') &&
+          (!vRes.fillActions || vRes.fillActions.length === 0) &&
+          vRes.clickIdx !== null && depth < 6) {
+        await sendTabCommand(tabId, portal, {
+          type: MSG_TYPES.executeSom,
+          fillActions: [],
+          clickIdx: vRes.clickIdx
+        });
+        return processSingleJobTab(tabId, portal, {
+          autoSubmit,
+          onApprovalResolved,
+          depth: depth + 1,
+          parentReservationId: activeReservationId,
+          applyBatchFilters
+        });
+      }
+
+      matchScore = vRes.matchScore ?? 70;
+      matchedKeywords = vRes.matchedKeywords || [];
+      missingRequirements = vRes.missingRequirements || [];
+      somClickIdx = vRes.clickIdx ?? null;
+      answers = (vRes.fillActions || []).map((a) => ({
+        fieldId: `som_${a.idx}`,
+        somIdx: a.idx,
+        label: a.question || vRes.questionSummary || SP_COPY.apply.visionQuestionFallback,
+        value: a.value,
+        needsUserInput: Boolean(a.needsUserInput),
+        reason: a.reason || vRes.notes || ''
+      }));
+    } finally {
+      obsCard.remove();
+    }
+  } else {
+    const prep = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyPrepare, {
+      method: 'POST',
+      body: JSON.stringify({ job: detail, fields, reservationId: activeReservationId })
+    });
+    activeReservationId = prep.reservationId || activeReservationId;
+    usage = prep.usage || usage;
+
+    if (prep.creditsBalance !== undefined) {
+      els.creditsPill.textContent = SP_COPY.common.creditsSuffix(prep.creditsBalance);
+    }
+
+    if (prep.alreadyApplied) {
+      appendFeedCard({
+        title: SP_COPY.apply.alreadyAppliedBeforeTitle,
+        bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
+        tone: 'warn'
+      });
+      return { status: 'duplicate' };
+    }
+
+    ({
+      matchScore,
+      matchedKeywords = [],
+      missingRequirements = [],
+      salaryTip = null,
+      answers = []
+    } = prep.result);
   }
 
-  const {
-    matchScore,
-    matchedKeywords = [],
-    missingRequirements = [],
-    salaryTip = null,
-    answers = []
-  } = prep.result;
   els.matchBadge.textContent = `${matchScore}%`;
   els.matchBadge.classList.remove('hidden');
 
   const minMatch = Number(state.preferences?.minMatchScore ?? 55);
   if (autoSubmit && matchScore < minMatch) {
-    await logApplication(portal, detail, matchScore, answers, 'skipped', prep.usage);
+    await logApplication(portal, detail, matchScore, answers, 'skipped', usage);
     appendFeedCard({
       title: SP_COPY.apply.skippedLowMatchTitle(matchScore),
       bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
@@ -259,13 +369,13 @@ export async function processSingleJobTab(
   }
 
   if (answers.length > 0) {
-    await sendTabCommand(tabId, portal, { type: MSG_TYPES.fillForm, answers });
+    await syncOrSubmitAnswers({ tabId, portal, answers, submit: false });
   }
 
   const hasMissing = answers.some((a) => a.needsUserInput || a.value === null || a.value === '');
 
   if (autoSubmit && !hasMissing) {
-    const subRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.submitForm });
+    const subRes = await syncOrSubmitAnswers({ tabId, portal, answers, somClickIdx, submit: true });
     if (subRes.pageState === PAGE_STATES.LOGIN_REQUIRED) {
       await handleReportOrRefund({
         reservationId: activeReservationId,
@@ -289,8 +399,14 @@ export async function processSingleJobTab(
         applyBatchFilters
       });
     }
-    if (subRes.ok) {
-      await logApplication(portal, detail, matchScore, answers, 'applied', prep.usage, activeReservationId);
+    const movedForward = subRes.ok && (
+      subRes.pageState === PAGE_STATES.APPLIED_CONFIRMATION ||
+      subRes.evidence?.urlChanged ||
+      subRes.evidence?.contentChanged ||
+      subRes.submitted
+    );
+    if (movedForward) {
+      await logApplication(portal, detail, matchScore, answers, 'applied', usage, activeReservationId);
       appendFeedCard({
         title: SP_COPY.apply.sentWithScoreTitle(matchScore),
         bodyHtml: `<p class="small">${escapeHtml(detail.title)}</p>`,
@@ -320,7 +436,8 @@ export async function processSingleJobTab(
     lowSalaryWarning,
     salaryTip,
     answers,
-    usage: prep.usage,
+    somClickIdx,
+    usage,
     reservationId: activeReservationId,
     onLogApplication: logApplication,
     onReportOrRefund: handleReportOrRefund,
@@ -333,6 +450,14 @@ export async function processSingleJobTab(
         applyBatchFilters
       })
       : null,
+    onRetryWithVision: () => processSingleJobTab(tabId, portal, {
+      autoSubmit,
+      onApprovalResolved,
+      depth,
+      parentReservationId: activeReservationId,
+      applyBatchFilters,
+      forceVision: true
+    }),
     onResolved: onApprovalResolved
   });
   return { status: hasMissing ? 'needs_input' : 'awaiting_confirm', cardEl };

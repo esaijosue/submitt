@@ -115,6 +115,13 @@ export async function sendTabCommand(tabId, portal, payload) {
   });
 }
 
+export async function captureTabSom(tabId) {
+  return chrome.runtime.sendMessage({
+    type: MSG_TYPES.captureTabSom,
+    tabId
+  });
+}
+
 export function resetSessionState() {
   state.token = null;
   state.user = null;

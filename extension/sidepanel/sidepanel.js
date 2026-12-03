@@ -119,6 +119,10 @@ async function refreshActiveTabState() {
 
     if (els.jobCard.classList.contains('hidden') && els.batchCard.classList.contains('hidden')) {
       showContextBanner(SP_COPY.tabState.readyLabel, SP_COPY.tabState.readyTitle);
+      if (!els.feedContainer.querySelector('.step-card[data-active-approval="1"]')) {
+        els.applyCurrentBtn.textContent = SP_COPY.apply.visionActionBtn;
+        els.applyCurrentBtn.classList.remove('hidden');
+      }
     }
   } catch {
     if (mySeq !== state.refreshSeq) return;

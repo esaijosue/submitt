@@ -4,7 +4,7 @@ import { httpError } from '../http/errors.js';
 import { readJsonBody, sendJson } from '../http/response.js';
 import { newId } from '../auth/password.js';
 import { getAuthUser } from '../auth/jwt.js';
-import { prepareApplicationWithGateway } from '../llm-gateway.js';
+import { prepareApplicationWithGateway, visionAssistWithGateway } from '../llm-gateway.js';
 
 const inFlightPrepares = new Map();
 
@@ -37,6 +37,64 @@ function sanitizeUsage(rawUsage) {
     outputTokens: toSafeNonNegInt(src.outputTokens),
     costUsd: Number.isFinite(cost) && cost >= 0 ? Math.min(10, Number(cost.toFixed(6))) : 0
   };
+}
+
+/**
+ * Shared atomic credit-reservation & cached job-spec runner for both deterministic prepare and Vision steps.
+ */
+async function runWithReservedCredit({ repo, user, jobUrl, incomingReservationId, execute }) {
+  const [todayCount, settings] = await Promise.all([
+    repo.countApplicationsToday(user.id),
+    repo.getSettings()
+  ]);
+
+  if (todayCount >= user.dailyLimit) {
+    throw httpError.rateLimited(MESSAGES.apply.dailyLimitReached(user.dailyLimit));
+  }
+
+  const trimmedResId = incomingReservationId ? String(incomingReservationId).trim() : '';
+  const reuseExistingCredit = trimmedResId
+    ? await repo.hasActiveReservation(trimmedResId, user.id, jobUrl)
+    : false;
+
+  const nextBalance = reuseExistingCredit
+    ? user.creditsBalance
+    : await repo.deductOneCredit(user.id);
+  if (nextBalance === null) {
+    throw httpError.paymentRequired();
+  }
+
+  const urlHash = jobUrl ? crypto.createHash('sha256').update(jobUrl).digest('hex') : '';
+  const cachedJobSpec = urlHash ? await repo.getJobSpecCache(urlHash) : null;
+
+  try {
+    const { result, jobSpec, usage } = await execute({ settings, cachedJobSpec });
+
+    const reservationId = reuseExistingCredit
+      ? trimmedResId
+      : (await repo.createCreditReservation({
+          id: newId('rsv'),
+          userId: user.id,
+          jobUrl
+        })).id;
+
+    if (urlHash && !cachedJobSpec && jobSpec) {
+      await repo.setJobSpecCache(urlHash, jobSpec);
+    }
+
+    return {
+      result,
+      usage,
+      reservationId,
+      creditsBalance: nextBalance,
+      todayCount
+    };
+  } catch (err) {
+    if (!reuseExistingCredit) {
+      await repo.adjustUserCredits(user.id, 1);
+    }
+    throw err;
+  }
 }
 
 export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
@@ -91,33 +149,13 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
       return true;
     }
 
-    const workPromise = (async () => {
-      const [todayCount, settings] = await Promise.all([
-        repo.countApplicationsToday(user.id),
-        repo.getSettings()
-      ]);
-
-      if (todayCount >= user.dailyLimit) {
-        throw httpError.rateLimited(MESSAGES.apply.dailyLimitReached(user.dailyLimit));
-      }
-
-      const incomingReservationId = body.reservationId ? String(body.reservationId).trim() : '';
-      const reuseExistingCredit = incomingReservationId
-        ? await repo.hasActiveReservation(incomingReservationId, user.id, jobUrl)
-        : false;
-
-      const nextBalance = reuseExistingCredit
-        ? user.creditsBalance
-        : await repo.deductOneCredit(user.id);
-      if (nextBalance === null) {
-        throw httpError.paymentRequired();
-      }
-
-      const urlHash = jobUrl ? crypto.createHash('sha256').update(jobUrl).digest('hex') : '';
-      const cachedJobSpec = urlHash ? await repo.getJobSpecCache(urlHash) : null;
-
-      try {
-        const { result, jobSpec, usage } = await prepareApplicationWithGateway({
+    const workPromise = runWithReservedCredit({
+      repo,
+      user,
+      jobUrl,
+      incomingReservationId: body.reservationId,
+      execute: async ({ settings, cachedJobSpec }) => {
+        const out = await prepareApplicationWithGateway({
           profile: profileEntry.structured,
           prefs: profileEntry.preferences,
           job,
@@ -127,34 +165,10 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
           llmConfig: settings.llm,
           runtimeConfig: config
         });
-
-        const reservationId = reuseExistingCredit
-          ? incomingReservationId
-          : (await repo.createCreditReservation({
-            id: newId('rsv'),
-            userId: user.id,
-            jobUrl
-          })).id;
-
-        if (urlHash && !cachedJobSpec && jobSpec) {
-          await repo.setJobSpecCache(urlHash, jobSpec);
-        }
-
-        await repo.setPrepareCache(cacheKey, result);
-        return {
-          result,
-          usage,
-          reservationId,
-          creditsBalance: nextBalance,
-          todayCount
-        };
-      } catch (err) {
-        if (!reuseExistingCredit) {
-          await repo.adjustUserCredits(user.id, 1);
-        }
-        throw err;
+        await repo.setPrepareCache(cacheKey, out.result);
+        return out;
       }
-    })();
+    });
 
     inFlightPrepares.set(cacheKey, workPromise);
     try {
@@ -164,6 +178,66 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config }) {
     } finally {
       inFlightPrepares.delete(cacheKey);
     }
+  }
+
+  if (req.method === 'POST' && pathname === '/api/apply/vision-step') {
+    const user = await getAuthUser(req, repo, config.jwtSecret);
+    if (!user) throw httpError.unauthorized();
+
+    const profileEntry = await repo.getProfile(user.id);
+    if (!profileEntry?.structured) {
+      throw httpError.badRequest(MESSAGES.apply.uploadCvFirst);
+    }
+
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64.trim() : '';
+    if (!imageBase64 || imageBase64.length > 3_200_000) {
+      throw httpError.badRequest(MESSAGES.apply.missingScreenshot);
+    }
+
+    const job = body.job && typeof body.job === 'object' ? body.job : {};
+    const jobUrl = String(job.url || body.digest?.url || '').split('#')[0].trim();
+    if (jobUrl) {
+      const alreadyApplied = await repo.findAppliedByUrl(user.id, jobUrl);
+      if (alreadyApplied) {
+        sendJson(req, res, 200, {
+          alreadyApplied: true,
+          result: {
+            matchScore: alreadyApplied.matchScore,
+            missingRequirements: [],
+            pageAction: 'already_applied',
+            fillActions: [],
+            clickIdx: null
+          },
+          creditsBalance: user.creditsBalance
+        }, config);
+        return true;
+      }
+    }
+
+    const elements = Array.isArray(body.elements) ? body.elements.slice(0, 45) : [];
+    const payload = await runWithReservedCredit({
+      repo,
+      user,
+      jobUrl,
+      incomingReservationId: body.reservationId,
+      execute: ({ settings, cachedJobSpec }) =>
+        visionAssistWithGateway({
+          profile: profileEntry.structured,
+          prefs: profileEntry.preferences,
+          job,
+          cachedJobSpec,
+          elements,
+          digest: body.digest || null,
+          imageBase64,
+          extraInstruction: body.extraInstruction || '',
+          llmConfig: settings.llm,
+          runtimeConfig: config
+        })
+    });
+
+    sendJson(req, res, 200, payload, config);
+    return true;
   }
 
   if (req.method === 'POST' && pathname === '/api/apply/log') {

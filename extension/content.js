@@ -10,11 +10,13 @@
       depsPromise = Promise.all([
         import(chrome.runtime.getURL('shared/constants.js')),
         import(chrome.runtime.getURL('shared/copy.es.js')),
-        import(chrome.runtime.getURL('portals/registry.js'))
-      ]).then(([constants, copy, registry]) => ({
+        import(chrome.runtime.getURL('portals/registry.js')),
+        import(chrome.runtime.getURL('portals/vision-som.js'))
+      ]).then(([constants, copy, registry, visionSom]) => ({
         ...constants,
         ...copy,
-        resolvePortalModule: registry.resolvePortalModule
+        resolvePortalModule: registry.resolvePortalModule,
+        visionSom
       }));
     }
     return depsPromise;
@@ -50,7 +52,8 @@
         PAGE_STATES,
         SP_COPY,
         WEB_STORAGE_KEYS,
-        resolvePortalModule
+        resolvePortalModule,
+        visionSom
       } = await getDeps();
 
       if (msg.type === MSG_TYPES.webRefreshProfile) {
@@ -173,6 +176,53 @@
         const pageState = mod.detectPageState(config);
         const fields = pageState === PAGE_STATES.APPLY_FORM ? mod.extractFormFields(config) : [];
         sendResponse({ ok: res.submitted, ...res, pageState, fields });
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.mountSom) {
+        const mounted = visionSom.mountSomOverlay();
+        sendResponse({ ok: true, ...mounted });
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.unmountSom) {
+        visionSom.unmountSomOverlay(Boolean(msg.clearRefs));
+        sendResponse({ ok: true });
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.executeSom) {
+        const res = visionSom.executeSomActions({
+          fillActions: msg.fillActions || [],
+          clickIdx: msg.clickIdx ?? null
+        });
+        visionSom.unmountSomOverlay(true);
+        if (res.clicked) {
+          await waitForDomSettlement(() => {
+            const st = mod.detectPageState(config);
+            if ([PAGE_STATES.APPLIED_CONFIRMATION, PAGE_STATES.LOGIN_REQUIRED, PAGE_STATES.CAPTCHA].includes(st)) {
+              return true;
+            }
+            const cur = visionSom.captureSomPageDigest();
+            return cur.url !== res.beforeDigest.url || cur.bodySnippet !== res.beforeDigest.bodySnippet;
+          }, 2200);
+        }
+        const afterDigest = visionSom.captureSomPageDigest();
+        const pageState = mod.detectPageState(config);
+        const detail = mod.extractJobDetail(config);
+        const fields = pageState === PAGE_STATES.APPLY_FORM ? mod.extractFormFields(config) : [];
+        sendResponse({
+          ok: res.filled.length > 0 || res.clicked,
+          ...res,
+          evidence: {
+            urlChanged: afterDigest.url !== res.beforeDigest.url,
+            contentChanged: afterDigest.bodySnippet !== res.beforeDigest.bodySnippet
+          },
+          afterDigest,
+          pageState,
+          detail,
+          fields
+        });
         return;
       }
 

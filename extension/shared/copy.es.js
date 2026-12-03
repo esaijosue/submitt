@@ -98,7 +98,12 @@ export const SP_COPY = {
     refundedTitle: 'Crédito devuelto automáticamente',
     refundedBody: 'No se pudo completar el envío en el portal. Tu crédito fue reembolsado y reportamos el fallo.',
     reportedOnlyBody: 'Reporte enviado al equipo para revisar este aviso.',
-    actionFailedTitle: 'No se pudo completar'
+    actionFailedTitle: 'No se pudo completar',
+    visionObservingTitle: 'Agente analizando la pantalla',
+    visionObservingBody: 'Leyendo preguntas y controles mediante visión real del navegador…',
+    visionVerifyTitle: 'Confirmando cambio en el portal',
+    visionActionBtn: 'Navegar con Visión',
+    visionQuestionFallback: 'Pregunta detectada visualmente'
   },
   batch: {
     filteredTitle: 'Cola filtrada',

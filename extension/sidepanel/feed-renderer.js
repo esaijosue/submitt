@@ -26,7 +26,6 @@ export function appendNextPageCard({ onContinue }) {
   const card = document.createElement('div');
   card.className = 'step-card';
   card.dataset.activeApproval = '1';
-  card.dataset.jobUrl = String(detail?.url || '');
   clearPendingApprovalCards();
   card.innerHTML = `
     <div class="step-head"><span>${SP_COPY.batch.nextPageTitle}</span></div>
@@ -45,6 +44,23 @@ export function appendNextPageCard({ onContinue }) {
   return card;
 }
 
+export async function syncOrSubmitAnswers({ tabId, portal, answers, somClickIdx = null, submit = false }) {
+  const isSomMode = somClickIdx !== null || answers.some((a) => a.somIdx !== undefined && a.somIdx !== null);
+  if (isSomMode) {
+    const fillActions = answers
+      .filter((a) => a.somIdx !== undefined && a.somIdx !== null && a.value !== undefined && a.value !== null && a.value !== '')
+      .map((a) => ({ idx: Number(a.somIdx), value: a.value }));
+    return sendTabCommand(tabId, portal, {
+      type: MSG_TYPES.executeSom,
+      fillActions,
+      clickIdx: submit ? somClickIdx : null
+    });
+  }
+  await sendTabCommand(tabId, portal, { type: MSG_TYPES.fillForm, answers });
+  if (!submit) return { ok: true };
+  return sendTabCommand(tabId, portal, { type: MSG_TYPES.submitForm });
+}
+
 export function renderApprovalCard({
   tabId,
   portal,
@@ -55,11 +71,13 @@ export function renderApprovalCard({
   lowSalaryWarning = null,
   salaryTip = null,
   answers,
+  somClickIdx = null,
   usage,
   reservationId = null,
   onLogApplication,
   onReportOrRefund,
   onNextStepForm,
+  onRetryWithVision,
   onResolved
 }) {
   const card = document.createElement('div');
@@ -88,8 +106,8 @@ export function renderApprovalCard({
     ? answers.map((a, idx) => {
       const valStr = String(a.value ?? '');
       const controlHtml = valStr.length > 52
-        ? `<textarea rows="3" class="qa-input ${a.needsUserInput ? 'qa-missing' : ''}" data-field-id="${escapeHtml(a.fieldId)}" placeholder="${escapeHtml(SP_COPY.apply.confirmPlaceholder)}">${escapeHtml(valStr)}</textarea>`
-        : `<input type="text" class="qa-input ${a.needsUserInput ? 'qa-missing' : ''}" data-field-id="${escapeHtml(a.fieldId)}" value="${escapeHtml(valStr)}" placeholder="${escapeHtml(SP_COPY.apply.confirmPlaceholder)}" />`;
+        ? `<textarea rows="3" class="qa-input ${a.needsUserInput ? 'qa-missing' : ''}" data-field-id="${escapeHtml(a.fieldId)}" data-som-idx="${a.somIdx ?? ''}" placeholder="${escapeHtml(SP_COPY.apply.confirmPlaceholder)}">${escapeHtml(valStr)}</textarea>`
+        : `<input type="text" class="qa-input ${a.needsUserInput ? 'qa-missing' : ''}" data-field-id="${escapeHtml(a.fieldId)}" data-som-idx="${a.somIdx ?? ''}" value="${escapeHtml(valStr)}" placeholder="${escapeHtml(SP_COPY.apply.confirmPlaceholder)}" />`;
       return `
       <div class="qa-item">
         <div class="qa-label">${escapeHtml(a.label || SP_COPY.apply.defaultQuestionLabel(idx + 1))}</div>
@@ -119,14 +137,17 @@ export function renderApprovalCard({
   const confirmBtn = card.querySelector('.confirm-send-btn');
   const skipBtn = card.querySelector('.skip-btn');
 
+  const collectCardAnswers = () => [...card.querySelectorAll('.qa-input')].map((el) => ({
+    fieldId: el.dataset.fieldId,
+    somIdx: el.dataset.somIdx !== '' && el.dataset.somIdx !== undefined ? Number(el.dataset.somIdx) : null,
+    label: el.previousElementSibling?.textContent || '',
+    value: el.value
+  }));
+
   card.querySelectorAll('.qa-input').forEach((inp) => {
     inp.addEventListener('change', async () => {
       try {
-        const updated = [...card.querySelectorAll('.qa-input')].map((el) => ({
-          fieldId: el.dataset.fieldId,
-          value: el.value
-        }));
-        await sendTabCommand(tabId, portal, { type: MSG_TYPES.fillForm, answers: updated });
+        await syncOrSubmitAnswers({ tabId, portal, answers: collectCardAnswers(), submit: false });
       } catch {
         // Pestaña cerrada o navegando
       }
@@ -139,13 +160,14 @@ export function renderApprovalCard({
     skipBtn.disabled = true;
 
     try {
-      const finalAnswers = [...card.querySelectorAll('.qa-input')].map((el) => ({
-        fieldId: el.dataset.fieldId,
-        label: el.previousElementSibling?.textContent || '',
-        value: el.value
-      }));
-      await sendTabCommand(tabId, portal, { type: MSG_TYPES.fillForm, answers: finalAnswers });
-      const subRes = await sendTabCommand(tabId, portal, { type: MSG_TYPES.submitForm });
+      const finalAnswers = collectCardAnswers();
+      const subRes = await syncOrSubmitAnswers({
+        tabId,
+        portal,
+        answers: finalAnswers,
+        somClickIdx,
+        submit: true
+      });
       if (subRes.pageState === PAGE_STATES.LOGIN_REQUIRED) {
         appendFeedCard({
           title: SP_COPY.apply.loginRequiredTitle,
@@ -156,6 +178,12 @@ export function renderApprovalCard({
         card.remove();
         return;
       }
+      const movedForward = subRes.ok && (
+        subRes.pageState === PAGE_STATES.APPLIED_CONFIRMATION ||
+        subRes.evidence?.urlChanged ||
+        subRes.evidence?.contentChanged ||
+        subRes.submitted
+      );
       if (subRes.ok && subRes.pageState === PAGE_STATES.APPLY_FORM && onNextStepForm) {
         delete card.dataset.activeApproval;
         card.dataset.transient = '1';
@@ -164,7 +192,7 @@ export function renderApprovalCard({
         await onNextStepForm();
         return;
       }
-      if (subRes.ok) {
+      if (movedForward) {
         delete card.dataset.activeApproval;
         await onLogApplication(portal, detail, matchScore, finalAnswers, 'applied', usage, reservationId);
         card.className = 'step-card ok';
@@ -176,11 +204,19 @@ export function renderApprovalCard({
           bodyHtml: `
             <p class="small">${SP_COPY.apply.manualSubmitBody}</p>
             <div class="row top-gap">
+              ${onRetryWithVision ? `<button class="btn btn-primary btn-sm vision-retry-btn">${SP_COPY.apply.visionActionBtn}</button>` : ''}
               <button class="btn btn-secondary btn-sm recover-btn">${reservationId ? SP_COPY.apply.reportAndRefundBtn : SP_COPY.apply.reportFailBtn}</button>
             </div>
           `,
           tone: 'warn',
           transient: true
+        });
+        const visBtn = recoverCard.querySelector('.vision-retry-btn');
+        visBtn?.addEventListener('click', async () => {
+          visBtn.disabled = true;
+          card.remove();
+          recoverCard.remove();
+          await onRetryWithVision?.();
         });
         const recBtn = recoverCard.querySelector('.recover-btn');
         recBtn?.addEventListener('click', async () => {

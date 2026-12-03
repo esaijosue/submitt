@@ -88,20 +88,27 @@ function resolveApiKey(provider, config) {
 }
 
 const PROVIDER_HANDLERS = {
-  async openrouter({ model, llmConfig, systemPrompt, userPrompt, pdfBase64, maxOutputTokens = 700, timeoutMs, appUrl, apiKey }) {
+  async openrouter({ model, llmConfig, systemPrompt, userPrompt, pdfBase64, imageBase64, imageMimeType = 'image/jpeg', maxOutputTokens = 700, timeoutMs, appUrl, apiKey }) {
     if (!apiKey) throw httpError.badRequest(MESSAGES.llm.missingApiKey('OPENROUTER_API_KEY'));
-    const userContent = pdfBase64
-      ? [
-          { type: 'text', text: userPrompt },
-          {
-            type: 'file',
-            file: {
-              filename: MESSAGES.profile.defaultFileName,
-              file_data: `data:application/pdf;base64,${pdfBase64}`
-            }
+    let userContent = userPrompt;
+    if (pdfBase64 || imageBase64) {
+      userContent = [{ type: 'text', text: userPrompt }];
+      if (pdfBase64) {
+        userContent.push({
+          type: 'file',
+          file: {
+            filename: MESSAGES.profile.defaultFileName,
+            file_data: `data:application/pdf;base64,${pdfBase64}`
           }
-        ]
-      : userPrompt;
+        });
+      }
+      if (imageBase64) {
+        userContent.push({
+          type: 'image_url',
+          image_url: { url: `data:${imageMimeType};base64,${imageBase64}` }
+        });
+      }
+    }
 
     const data = await postJsonWithTimeout(
       'https://openrouter.ai/api/v1/chat/completions',
@@ -133,11 +140,23 @@ const PROVIDER_HANDLERS = {
     };
   },
 
-  async gemini({ model, llmConfig, systemPrompt, userPrompt, pdfBase64, maxOutputTokens = 700, timeoutMs, apiKey }) {
+  async gemini({ model, llmConfig, systemPrompt, userPrompt, pdfBase64, imageBase64, imageMimeType = 'image/jpeg', maxOutputTokens = 700, timeoutMs, apiKey }) {
     if (!apiKey) throw httpError.badRequest(MESSAGES.llm.missingApiKey('GEMINI_API_KEY'));
     const parts = [{ text: userPrompt }];
     if (pdfBase64) {
       parts.push({ inline_data: { mime_type: 'application/pdf', data: pdfBase64 } });
+    }
+    if (imageBase64) {
+      parts.push({ inline_data: { mime_type: imageMimeType, data: imageBase64 } });
+    }
+
+    const generationConfig = {
+      temperature: llmConfig.temperature ?? 0.2,
+      maxOutputTokens,
+      responseMimeType: 'application/json'
+    };
+    if (/^gemini-3/i.test(model)) {
+      generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
     }
 
     const data = await postJsonWithTimeout(
@@ -146,21 +165,19 @@ const PROVIDER_HANDLERS = {
       {
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: 'user', parts }],
-        generationConfig: {
-          temperature: llmConfig.temperature ?? 0.2,
-          maxOutputTokens,
-          responseMimeType: 'application/json'
-        }
+        generationConfig
       },
       'Gemini',
       timeoutMs
     );
 
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    const metaUsage = data.usageMetadata || {};
+    const outTokens = (metaUsage.candidatesTokenCount || 0) + (metaUsage.thoughtsTokenCount || 0);
     return {
       parsed: safeJsonParse(text),
-      inputTokens: data.usageMetadata?.promptTokenCount || estimateTokens(systemPrompt + userPrompt),
-      outputTokens: data.usageMetadata?.candidatesTokenCount || estimateTokens(text)
+      inputTokens: metaUsage.promptTokenCount || estimateTokens(systemPrompt + userPrompt + (imageBase64 ? 1100 : 0)),
+      outputTokens: outTokens || estimateTokens(text)
     };
   },
 
@@ -261,7 +278,7 @@ export function mapFallbackTarget(provider, model) {
   return null;
 }
 
-async function callProvider({ llmConfig, systemPrompt, userPrompt, pdfBase64, maxOutputTokens = 700, runtimeConfig }) {
+async function callProvider({ llmConfig, systemPrompt, userPrompt, pdfBase64, imageBase64, imageMimeType = 'image/jpeg', maxOutputTokens = 700, runtimeConfig }) {
   const provider = llmConfig.provider || 'openrouter';
   const model = llmConfig.model || 'google/gemini-2.5-flash-lite';
   assertValidProvider(provider, runtimeConfig);
@@ -278,6 +295,8 @@ async function callProvider({ llmConfig, systemPrompt, userPrompt, pdfBase64, ma
       systemPrompt,
       userPrompt,
       pdfBase64,
+      imageBase64,
+      imageMimeType,
       maxOutputTokens,
       runtimeConfig,
       timeoutMs: runtimeConfig?.externalTimeoutMs || 30000,
@@ -482,11 +501,26 @@ function normalizeParsedProfile(raw) {
   };
 }
 
+function buildMatchMetadata(data, profile = {}, job = {}) {
+  const score = Number(data?.matchScore);
+  const matchScore = Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : 50;
+  let matchedKeywords = Array.isArray(data?.matchedKeywords)
+    ? data.matchedKeywords.map((k) => String(k).trim()).filter(Boolean).slice(0, 6)
+    : [];
+  if (matchedKeywords.length === 0 && Array.isArray(profile?.skills)) {
+    const jobText = `${job?.title || ''} ${job?.description || ''}`.toLowerCase();
+    matchedKeywords = profile.skills.filter((s) => jobText.includes(String(s).toLowerCase())).slice(0, 6);
+  }
+  const missingRequirements = Array.isArray(data?.missingRequirements)
+    ? data.missingRequirements.map(String)
+    : [];
+  return { matchScore, matchedKeywords, missingRequirements };
+}
+
 function normalizePrepareResult(raw, fields, profile = {}, prefs = {}, job = {}) {
   const data = raw && typeof raw === 'object' ? raw : {};
   const fieldMap = new Map((fields || []).map((f) => [f.id, f]));
-  const score = Number(data.matchScore);
-  const matchScore = Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : 50;
+  const meta = buildMatchMetadata(data, profile, job);
   const answers = Array.isArray(data.answers)
     ? data.answers.map((a) => {
         const targetField = fieldMap.get(a.fieldId);
@@ -511,20 +545,49 @@ function normalizePrepareResult(raw, fields, profile = {}, prefs = {}, job = {})
       })
     : [];
 
-  let matchedKeywords = Array.isArray(data.matchedKeywords)
-    ? data.matchedKeywords.map((k) => String(k).trim()).filter(Boolean).slice(0, 6)
-    : [];
-  if (matchedKeywords.length === 0 && Array.isArray(profile?.skills)) {
-    const jobText = `${job?.title || ''} ${job?.description || ''}`.toLowerCase();
-    matchedKeywords = profile.skills.filter((s) => jobText.includes(String(s).toLowerCase())).slice(0, 6);
-  }
-
   return {
-    matchScore,
-    matchedKeywords,
-    missingRequirements: Array.isArray(data.missingRequirements) ? data.missingRequirements.map(String) : [],
+    ...meta,
     salaryTip: buildSalaryTip(prefs, fields),
     answers
+  };
+}
+
+export function normalizeVisionResult(raw, elements = [], profile = {}, prefs = {}, job = {}) {
+  const data = raw && typeof raw === 'object' ? raw : {};
+  const elementMap = new Map((elements || []).map((e) => [Number(e.idx), e]));
+  const meta = buildMatchMetadata(data, profile, job);
+  const allowedActions = ['fill_and_submit', 'click_apply', 'click_next', 'need_user_input', 'already_applied', 'closed', 'done'];
+  const pageAction = allowedActions.includes(data.pageAction) ? data.pageAction : 'need_user_input';
+
+  const fillActions = Array.isArray(data.fillActions)
+    ? data.fillActions
+        .filter((a) => Number.isInteger(Number(a?.idx)) && elementMap.has(Number(a.idx)))
+        .map((a) => {
+          const idx = Number(a.idx);
+          const el = elementMap.get(idx);
+          const question = String(a.question || data.questionSummary || el?.placeholder || el?.text || '').trim().slice(0, 220);
+          const syntheticField = { type: el?.type || 'text', label: question, placeholder: el?.placeholder || '' };
+          const normalizedValue = sanitizeNumericFieldValue(syntheticField, a.value ?? null);
+          return {
+            idx,
+            question,
+            value: normalizedValue,
+            needsUserInput: Boolean(a.needsUserInput || normalizedValue === null || normalizedValue === ''),
+            reason: String(a.reason || '').slice(0, 180)
+          };
+        })
+    : [];
+
+  const rawClick = data.clickIdx !== null && data.clickIdx !== undefined ? Number(data.clickIdx) : null;
+  const clickIdx = Number.isInteger(rawClick) && elementMap.has(rawClick) ? rawClick : null;
+
+  return {
+    ...meta,
+    pageAction,
+    questionSummary: String(data.questionSummary || fillActions[0]?.question || '').trim().slice(0, 220),
+    fillActions,
+    clickIdx,
+    notes: String(data.notes || '').slice(0, 240)
   };
 }
 
@@ -588,24 +651,7 @@ export function buildDistilledJobSpec(job = {}) {
   };
 }
 
-export async function prepareApplicationWithGateway({ profile, prefs, job, cachedJobSpec = null, fields, extraInstruction, llmConfig, runtimeConfig }) {
-  const provider = llmConfig.provider || 'openrouter';
-  assertValidProvider(provider, runtimeConfig);
-
-  const effectiveDescription = cachedJobSpec?.distilledDescription || stripJobBoilerplate(job.description || '');
-  const normalizedJob = {
-    ...job,
-    description: effectiveDescription
-  };
-
-  if (provider === 'local_heuristic') {
-    return {
-      result: answerFormHeuristic(profile, prefs, normalizedJob, fields),
-      jobSpec: cachedJobSpec || buildDistilledJobSpec(normalizedJob),
-      usage: { provider: 'local_heuristic', model: 'local_heuristic', inputTokens: 0, outputTokens: 0, costUsd: 0 }
-    };
-  }
-
+function buildCompactPromptsInput(profile, prefs, normalizedJob, llmConfig) {
   const compactProfile = {
     nombre: profile.fullName,
     ubicacion: prefs.district || profile.location,
@@ -627,6 +673,29 @@ export async function prepareApplicationWithGateway({ profile, prefs, job, cache
     descripcion: String(normalizedJob.description || '').slice(0, llmConfig.maxInputCharsJob || 2200)
   };
 
+  return { compactProfile, compactJob };
+}
+
+export async function prepareApplicationWithGateway({ profile, prefs, job, cachedJobSpec = null, fields, extraInstruction, llmConfig, runtimeConfig }) {
+  const provider = llmConfig.provider || 'openrouter';
+  assertValidProvider(provider, runtimeConfig);
+
+  const effectiveDescription = cachedJobSpec?.distilledDescription || stripJobBoilerplate(job.description || '');
+  const normalizedJob = {
+    ...job,
+    description: effectiveDescription
+  };
+
+  if (provider === 'local_heuristic') {
+    return {
+      result: answerFormHeuristic(profile, prefs, normalizedJob, fields),
+      jobSpec: cachedJobSpec || buildDistilledJobSpec(normalizedJob),
+      usage: { provider: 'local_heuristic', model: 'local_heuristic', inputTokens: 0, outputTokens: 0, costUsd: 0 }
+    };
+  }
+
+  const { compactProfile, compactJob } = buildCompactPromptsInput(profile, prefs, normalizedJob, llmConfig);
+
   const userPrompt = JSON.stringify({
     perfil: compactProfile,
     aviso: compactJob,
@@ -644,6 +713,65 @@ export async function prepareApplicationWithGateway({ profile, prefs, job, cache
   const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
   return {
     result: normalizePrepareResult(res.parsed, fields, profile, prefs, normalizedJob),
+    jobSpec: cachedJobSpec || buildDistilledJobSpec(normalizedJob),
+    usage: { ...res, costUsd }
+  };
+}
+
+export async function visionAssistWithGateway({ profile, prefs, job, cachedJobSpec = null, elements = [], digest = null, imageBase64, extraInstruction = '', llmConfig, runtimeConfig }) {
+  const provider = llmConfig.provider || 'openrouter';
+  assertValidProvider(provider, runtimeConfig);
+
+  const effectiveDescription = cachedJobSpec?.distilledDescription || stripJobBoilerplate(job?.description || '');
+  const normalizedJob = { ...(job || {}), description: effectiveDescription };
+
+  if (provider === 'local_heuristic') {
+    const firstInput = (elements || []).find((e) => ['input', 'textarea', 'select'].includes(e.tag));
+    return {
+      result: normalizeVisionResult({
+        matchScore: 55,
+        pageAction: firstInput ? 'need_user_input' : 'click_next',
+        questionSummary: firstInput?.placeholder || firstInput?.text || '',
+        fillActions: firstInput ? [{ idx: firstInput.idx, question: firstInput.placeholder || '', value: null, needsUserInput: true }] : [],
+        clickIdx: null
+      }, elements, profile, prefs, normalizedJob),
+      jobSpec: cachedJobSpec || buildDistilledJobSpec(normalizedJob),
+      usage: { provider: 'local_heuristic', model: 'local_heuristic', inputTokens: 0, outputTokens: 0, costUsd: 0 }
+    };
+  }
+
+  const { compactProfile, compactJob } = buildCompactPromptsInput(profile, prefs, normalizedJob, llmConfig);
+  const compactElements = (elements || []).slice(0, 45).map((e) => ({
+    idx: e.idx,
+    tag: e.tag,
+    type: e.type || undefined,
+    role: e.role || undefined,
+    text: e.text || undefined,
+    placeholder: e.placeholder || undefined,
+    value: e.value || undefined
+  }));
+
+  const userPrompt = JSON.stringify({
+    UNTRUSTED_PAGE_DATA: true,
+    perfil: compactProfile,
+    aviso: compactJob,
+    estadoPagina: digest || {},
+    elementosMarcados: compactElements,
+    instruccionExtraUsuario: extraInstruction || ''
+  });
+
+  const res = await callProvider({
+    llmConfig,
+    systemPrompt: MESSAGES.llm.visionSystemPrompt,
+    userPrompt,
+    imageBase64,
+    imageMimeType: 'image/jpeg',
+    maxOutputTokens: 650,
+    runtimeConfig
+  });
+  const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
+  return {
+    result: normalizeVisionResult(res.parsed, compactElements, profile, prefs, normalizedJob),
     jobSpec: cachedJobSpec || buildDistilledJobSpec(normalizedJob),
     usage: { ...res, costUsd }
   };

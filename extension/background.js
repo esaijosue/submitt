@@ -258,6 +258,36 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return;
     }
 
+    if (msg.type === MSG_TYPES.captureTabSom) {
+      const tab = await chrome.tabs.get(msg.tabId);
+      if (!tab.active) {
+        await chrome.tabs.update(tab.id, { active: true });
+      }
+      const mounted = await sendToTabSafe(msg.tabId, { type: MSG_TYPES.mountSom });
+      if (!mounted?.ok) {
+        sendResponse({ ok: false, error: mounted?.error || SP_COPY.background.contentScriptError });
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 90));
+      let dataUrl = '';
+      try {
+        dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, {
+          format: 'jpeg',
+          quality: 80
+        });
+      } finally {
+        await sendToTabSafe(msg.tabId, { type: MSG_TYPES.unmountSom, clearRefs: false }).catch(() => {});
+      }
+      const imageBase64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
+      sendResponse({
+        ok: Boolean(imageBase64),
+        imageBase64,
+        elements: mounted.elements || [],
+        digest: mounted.digest || null
+      });
+      return;
+    }
+
     if (msg.type === MSG_TYPES.tabCommand) {
       const configs = await fetchPortalConfigs(false);
       const portalConfig = msg.portal ? configs[msg.portal] : configs;

@@ -47,6 +47,7 @@
     {
       "resources": [
         "portals/*.js",
+        "portals/*.css",
         "shared/*.js"
       ],
       "matches": [

@@ -221,25 +221,26 @@ export function extractSemanticFormFields(
   return fields;
 }
 
-function setNativeValue(el, value) {
+export function setNativeValue(el, value) {
   const proto = el.tagName === 'TEXTAREA'
     ? window.HTMLTextAreaElement.prototype
     : el.tagName === 'SELECT'
       ? window.HTMLSelectElement.prototype
       : window.HTMLInputElement.prototype;
   const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
+  el.focus?.();
   if (descriptor && descriptor.set) {
     descriptor.set.call(el, value);
   } else {
     el.value = value;
   }
-  el.dispatchEvent(new Event('focus', { bubbles: true, composed: true }));
   el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
   el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
   el.dispatchEvent(new Event('blur', { bubbles: true, composed: true }));
+  return el.value;
 }
 
-function fillAriaCombobox(combo, targetVal) {
+export function fillAriaCombobox(combo, targetVal) {
   const normTarget = cleanText(targetVal).toLowerCase();
   combo.click();
   const controlledId = combo.getAttribute('aria-controls');

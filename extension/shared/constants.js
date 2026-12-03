@@ -29,6 +29,7 @@ export const ENDPOINTS = {
   profile: '/api/profile',
   profileCv: '/api/profile/cv',
   applyPrepare: '/api/apply/prepare',
+  applyVisionStep: '/api/apply/vision-step',
   applyLog: '/api/apply/log',
   applyRefund: '/api/apply/refund',
   portalConfigs: '/api/portals/config',
@@ -59,7 +60,11 @@ export const MSG_TYPES = {
   extractJobAndForm: 'EXTRACT_JOB_AND_FORM',
   clickApply: 'CLICK_APPLY',
   fillForm: 'FILL_FORM',
-  submitForm: 'SUBMIT_FORM'
+  submitForm: 'SUBMIT_FORM',
+  mountSom: 'MOUNT_SOM',
+  unmountSom: 'UNMOUNT_SOM',
+  executeSom: 'EXECUTE_SOM',
+  captureTabSom: 'CAPTURE_TAB_SOM'
 };
 
 export const BRIDGE_EVENTS = {
