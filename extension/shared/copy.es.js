@@ -2,7 +2,7 @@ export const SP_COPY = {
   common: {
     httpError: (status) => `Error (${status})`,
     creditsSuffix: (n) => `${n} créd.`,
-    noPortal: 'Sin portal',
+    noPortal: 'Elige un portal',
     saved: 'Guardado.',
     defaultAvailability: 'Inmediata',
     profileTitle: 'Perfil',
