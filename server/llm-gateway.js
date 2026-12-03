@@ -912,7 +912,8 @@ export async function agentStepWithGateway({
       role: r.role,
       name: r.name || undefined,
       placeholder: r.placeholder || undefined,
-      value: r.value || undefined
+      value: r.value || undefined,
+      options: Array.isArray(r.options) && r.options.length ? r.options : undefined
     })),
     arbolAX: String(observation?.outlineText || '').slice(0, 6800)
   });

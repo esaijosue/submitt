@@ -100,15 +100,39 @@ function overlapsAnyBox(cx, cy, existingBoxes) {
   );
 }
 
+function collectDocumentScopes(root = document, ownerDoc = document, offsetX = 0, offsetY = 0, out = []) {
+  out.push({ root, ownerDoc, offsetX, offsetY });
+  for (const el of root.querySelectorAll('*')) {
+    if (el.shadowRoot) {
+      collectDocumentScopes(el.shadowRoot, ownerDoc, offsetX, offsetY, out);
+    }
+    if (el.tagName === 'IFRAME') {
+      try {
+        const doc = el.contentDocument;
+        if (doc?.body) {
+          const rect = el.getBoundingClientRect();
+          if (rect.width >= 40 && rect.height >= 40) {
+            collectDocumentScopes(doc, doc, offsetX + rect.left, offsetY + rect.top, out);
+          }
+        }
+      } catch {
+        // Iframe cross-origin manejado vía CDP AXTree por frameId
+      }
+    }
+  }
+  return out;
+}
+
 /**
- * Finds visible interactive/clickable controls (including styled <span>/<div> CTAs with cursor:pointer
- * such as Computrabajo's `<span data-apply-ac>Postularme</span>` and SVG arrows) missing from AXTree.
+ * Finds visible interactive/clickable controls across document, open Shadow DOMs, and accessible iframes:
+ * styled <span>/<div> CTAs (cursor:pointer), hidden-input <label> radio/checkbox pills, <select>, and SVG icons.
  */
 export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const seen = new Set();
   const extras = [];
+  const selectOptionsByCenter = [];
   let nextRef = startRef;
 
   const explicitSelector = [
@@ -130,25 +154,33 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     'svg'
   ].join(', ');
 
-  const candidates = [...document.querySelectorAll(explicitSelector)];
+  const scopes = collectDocumentScopes(document, document, 0, 0);
+  const candidates = [];
 
-  // Scan styled cursor:pointer span/div buttons (e.g. primary CTAs without semantic <button>/<a>)
-  for (const el of document.querySelectorAll('span, div')) {
-    if (el.closest('header, footer')) continue;
-    const childCount = el.children.length;
-    if (childCount > 3) continue;
-    const txt = cleanText(el.innerText || el.textContent);
-    if (!txt || txt.length > 60) continue;
-    const rect = el.getBoundingClientRect();
-    if (rect.width < 20 || rect.height < 20 || rect.width > 420 || rect.height > 96) continue;
-    if (rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw) continue;
-    if (window.getComputedStyle(el).cursor === 'pointer') {
-      candidates.push(el);
+  for (const scope of scopes) {
+    for (const node of scope.root.querySelectorAll(explicitSelector)) {
+      candidates.push({ raw: node, scope });
+    }
+    for (const el of scope.root.querySelectorAll('span, div')) {
+      if (el.closest('header, footer')) continue;
+      if (el.children.length > 3) continue;
+      const txt = cleanText(el.innerText || el.textContent);
+      if (!txt || txt.length > 60) continue;
+      const rect = el.getBoundingClientRect();
+      const topX = scope.offsetX + rect.left;
+      const topY = scope.offsetY + rect.top;
+      if (rect.width < 20 || rect.height < 20 || rect.width > 420 || rect.height > 96) continue;
+      if (topY + rect.height < 0 || topY > vh || topX + rect.width < 0 || topX > vw) continue;
+      const win = scope.ownerDoc.defaultView || window;
+      if (win.getComputedStyle(el).cursor === 'pointer') {
+        candidates.push({ raw: el, scope });
+      }
     }
   }
 
-  for (const raw of candidates) {
-    if (extras.length >= 45) break;
+  for (const { raw, scope } of candidates) {
+    if (extras.length >= 50) break;
+    const win = scope.ownerDoc.defaultView || window;
     let el = raw;
     const rawTag = raw.tagName.toLowerCase();
     if (rawTag === 'svg') {
@@ -159,7 +191,7 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
         el = lblHost;
       } else {
         const parentRect = raw.parentElement.getBoundingClientRect();
-        if (parentRect.width <= 420 && parentRect.height <= 96 && window.getComputedStyle(raw.parentElement).cursor === 'pointer') {
+        if (parentRect.width <= 420 && parentRect.height <= 96 && win.getComputedStyle(raw.parentElement).cursor === 'pointer') {
           el = raw.parentElement;
         }
       }
@@ -172,9 +204,13 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
 
     const rect = el.getBoundingClientRect();
     if (rect.width < 14 || rect.height < 14 || rect.width > 560 || rect.height > 140) continue;
-    if (rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw) continue;
+    const localCx = Math.round(rect.left + rect.width / 2);
+    const localCy = Math.round(rect.top + rect.height / 2);
+    const cx = Math.round(scope.offsetX + localCx);
+    const cy = Math.round(scope.offsetY + localCy);
+    if (cy < 0 || cy > vh || cx < 0 || cx > vw) continue;
 
-    const style = window.getComputedStyle(el);
+    const style = win.getComputedStyle(el);
     const tag = el.tagName.toLowerCase();
     const roleAttr = (el.getAttribute('role') || '').toLowerCase();
     const controlInput = tag === 'label' ? (el.control || el.querySelector('input[type="radio"], input[type="checkbox"]')) : null;
@@ -187,18 +223,25 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
       style.cursor === 'pointer';
     if (!hasInteractiveTag) continue;
 
-    const cx = Math.round(rect.left + rect.width / 2);
-    const cy = Math.round(rect.top + rect.height / 2);
-    if (overlapsAnyBox(cx, cy, existingBoxes) || overlapsAnyBox(cx, cy, extras)) continue;
-
-    const hit = document.elementFromPoint(cx, cy);
+    const hit = scope.ownerDoc.elementFromPoint(localCx, localCy);
     if (!hit || (el !== hit && !el.contains(hit) && !hit.contains(el))) continue;
+
+    if (tag === 'select') {
+      const opts = [...el.options]
+        .map((o) => cleanText(o.textContent))
+        .filter((t) => t && !/^(selecciona|elige|seleccione|--)/i.test(t))
+        .slice(0, 15);
+      if (opts.length) selectOptionsByCenter.push({ x: cx, y: cy, options: opts });
+    }
+
+    if (overlapsAnyBox(cx, cy, existingBoxes) || overlapsAnyBox(cx, cy, extras)) continue;
 
     const hasSvg = tag === 'svg' || Boolean(el.querySelector('svg'));
     const rawLabel = cleanText(
       el.getAttribute('aria-label') ||
       el.getAttribute('title') ||
       el.getAttribute('placeholder') ||
+      (tag === 'select' ? (el.options[el.selectedIndex]?.textContent || '') : '') ||
       el.innerText ||
       el.textContent ||
       el.value
@@ -207,8 +250,9 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     const roleName = roleAttr || (
       isInteractiveLabel ? (controlType === 'checkbox' ? 'checkbox' : 'radio')
         : tag === 'input' || tag === 'textarea' ? 'textbox'
-          : tag === 'a' ? 'link'
-            : (hasSvg && !rawLabel ? 'icon_button' : (style.cursor === 'pointer' ? 'button' : tag))
+          : tag === 'select' ? 'combobox'
+            : tag === 'a' ? 'link'
+              : (hasSvg && !rawLabel ? 'icon_button' : (style.cursor === 'pointer' ? 'button' : tag))
     );
     let nearHint = '';
     if (!rawLabel && hasSvg) {
@@ -227,10 +271,11 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
       name: labelText,
       placeholder: cleanText(el.getAttribute('placeholder') || '').slice(0, 60),
       value: cleanText(el.value || '').slice(0, 60),
+      ...(tag === 'select' ? { options: selectOptionsByCenter[selectOptionsByCenter.length - 1]?.options } : {}),
       backendDOMNodeId: null
     });
   }
-  return extras;
+  return { extras, selectOptionsByCenter };
 }
 
 function fnv1aHash(str) {
@@ -255,7 +300,15 @@ function normalizeOfferUrl(rawUrl) {
 }
 
 export function getLightweightDigest() {
-  const bodyText = cleanText(document.body?.innerText || '');
+  let bodyText = cleanText(document.body?.innerText || '');
+  for (const iframe of document.querySelectorAll('iframe')) {
+    try {
+      const docText = cleanText(iframe.contentDocument?.body?.innerText || '');
+      if (docText) bodyText += ` ${docText}`;
+    } catch {
+      // Ignorar iframe cross-origin
+    }
+  }
   const hasCaptcha = Boolean(
     document.querySelector('.cf-turnstile, iframe[src*="challenges.cloudflare.com"], iframe[src*="recaptcha"], #cf-wrapper')
   );
@@ -304,7 +357,7 @@ export function scanVisibleOfferLinks() {
 
     const card = a.closest('article, li, [class*="card"], [class*="offer"], div');
     const cardText = cleanText(card?.innerText || titleText).slice(0, 320);
-    if (/ya te postulaste|aviso postulado|postulaci[oó]n enviada|ya postulado/i.test(cardText)) continue;
+    if (/ya te postulaste|aviso postulado|postulaci[oó]n enviada|ya postulado|\bpostulado\b/i.test(cardText)) continue;
 
     seenUrls.add(cleanUrl);
     items.push({

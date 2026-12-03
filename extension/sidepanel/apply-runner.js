@@ -110,6 +110,8 @@ function accumulateUsage(total, stepUsage) {
 
 export async function processSingleJobTab(tabId, portal, { strictMatch = false, signal = null } = {}) {
   let stoppedLocally = false;
+  let isPaused = false;
+  let resumeWaiter = null;
   let reservationId = null;
   let jobUrl = '';
   let usageTotal = { provider: '', model: '', inputTokens: 0, outputTokens: 0, costUsd: 0 };
@@ -119,15 +121,29 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
   let stallCount = 0;
 
   const progress = createAgentProgressCard({
+    maxSteps: MAX_AGENT_STEPS,
     onStop: () => {
       stoppedLocally = true;
+      resumeWaiter?.();
+    },
+    onTogglePause: (pausedState) => {
+      isPaused = pausedState;
+      if (!pausedState) resumeWaiter?.();
     }
   });
   let lastActionSig = '';
   let repeatSigCount = 0;
 
+  const waitWhilePaused = async () => {
+    while (isPaused && !stoppedLocally && !signal?.aborted && !state.abortBatch) {
+      await new Promise((resolve) => { resumeWaiter = resolve; });
+      resumeWaiter = null;
+    }
+  };
+
   try {
     for (let step = 1; step <= MAX_AGENT_STEPS; step++) {
+      await waitWhilePaused();
       if (stoppedLocally || signal?.aborted || state.abortBatch) {
         await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'stopped_by_user' });
         progress.finish(SP_COPY.apply.agentStoppedTitle, SP_COPY.apply.agentStoppedBody, 'warn');

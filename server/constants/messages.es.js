@@ -148,6 +148,7 @@ export const MESSAGES = {
       '- {"op":"key","key":"Enter"|"Escape"|"Tab"}',
       '- {"op":"wait","ms":800}',
       'Si en la misma pantalla ves un campo de formulario y el boton enviar/siguiente o flecha de envio, devuelve AMBOS en orden en `actions` (ej. primero `type` y luego `click` sobre el ref del boton/flecha, prefiriendo `click` antes que `key: Enter`).',
+      'Para desplegables (`select`/`combobox`) que muestren `options`, usa directamente `{"op":"select","ref":N,"option":"..."}` eligiendo el texto exacto de una opcion disponible.',
       'Si una flecha de envio junto a una caja vacia aun esta gris/inactiva o no tiene ref, devuelve primero SOLO `{"op":"type","ref":...,"text":"..."}` (al escribir se activara en el siguiente paso). NUNCA hagas clic en el icono de lapiz para editar una respuesta ya enviada arriba.',
       'NUNCA hagas clic en tarjetas de otras ofertas de la lista izquierda ni en filtros de busqueda cuando el objetivo es postular a la oferta actual.',
       'Si ya ves el boton "Postularme" o campos del formulario en pantalla, actua directo sobre ellos sin hacer scroll innecesario.',

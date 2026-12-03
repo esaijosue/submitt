@@ -114,6 +114,10 @@ export const SP_COPY = {
     agentResumeBtn: 'Ya lo resolví · Reanudar',
     agentStoppedTitle: 'Proceso detenido',
     agentStoppedBody: 'Detuviste el envío. Si no se completó la postulación, el crédito reservado se devuelve automáticamente.',
+    agentPauseBtn: 'Pausar',
+    agentResumeShortBtn: 'Reanudar',
+    agentPausedTitle: 'En pausa',
+    agentPausedBody: 'Puedes editar o corregir en la página y pulsar Reanudar.',
     agentSkipTitle: 'Oferta omitida',
     agentMaxStepsTitle: 'No se pudo completar',
     agentMaxStepsBody: 'No hubo avance tras varios intentos en la página.'

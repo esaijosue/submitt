@@ -28,24 +28,41 @@ export function appendFeedCard({ title, bodyHtml, tone = 'neutral', transient = 
   return card;
 }
 
-export function createAgentProgressCard({ onStop }) {
+export function createAgentProgressCard({ onStop, onTogglePause, maxSteps = 7 }) {
   clearPendingApprovalCards();
   const card = document.createElement('div');
   card.className = 'step-card';
   card.dataset.activeApproval = '1';
   card.innerHTML = `
     <div class="step-head">
-      <span class="agent-step-title">${escapeHtml(SP_COPY.apply.agentRunningTitle(1, 12))}</span>
-      <button type="button" class="btn btn-ghost btn-sm agent-stop-btn">${SP_COPY.batch.stoppedTitle}</button>
+      <span class="agent-step-title">${escapeHtml(SP_COPY.apply.agentRunningTitle(1, maxSteps))}</span>
+      <div class="row">
+        <button type="button" class="btn btn-ghost btn-sm agent-pause-btn">${SP_COPY.apply.agentPauseBtn}</button>
+        <button type="button" class="btn btn-ghost btn-sm agent-stop-btn">${SP_COPY.batch.stoppedTitle}</button>
+      </div>
     </div>
     <p class="small agent-step-body">${escapeHtml(SP_COPY.apply.agentStartingBody)}</p>
   `;
   const titleEl = card.querySelector('.agent-step-title');
   const bodyEl = card.querySelector('.agent-step-body');
+  const pauseBtn = card.querySelector('.agent-pause-btn');
   const stopBtn = card.querySelector('.agent-stop-btn');
+  let paused = false;
+
+  pauseBtn.addEventListener('click', () => {
+    paused = !paused;
+    pauseBtn.textContent = paused ? SP_COPY.apply.agentResumeShortBtn : SP_COPY.apply.agentPauseBtn;
+    card.className = paused ? 'step-card warn' : 'step-card';
+    if (paused) {
+      titleEl.textContent = SP_COPY.apply.agentPausedTitle;
+      bodyEl.textContent = SP_COPY.apply.agentPausedBody;
+    }
+    onTogglePause?.(paused);
+  });
 
   stopBtn.addEventListener('click', () => {
     stopBtn.disabled = true;
+    pauseBtn.disabled = true;
     onStop?.();
   });
 
@@ -57,11 +74,13 @@ export function createAgentProgressCard({ onStop }) {
   return {
     card,
     setProgress(title, text) {
+      if (paused) return;
       titleEl.textContent = title;
       bodyEl.textContent = text;
     },
     finish(title, text, tone = 'ok') {
       delete card.dataset.activeApproval;
+      pauseBtn.remove();
       stopBtn.remove();
       card.className = `step-card ${tone}`;
       titleEl.textContent = title;

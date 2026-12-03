@@ -108,55 +108,80 @@ export async function observeTab(tabId, sendToTabSafe) {
   const viewportH = pageSnap?.innerHeight || 720;
 
   return withCdpSession(tabId, async (cdp) => {
-    const { nodes = [] } = await cdp('Accessibility.getFullAXTree', {});
-    const nodeById = new Map(nodes.map((n) => [n.nodeId, n]));
+    const axTrees = [await cdp('Accessibility.getFullAXTree', {})];
+    try {
+      const { frameTree } = await cdp('Page.getFrameTree', {});
+      const childFrameIds = [];
+      const collectFrames = (tree) => {
+        for (const child of tree?.childFrames || []) {
+          if (child?.frame?.id) childFrameIds.push(child.frame.id);
+          collectFrames(child);
+        }
+      };
+      collectFrames(frameTree);
+      for (const fId of childFrameIds.slice(0, 6)) {
+        try {
+          axTrees.push(await cdp('Accessibility.getFullAXTree', { frameId: fId }));
+        } catch {
+          // Cross-origin frame handled by DOM/iframe scanner where accessible
+        }
+      }
+    } catch {
+      // Page.getFrameTree optional
+    }
 
     const lines = [];
     const interactiveCandidates = [];
     let lastTextLine = '';
 
-    const visit = (nodeId, inHeaderOrFooter = false) => {
-      const node = nodeById.get(nodeId);
-      if (!node || node.ignored) {
-        for (const childId of node?.childIds || []) visit(childId, inHeaderOrFooter);
-        return;
-      }
+    for (const axRes of axTrees) {
+      const nodes = axRes?.nodes || [];
+      if (!nodes.length) continue;
+      const nodeById = new Map(nodes.map((n) => [n.nodeId, n]));
 
-      const role = axText(node.role);
-      const name = axText(node.name);
-      const value = axText(node.value);
-      const placeholder = String(axProp(node, 'placeholder') || '').trim();
-      const disabled = Boolean(axProp(node, 'disabled'));
-      const isChromeLandmark = role === 'banner' || role === 'contentinfo' || role === 'navigation';
-      const skipNoise = inHeaderOrFooter || isChromeLandmark;
-
-      if (INTERACTIVE_ROLES.has(role) && !disabled && !skipNoise && node.backendDOMNodeId) {
-        interactiveCandidates.push({
-          nodeId,
-          backendDOMNodeId: node.backendDOMNodeId,
-          role,
-          name: name.slice(0, 90),
-          value: value.slice(0, 90),
-          placeholder: placeholder.slice(0, 70),
-          checked: axProp(node, 'checked'),
-          lineIndex: lines.length
-        });
-        lines.push({ kind: 'ref_slot', candidateIndex: interactiveCandidates.length - 1 });
-        if (['button', 'link', 'option', 'tab', 'menuitem'].includes(role)) return;
-      } else if (TEXT_ROLES.has(role) && name && !skipNoise) {
-        const clean = name.slice(0, 200);
-        if (clean !== lastTextLine) {
-          lastTextLine = clean;
-          lines.push({ kind: 'text', text: role === 'heading' ? `## ${clean}` : clean });
+      const visit = (nodeId, inHeaderOrFooter = false) => {
+        const node = nodeById.get(nodeId);
+        if (!node || node.ignored) {
+          for (const childId of node?.childIds || []) visit(childId, inHeaderOrFooter);
+          return;
         }
-      }
 
-      for (const childId of node.childIds || []) {
-        visit(childId, skipNoise);
-      }
-    };
+        const role = axText(node.role);
+        const name = axText(node.name);
+        const value = axText(node.value);
+        const placeholder = String(axProp(node, 'placeholder') || '').trim();
+        const disabled = Boolean(axProp(node, 'disabled'));
+        const isChromeLandmark = role === 'banner' || role === 'contentinfo' || role === 'navigation';
+        const skipNoise = inHeaderOrFooter || isChromeLandmark;
 
-    if (nodes.length) visit(nodes[0].nodeId, false);
+        if (INTERACTIVE_ROLES.has(role) && !disabled && !skipNoise && node.backendDOMNodeId) {
+          interactiveCandidates.push({
+            nodeId,
+            backendDOMNodeId: node.backendDOMNodeId,
+            role,
+            name: name.slice(0, 90),
+            value: value.slice(0, 90),
+            placeholder: placeholder.slice(0, 70),
+            checked: axProp(node, 'checked'),
+            lineIndex: lines.length
+          });
+          lines.push({ kind: 'ref_slot', candidateIndex: interactiveCandidates.length - 1 });
+          if (['button', 'link', 'option', 'tab', 'menuitem'].includes(role)) return;
+        } else if (TEXT_ROLES.has(role) && name && !skipNoise) {
+          const clean = name.slice(0, 200);
+          if (clean !== lastTextLine) {
+            lastTextLine = clean;
+            lines.push({ kind: 'text', text: role === 'heading' ? `## ${clean}` : clean });
+          }
+        }
+
+        for (const childId of node.childIds || []) {
+          visit(childId, skipNoise);
+        }
+      };
+
+      visit(nodes[0].nodeId, false);
+    }
 
     const resolvedQuads = await Promise.all(
       interactiveCandidates.slice(0, 140).map((cand) =>
@@ -217,6 +242,15 @@ export async function observeTab(tabId, sendToTabSafe) {
       nextRef: Object.keys(refsMap).length + 1
     });
 
+    if (Array.isArray(scanRes?.selectOptionsByCenter) && scanRes.selectOptionsByCenter.length > 0) {
+      for (const r of Object.values(refsMap)) {
+        const matchSel = scanRes.selectOptionsByCenter.find((s) => Math.abs(s.x - r.x) <= 24 && Math.abs(s.y - r.y) <= 24);
+        if (matchSel) {
+          r.options = matchSel.options;
+        }
+      }
+    }
+
     let extraLines = '';
     if (Array.isArray(scanRes?.extras) && scanRes.extras.length > 0) {
       const extraParts = [];
@@ -233,7 +267,8 @@ export async function observeTab(tabId, sendToTabSafe) {
         const extraLabel = ex.name ? `"${ex.name}"` : '';
         const extraPh = ex.placeholder && ex.placeholder !== ex.name ? ` placeholder="${ex.placeholder}"` : '';
         const extraVal = ex.value ? ` val="${ex.value}"` : '';
-        extraParts.push(`[${ex.ref}] ${ex.role} ${extraLabel}${extraPh}${extraVal}`.trim());
+        const extraOpts = Array.isArray(ex.options) && ex.options.length ? ` options=${JSON.stringify(ex.options)}` : '';
+        extraParts.push(`[${ex.ref}] ${ex.role} ${extraLabel}${extraPh}${extraVal}${extraOpts}`.trim());
       }
       if (extraParts.length) {
         extraLines = `\n--- Controles adicionales en pantalla ---\n${extraParts.join('\n')}`;
@@ -433,6 +468,7 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
       }
 
       if (op === 'type') {
+        const strVal = String(act.text ?? '');
         await clickCoords(cdp, pt.x, pt.y, 1);
         await sleep(35);
         await clickCoords(cdp, pt.x, pt.y, 3);
@@ -441,9 +477,41 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
         await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
         await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
         await sleep(25);
-        await cdp('Input.insertText', { text: String(act.text ?? '') });
+        await cdp('Input.insertText', { text: strVal });
         await sleep(60);
-        receipts.push({ op, ref: act.ref, ok: true, readBack: await readBackNodeValue(cdp, target.backendDOMNodeId) });
+        let readBack = await readBackNodeValue(cdp, target.backendDOMNodeId);
+
+        // React / masked controlled inputs fallback in MAIN world if readBack didn't update
+        if (target.backendDOMNodeId && strVal && !readBack.includes(strVal.slice(0, 6))) {
+          try {
+            const { object } = await cdp('DOM.resolveNode', { backendDOMNodeId: target.backendDOMNodeId });
+            if (object?.objectId) {
+              await cdp('Runtime.callFunctionOn', {
+                objectId: object.objectId,
+                returnByValue: true,
+                arguments: [{ value: strVal }],
+                functionDeclaration: `function(val) {
+                  this.focus?.();
+                  if (this.isContentEditable) {
+                    this.textContent = val;
+                  } else {
+                    const proto = this.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+                    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+                    if (this._valueTracker) this._valueTracker.setValue('');
+                    if (setter) setter.call(this, val);
+                    else this.value = val;
+                  }
+                  this.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+                  this.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                }`
+              });
+              readBack = await readBackNodeValue(cdp, target.backendDOMNodeId);
+            }
+          } catch {
+            // Keep best-effort readBack
+          }
+        }
+        receipts.push({ op, ref: act.ref, ok: true, readBack });
         continue;
       }
 
