@@ -26,6 +26,8 @@
     "alarms"
   ],
   "host_permissions": [
+    "https://submittcv.com/*",
+    "https://www.submittcv.com/*",
     "http://localhost:6200/*",
     "http://127.0.0.1:6200/*",
     "https://*.computrabajo.com/*",
@@ -51,6 +53,8 @@
         "shared/*.js"
       ],
       "matches": [
+        "https://submittcv.com/*",
+        "https://www.submittcv.com/*",
         "http://localhost:6200/*",
         "http://127.0.0.1:6200/*",
         "https://*.computrabajo.com/*",
@@ -70,6 +74,8 @@
   "content_scripts": [
     {
       "matches": [
+        "https://submittcv.com/*",
+        "https://www.submittcv.com/*",
         "http://localhost:6200/*",
         "http://127.0.0.1:6200/*",
         "https://*.computrabajo.com/*",

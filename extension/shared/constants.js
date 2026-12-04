@@ -1,4 +1,4 @@
-export const DEFAULT_API_BASE = 'http://localhost:6200';
+export const DEFAULT_API_BASE = 'https://submittcv.com';
 
 export const STORAGE_KEYS = {
   apiBase: 'apiBase',

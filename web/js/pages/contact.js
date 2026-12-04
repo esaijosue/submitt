@@ -1,7 +1,7 @@
 import { WEB_COPY } from '../copy.es.js?v=4';
 import { setNotice } from '../dom.js';
 
-const SUPPORT_EMAIL = 'hola@submitt.pe';
+const SUPPORT_EMAIL = 'hola@submittcv.com';
 
 export function initContactPage() {
   const form = document.getElementById('contactForm');

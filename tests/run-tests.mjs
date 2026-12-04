@@ -48,6 +48,7 @@ for (const size of ['16', '32', '48', '128']) {
 }
 const warMatches = manifest.web_accessible_resources?.[0]?.matches || [];
 assert.ok(!warMatches.includes('<all_urls>'), 'web_accessible_resources no debe exponer <all_urls>');
+assert.ok(manifest.host_permissions.includes('https://submittcv.com/*'));
 
 // 2. Validar sintaxis JS de todos los archivos del proyecto automáticamente
 const allJsFiles = [
