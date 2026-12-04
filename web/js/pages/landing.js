@@ -17,13 +17,8 @@ function renderPreviewStage(modeKey) {
   setText('mockStepState', data.stepState);
   setText('mockQ1Label', data.q1Label);
   setText('mockQ1Value', data.q1Value);
-  setText('mockQ1Source', data.q1Source);
   setText('mockQ2Label', data.q2Label);
   setText('mockQ2Value', data.q2Value);
-  setText('mockQ2Source', data.q2Source);
-  setText('mockQ3Label', data.q3Label);
-  setText('mockQ3Value', data.q3Value);
-  setText('mockQ3Source', data.q3Source);
   setText('mockFooterNote', data.footerNote);
   setText('mockCtaLabel', data.ctaLabel);
 }
