@@ -73,6 +73,13 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
       !cookies.submitt_oauth_nonce ||
       !timingSafeEqualHex(cookieNonceHex, stateNonceHex)
     ) {
+      console.error('[Google OAuth] Callback rechazado:', {
+        oauthErr: oauthErr || null,
+        hasCode: Boolean(code),
+        hasValidState: Boolean(parsedState),
+        hasCookieNonce: Boolean(cookies.submitt_oauth_nonce),
+        nonceMatch: timingSafeEqualHex(cookieNonceHex, stateNonceHex)
+      });
       redirectLocation(res, `/login?auth_error=google_failed${extQuery}`, { 'Set-Cookie': clearCookie });
       return true;
     }
@@ -117,7 +124,8 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
         { 'Set-Cookie': clearCookie }
       );
       return true;
-    } catch {
+    } catch (err) {
+      console.error('[Google OAuth] Error en callback:', err?.message || err);
       redirectLocation(res, `/login?auth_error=google_failed${extQuery}`, { 'Set-Cookie': clearCookie });
       return true;
     }
