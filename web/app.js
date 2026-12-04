@@ -16,11 +16,19 @@ initSidebarCollapse();
 initTabs();
 
 if (getToken()) {
-  [document.getElementById('navAuthLink'), document.getElementById('navMobileAuthLink')].forEach((el) => {
-    if (!el) return;
-    el.textContent = WEB_COPY.landing.navAccount;
-    el.href = ROUTES.account;
-  });
+  const navAuth = document.getElementById('navAuthLink');
+  const loggedCta = document.querySelector('.l-header-actions a[data-logged-cta]');
+  if (navAuth && loggedCta) {
+    navAuth.classList.add('hidden');
+  } else if (navAuth) {
+    navAuth.textContent = WEB_COPY.landing.navAccount;
+    navAuth.href = ROUTES.account;
+  }
+  const mobileAuth = document.getElementById('navMobileAuthLink');
+  if (mobileAuth) {
+    mobileAuth.textContent = WEB_COPY.landing.navAccount;
+    mobileAuth.href = ROUTES.account;
+  }
 }
 
 const logoutBtn = document.getElementById('logoutBtn');

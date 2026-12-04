@@ -30,30 +30,28 @@ En la carpeta `store/cws/assets/`:
 - **Descripción detallada:**
 
 ```text
-Submitt es un asistente en el panel lateral de Chrome para postular en Computrabajo y Bumeran usando tu CV en PDF real, sin inventar experiencia y sin salir de tus sesiones ya abiertas.
+Submitt lee tu CV en PDF y completa formularios en Computrabajo y Bumeran desde el panel lateral de Chrome, sin inventar experiencia y usando tus sesiones ya abiertas.
 
-Sirve para cualquier sector o cargo (administración, ventas, ingeniería, tecnología, contabilidad, logística o atención al cliente) y funciona en los portales de Computrabajo y Bumeran de México, Colombia, Perú, Chile, Argentina, Ecuador y toda Latinoamérica.
+Cómo te ayuda al postular:
 
-QUÉ HACE POR TI
+• Lectura de CV en PDF o importación del portal
+Extrae tu trayectoria, formación y habilidades una sola vez. Si ya tienes un perfil completo en Computrabajo o Bumeran, puedes importarlo con un clic.
 
-• Lee tu CV en PDF o importa tu perfil del portal
-Extrae tu experiencia, estudios, idiomas y habilidades una sola vez. Si ya llenaste tu perfil en Computrabajo o Bumeran, puedes importarlo con un clic.
+• Filtro por sueldo y términos clave antes de abrir el formulario
+Fija tu salario mínimo esperado y las palabras que buscas o prefieres evitar. Submitt revisa la lista de resultados y omite los avisos fuera de rango sin gastar tus créditos.
 
-• Filtra vacantes antes de abrir el formulario
-Define tu salario mínimo esperado, palabras obligatorias y términos a evitar (por ejemplo, prácticas o trainee). La extensión evalúa el listado y omite los avisos fuera de rango sin gastar tus créditos.
+• Respuestas fieles a tu perfil
+Completa sueldo pretendido, disponibilidad y requisitos usando únicamente tu CV y tus preferencias confirmadas. Cuando un aviso pide un dato nuevo, se detiene para preguntarte y lo recuerda para las siguientes postulaciones.
 
-• Completa formularios sin inventar datos
-Responde preguntas de pretensión salarial, disponibilidad y requisitos usando únicamente tu CV y tus preferencias confirmadas. Si un aviso pide un dato nuevo, frena para preguntarte y recuerda tu respuesta para siguientes vacantes.
+• Tres formas de postular
+1. Aviso individual: revisa y edita cualquier respuesta en pantalla antes de enviar.
+2. En lote por página: recorre los avisos aptos de una búsqueda con pausas entre envíos.
+3. Piloto programado: guarda hasta 10 enlaces de búsqueda filtrados para ejecutarlos por horario mientras tengas Chrome abierto.
 
-• Tres modos desde tu panel lateral
-1. Aviso individual: revisa cada respuesta en pantalla antes de enviar.
-2. En lote por página: avanza por los avisos aptos de una búsqueda con pausas entre envíos.
-3. Piloto programado: guarda hasta 10 enlaces de búsqueda filtrados y ejecútalos por horario mientras tengas Chrome abierto en tu computadora.
+• Historial y devolución ante imprevistos
+Todo lo enviado queda guardado en https://submittcv.com/cuenta para revisarlo antes de tus entrevistas. Si una vacante cerró o cancelas ante un CAPTCHA, el crédito reservado vuelve a tu saldo.
 
-• Historial y protección ante bloqueos
-Todo lo que respondes queda guardado en https://submittcv.com/cuenta para cuando te llamen a entrevista. Si un aviso ya cerró, ya habías postulado o decides cancelar ante un CAPTCHA, el crédito reservado vuelve automáticamente a tu cuenta.
-
-Incluye 5 postulaciones gratuitas al registrarte (sin tarjeta).
+Al crear tu cuenta recibes 5 postulaciones gratuitas para probarlo.
 ```
 
 - **Categoría:** `Productividad` -> `Flujo de trabajo y planificación` *(Workflow & Planning)*

@@ -63,18 +63,18 @@ export const WEB_COPY = {
   billing: {
     payButton: 'Elegir plan',
     selectedButton: 'Seleccionado',
-    payCardLabel: (amount) => `Pagar S/ ${amount} con tarjeta`,
-    payYapeLabel: (amount) => `Pagar S/ ${amount} con Yape`,
-    yapeInvalidPhone: 'Ingresa un número de celular Yape de 9 dígitos.',
-    yapeInvalidOtp: 'Ingresa el código de aprobación de 6 dígitos generado en tu app Yape.',
-    yapeInvalidDni: 'Si ingresas DNI, debe tener 8 dígitos.',
-    yapeTokenError: 'No se pudo validar tu código de Yape. Genera uno nuevo en tu app e intenta otra vez.',
-    cardTokenError: 'Verifica los datos de tu tarjeta e intenta nuevamente.',
-    sdkLoadError: 'No se pudo cargar el procesador de pagos. Recarga la página e intenta de nuevo.',
-    processingPayment: 'Procesando pago...',
+    payCardLabel: (amount) => `Pagar S/ ${amount}`,
+    payYapeLabel: (amount) => `Pagar S/ ${amount}`,
+    yapeInvalidPhone: 'Ingresa tu celular de 9 dígitos.',
+    yapeInvalidOtp: 'Ingresa el código de 6 dígitos de Yape.',
+    yapeInvalidDni: 'El DNI debe tener 8 dígitos.',
+    yapeTokenError: 'No se pudo validar el código de Yape. Genera uno nuevo e intenta otra vez.',
+    cardTokenError: 'Verifica los datos de tu tarjeta.',
+    sdkLoadError: 'No se pudo cargar la pasarela. Recarga la página.',
+    processingPayment: 'Procesando...',
     planSummary: (name, amount) => `${name} · S/ ${amount}`,
-    paymentApproved: '¡Pago aprobado! Tus créditos ya se acreditaron en tu cuenta.',
-    paymentPending: 'Pago en validación. Tus créditos aparecerán apenas Mercado Pago confirme.'
+    paymentApproved: 'Pago aprobado. Tus créditos ya están en tu cuenta.',
+    paymentPending: 'Pago en validación. Los créditos se sumarán al confirmarse.'
   },
   admin: {
     stats: {
@@ -166,7 +166,6 @@ export const WEB_COPY = {
       paidCta: 'Elegir plan',
       accountCta: 'Ir a mi cuenta',
       priceFree: 'S/ 0',
-      pricePenWithUsd: (pen, usd) => (usd ? `S/ ${pen} (~USD ${usd})` : `S/ ${pen}`),
       pricePen: (n) => `S/ ${n}`,
       billingOnce: 'Pago único',
       billingMonthly: 'Mensual'

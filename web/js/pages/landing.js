@@ -34,9 +34,6 @@ function renderPricingCards(plans, isLoggedIn) {
     .map((plan) => {
       const isFree = Number(plan.pricePen || 0) <= 0;
       const isFeatured = plan.id === 'pro_150';
-      const priceLabel = isFree
-        ? copy.priceFree
-        : copy.pricePenWithUsd(plan.pricePen, plan.priceUsd);
       const billingText = isFree
         ? `${copy.creditsLabel(plan.credits)} · ${copy.dailyLimitLabel(plan.dailyLimit)}`
         : `${copy.creditsLabel(plan.credits)} · ${plan.billingType === 'monthly' ? copy.billingMonthly : copy.billingOnce} · ${copy.dailyLimitLabel(plan.dailyLimit)}`;
@@ -49,7 +46,7 @@ function renderPricingCards(plans, isLoggedIn) {
             <h3 class="l-plan-name">${escapeHtml(plan.name)}</h3>
             ${isFeatured ? `<span class="pill pill-accent">${escapeHtml(copy.recommendedTag)}</span>` : ''}
           </div>
-          <div class="l-plan-price">${escapeHtml(priceLabel)}</div>
+          <div class="l-plan-price">${escapeHtml(isFree ? copy.priceFree : copy.pricePen(plan.pricePen))}</div>
           <p class="l-plan-sub">${escapeHtml(billingText)}</p>
           <p class="l-plan-desc">${escapeHtml(plan.description)}</p>
           <a href="${escapeHtml(ctaHref)}" class="btn ${isFeatured ? 'btn-primary' : 'btn-secondary'} btn-full">${escapeHtml(ctaLabel)}</a>
@@ -61,11 +58,13 @@ function renderPricingCards(plans, isLoggedIn) {
 
 function syncNavAuthLinks(isLoggedIn) {
   if (!isLoggedIn) return;
-  [document.getElementById('navAuthLink'), document.getElementById('navMobileAuthLink')].forEach((el) => {
-    if (!el) return;
-    el.textContent = WEB_COPY.landing.navAccount;
-    el.href = ROUTES.account;
-  });
+  const navAuth = document.getElementById('navAuthLink');
+  if (navAuth) navAuth.classList.add('hidden');
+  const mobileAuth = document.getElementById('navMobileAuthLink');
+  if (mobileAuth) {
+    mobileAuth.textContent = WEB_COPY.landing.navAccount;
+    mobileAuth.href = ROUTES.account;
+  }
   document.querySelectorAll('a[data-logged-cta]').forEach((el) => {
     el.textContent = WEB_COPY.landing.ctaAccount;
     el.href = ROUTES.account;

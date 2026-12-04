@@ -264,15 +264,15 @@
 
         <form id="yapeCheckoutForm" class="stack">
           <p class="small muted m-0">
-            En tu app Yape entra a <strong>Aprobar compras por internet</strong> para obtener tu código de 6 dígitos. No se abrirá ninguna ventana externa.
+            En Yape entra a <strong>Aprobar compras por internet</strong> y pega tu código de 6 dígitos.
           </p>
           <div class="grid-2">
             <label class="field">
-              <span>Celular registrado en Yape</span>
+              <span>Celular</span>
               <input type="tel" id="yapePhoneInput" autocomplete="tel" inputmode="numeric" maxlength="9" placeholder="999888777" required />
             </label>
             <label class="field">
-              <span>Código de aprobación (6 dígitos)</span>
+              <span>Código de aprobación</span>
               <input type="text" id="yapeOtpInput" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="123456" required />
             </label>
           </div>
@@ -280,7 +280,7 @@
             <span>DNI (opcional)</span>
             <input type="text" id="yapeDniInput" inputmode="numeric" maxlength="8" placeholder="12345678" />
           </label>
-          <button type="submit" id="yapePaySubmitBtn" class="btn btn-primary btn-full">Pagar con Yape</button>
+          <button type="submit" id="yapePaySubmitBtn" class="btn btn-primary btn-full">Pagar</button>
         </form>
 
         <form id="cardCheckoutForm" class="stack hidden">
@@ -333,7 +333,7 @@
             </label>
           </div>
 
-          <button type="submit" id="cardPaySubmitBtn" class="btn btn-primary btn-full">Pagar con tarjeta</button>
+          <button type="submit" id="cardPaySubmitBtn" class="btn btn-primary btn-full">Pagar</button>
         </form>
       </section>
     </section>
