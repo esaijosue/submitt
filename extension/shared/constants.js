@@ -19,8 +19,8 @@ export const WEB_STORAGE_KEYS = {
 export const WEB_ROUTES = {
   home: '/',
   index: '/index.html',
-  login: '/login.html',
-  account: '/account.html',
+  login: '/login',
+  account: '/cuenta',
   extAuthQuery: 'ext_auth=1',
   accountPdfViewQuery: 'tab=profile&view=pdf'
 };

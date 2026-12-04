@@ -683,8 +683,8 @@ try {
   assert.equal(overview.status, 200);
   assert.equal(overview.data.metrics.revenuePen, 15);
 
-  // Páginas públicas de landing, login y legales accesibles con Content-Type text/html
-  for (const pagePath of ['/', '/login.html', '/privacidad.html', '/terminos.html', '/cookies.html', '/contacto.html']) {
+  // Páginas públicas con URLs limpias (sin .html) y compatibilidad retroactiva
+  for (const pagePath of ['/', '/login', '/cuenta', '/admin', '/privacidad', '/terminos', '/cookies', '/contacto', '/login.html']) {
     const pageRes = await fetch(`${BASE}${pagePath}`);
     assert.equal(pageRes.status, 200, `${pagePath} debe responder 200`);
     assert.ok(pageRes.headers.get('content-type')?.includes('text/html'));
@@ -697,12 +697,13 @@ try {
 
   const gStartRes = await fetch(`${BASE}/api/auth/google/start?ext_auth=1`, { redirect: 'manual' });
   assert.equal(gStartRes.status, 302);
+  assert.ok(gStartRes.headers.get('location')?.startsWith('/login?'));
   assert.ok(gStartRes.headers.get('location')?.includes('auth_error=google_not_configured'));
   assert.ok(gStartRes.headers.get('location')?.includes('ext_auth=1'));
 
   const gCallbackBad = await fetch(`${BASE}/api/auth/google/callback?code=x&state=bad`, { redirect: 'manual' });
   assert.equal(gCallbackBad.status, 302);
-  assert.ok(gCallbackBad.headers.get('location')?.includes('auth_error=google_failed'));
+  assert.ok(gCallbackBad.headers.get('location')?.includes('/login?auth_error=google_failed'));
 
   const linkedUser = await server.repo.findOrCreateGoogleUser({
     id: 'usr_google_test',

@@ -34,7 +34,7 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
     const extAuth = reqUrl.searchParams.get('ext_auth') === '1';
 
     if (!config.google?.clientId || !config.google?.clientSecret) {
-      redirectLocation(res, `/login.html?auth_error=google_not_configured${extAuth ? '&ext_auth=1' : ''}`);
+      redirectLocation(res, `/login?auth_error=google_not_configured${extAuth ? '&ext_auth=1' : ''}`);
       return true;
     }
 
@@ -73,12 +73,12 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
       !cookies.submitt_oauth_nonce ||
       !timingSafeEqualHex(cookieNonceHex, stateNonceHex)
     ) {
-      redirectLocation(res, `/login.html?auth_error=google_failed${extQuery}`, { 'Set-Cookie': clearCookie });
+      redirectLocation(res, `/login?auth_error=google_failed${extQuery}`, { 'Set-Cookie': clearCookie });
       return true;
     }
 
     if (!config.google?.clientId || !config.google?.clientSecret) {
-      redirectLocation(res, `/login.html?auth_error=google_not_configured${extQuery}`, { 'Set-Cookie': clearCookie });
+      redirectLocation(res, `/login?auth_error=google_not_configured${extQuery}`, { 'Set-Cookie': clearCookie });
       return true;
     }
 
@@ -106,19 +106,19 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
       });
 
       if (user.status !== 'active') {
-        redirectLocation(res, `/login.html?auth_error=google_suspended${extQuery}`, { 'Set-Cookie': clearCookie });
+        redirectLocation(res, `/login?auth_error=google_suspended${extQuery}`, { 'Set-Cookie': clearCookie });
         return true;
       }
 
       const token = signToken({ userId: user.id, role: user.role }, config.jwtSecret, config.tokenTtlMs);
       redirectLocation(
         res,
-        `/login.html?oauth=google${extQuery}#oauth_token=${encodeURIComponent(token)}`,
+        `/login?oauth=google${extQuery}#oauth_token=${encodeURIComponent(token)}`,
         { 'Set-Cookie': clearCookie }
       );
       return true;
     } catch {
-      redirectLocation(res, `/login.html?auth_error=google_failed${extQuery}`, { 'Set-Cookie': clearCookie });
+      redirectLocation(res, `/login?auth_error=google_failed${extQuery}`, { 'Set-Cookie': clearCookie });
       return true;
     }
   }

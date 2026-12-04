@@ -46,9 +46,9 @@ async function createMercadoPagoPreference({ plan, paymentId, userEmail, config 
       external_reference: paymentId,
       payer: { email: userEmail },
       back_urls: {
-        success: `${config.appUrl}/account.html?payment=success`,
-        failure: `${config.appUrl}/account.html?payment=failure`,
-        pending: `${config.appUrl}/account.html?payment=pending`
+        success: `${config.appUrl}/cuenta?payment=success`,
+        failure: `${config.appUrl}/cuenta?payment=failure`,
+        pending: `${config.appUrl}/cuenta?payment=pending`
       },
       auto_return: 'approved'
     }),

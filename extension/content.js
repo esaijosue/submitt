@@ -143,7 +143,7 @@
         const extToken = res[STORAGE_KEYS.authToken];
         if (extToken && !webToken) {
           window.localStorage.setItem(WEB_STORAGE_KEYS.token, extToken);
-          if (window.location.pathname === WEB_ROUTES.login) {
+          if (window.location.pathname === WEB_ROUTES.login || window.location.pathname === '/login.html') {
             window.location.href = WEB_ROUTES.account;
           } else {
             window.location.reload();
