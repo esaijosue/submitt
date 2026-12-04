@@ -225,20 +225,19 @@
       <section id="batchCard" class="card batch-card hidden">
         <div class="row between batch-head">
           <div>
-            <div class="eyebrow">Postulación automática</div>
+            <div class="eyebrow">En esta página</div>
             <span id="batchTitle" class="batch-title">Ofertas en esta página</span>
           </div>
           <button id="stopRunBtn" class="btn btn-ghost btn-sm hidden">Detener</button>
         </div>
-        <p id="batchSub" class="muted small">Postula una por una solo a los avisos compatibles con tu CV.</p>
         <button id="runListBtn" class="btn btn-secondary full">Postular en lote</button>
       </section>
 
       <section id="autopilotCard" class="card autopilot-card">
         <div class="row between autopilot-head">
           <div class="autopilot-head-meta">
-            <div class="eyebrow">Piloto automático en PC</div>
-            <div id="autopilotStatusLine" class="muted small">Corre en tu PC mientras Chrome esté abierto.</div>
+            <div class="eyebrow">Piloto automático</div>
+            <div id="autopilotStatusLine" class="muted small">Sin programar</div>
           </div>
           <div class="row autopilot-head-actions">
             <span id="autopilotStatusPill" class="pill pill-neutral">Desactivado</span>
@@ -247,9 +246,9 @@
         </div>
 
         <div id="autopilotBody" class="stack autopilot-body hidden">
-          <button id="autopilotAddCurrentBtn" type="button" class="btn btn-secondary btn-sm full">+ Guardar búsqueda de esta pestaña</button>
+          <button id="autopilotAddCurrentBtn" type="button" class="btn btn-secondary btn-sm full">+ Guardar esta búsqueda</button>
           <div class="row">
-            <input type="text" id="autopilotManualUrl" class="flex-1" placeholder="O pega una URL de búsqueda con filtros..." />
+            <input type="text" id="autopilotManualUrl" class="flex-1" placeholder="Pegar URL de búsqueda" />
             <button id="autopilotAddUrlBtn" type="button" class="btn btn-ghost btn-sm">Agregar</button>
           </div>
           <div id="autopilotUrlsList" class="autopilot-urls-list"></div>
@@ -272,7 +271,7 @@
           </div>
           <label class="check-row">
             <input type="checkbox" id="autopilotEnabledCheck" />
-            <span>Activar horario automático</span>
+            <span>Activar horario</span>
           </label>
           <p id="autopilotError" class="error-text hidden"></p>
           <div class="row">

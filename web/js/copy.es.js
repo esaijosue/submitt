@@ -74,7 +74,7 @@ export const WEB_COPY = {
         q1Value: '4500',
         q2Label: 'Disponibilidad',
         q2Value: 'Inmediata',
-        footerNote: 'Puedes revisar cada campo antes de enviar o mandarlo directo.',
+        footerNote: 'Revisión previa o envío directo.',
         ctaLabel: 'Confirmar y enviar'
       },
       batch: {
@@ -90,15 +90,15 @@ export const WEB_COPY = {
         ctaLabel: 'Detener lote'
       },
       autopilot: {
-        portalTitle: 'Piloto en PC',
-        portalMeta: '2 búsquedas filtradas guardadas',
+        portalTitle: 'Piloto automático',
+        portalMeta: '2 búsquedas guardadas',
         matchBadge: 'Cada 6 h',
-        stepState: 'Meta diaria: 10 envíos',
+        stepState: 'Meta: 10 al día',
         q1Label: 'Computrabajo · HSE Lima',
-        q1Value: 'URL filtrada guardada',
+        q1Value: 'URL filtrada',
         q2Label: 'Última ronda',
         q2Value: '7 enviadas · 2 omitidas',
-        footerNote: 'Frena si el portal pide CAPTCHA.',
+        footerNote: 'Pausa si pide CAPTCHA.',
         ctaLabel: 'Ejecutar ahora'
       }
     },
