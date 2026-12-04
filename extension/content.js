@@ -19,8 +19,8 @@
     return depsPromise;
   }
 
-  function matchesLocalWebOrigin(origin, apiUrl) {
-    if (origin === apiUrl.origin) return true;
+  function matchesLocalWebOrigin(origin, apiUrl, webAppOrigins = []) {
+    if (webAppOrigins.includes(origin) || origin === apiUrl.origin) return true;
     const isLoopbackCurrent = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
     const isLoopbackApi = apiUrl.hostname === 'localhost' || apiUrl.hostname === '127.0.0.1';
     if (!isLoopbackCurrent || !isLoopbackApi) return false;
@@ -114,6 +114,8 @@
       DEFAULT_API_BASE,
       MSG_TYPES,
       STORAGE_KEYS,
+      THEMES,
+      WEB_APP_ORIGINS,
       WEB_ROUTES,
       WEB_STORAGE_KEYS
     } = await getDeps();
@@ -126,7 +128,27 @@
       apiUrl = new URL(DEFAULT_API_BASE);
     }
 
-    if (matchesLocalWebOrigin(window.location.origin, apiUrl)) {
+    if (matchesLocalWebOrigin(window.location.origin, apiUrl, WEB_APP_ORIGINS)) {
+      window.addEventListener('message', (event) => {
+        if (event.source !== window || event.origin !== window.location.origin) return;
+        if (event.data?.type === BRIDGE_EVENTS.authSync) {
+          chrome.runtime.sendMessage({
+            type: MSG_TYPES.syncAuth,
+            token: event.data.token,
+            closeAuthTab: window.location.search.includes(WEB_ROUTES.extAuthQuery)
+          }).catch(() => {});
+        }
+        if (event.data?.type === BRIDGE_EVENTS.authLogout) {
+          chrome.runtime.sendMessage({ type: MSG_TYPES.clearAuth }).catch(() => {});
+        }
+        if (event.data?.type === BRIDGE_EVENTS.profileUpdated) {
+          chrome.runtime.sendMessage({ type: MSG_TYPES.profileUpdated }).catch(() => {});
+        }
+        if (event.data?.type === BRIDGE_EVENTS.themeSync) {
+          chrome.runtime.sendMessage({ type: MSG_TYPES.syncTheme, theme: event.data.theme }).catch(() => {});
+        }
+      });
+
       const syncWebToExt = () => {
         const token = window.localStorage.getItem(WEB_STORAGE_KEYS.token);
         if (token) {
@@ -164,31 +186,11 @@
       chrome.storage.local.get([STORAGE_KEYS.theme], (res) => {
         const webTheme = window.localStorage.getItem(WEB_STORAGE_KEYS.theme);
         const extTheme = res[STORAGE_KEYS.theme];
-        if (extTheme && extTheme !== webTheme) {
+        if (THEMES.includes(extTheme) && extTheme !== webTheme) {
           window.localStorage.setItem(WEB_STORAGE_KEYS.theme, extTheme);
           window.postMessage({ type: BRIDGE_EVENTS.themeApplied, theme: extTheme }, window.location.origin);
-        } else if (webTheme) {
+        } else if (!extTheme && THEMES.includes(webTheme)) {
           chrome.runtime.sendMessage({ type: MSG_TYPES.syncTheme, theme: webTheme }).catch(() => {});
-        }
-      });
-
-      window.addEventListener('message', (event) => {
-        if (event.source !== window || event.origin !== window.location.origin) return;
-        if (event.data?.type === BRIDGE_EVENTS.authSync) {
-          chrome.runtime.sendMessage({
-            type: MSG_TYPES.syncAuth,
-            token: event.data.token,
-            closeAuthTab: window.location.search.includes(WEB_ROUTES.extAuthQuery)
-          }).catch(() => {});
-        }
-        if (event.data?.type === BRIDGE_EVENTS.authLogout) {
-          chrome.runtime.sendMessage({ type: MSG_TYPES.clearAuth }).catch(() => {});
-        }
-        if (event.data?.type === BRIDGE_EVENTS.profileUpdated) {
-          chrome.runtime.sendMessage({ type: MSG_TYPES.profileUpdated }).catch(() => {});
-        }
-        if (event.data?.type === BRIDGE_EVENTS.themeSync) {
-          chrome.runtime.sendMessage({ type: MSG_TYPES.syncTheme, theme: event.data.theme }).catch(() => {});
         }
       });
       return;

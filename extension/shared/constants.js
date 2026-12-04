@@ -1,5 +1,14 @@
 export const DEFAULT_API_BASE = 'https://submittcv.com';
 
+export const WEB_APP_ORIGINS = [
+  'https://submittcv.com',
+  'https://www.submittcv.com',
+  'http://localhost:6200',
+  'http://127.0.0.1:6200'
+];
+
+export const WEB_TAB_URL_PATTERNS = WEB_APP_ORIGINS.map((origin) => `${origin}/*`);
+
 export const STORAGE_KEYS = {
   apiBase: 'apiBase',
   authToken: 'authToken',

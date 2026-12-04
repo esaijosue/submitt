@@ -52,4 +52,10 @@ export function initThemeSwitcher() {
       applyTheme(incoming);
     }
   });
+
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEYS.theme) {
+      applyTheme(event.newValue || 'system');
+    }
+  });
 }

@@ -2,7 +2,7 @@
   font-family: "Inter";
   font-style: normal;
   font-weight: 200 600;
-  font-display: swap;
+  font-display: block;
   src: url("fonts/inter-latin-wght-normal.woff2") format("woff2");
 }
 
@@ -10,7 +10,7 @@
   font-family: "Bricolage Grotesque";
   font-style: normal;
   font-weight: 200 600;
-  font-display: swap;
+  font-display: block;
   src: url("fonts/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");
 }
 

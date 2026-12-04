@@ -4,8 +4,10 @@ import {
   MSG_TYPES,
   PORTALS,
   STORAGE_KEYS,
+  THEMES,
   TIMINGS,
-  WEB_STORAGE_KEYS
+  WEB_STORAGE_KEYS,
+  WEB_TAB_URL_PATTERNS
 } from './shared/constants.js';
 import { SP_COPY } from './shared/copy.es.js';
 import { executeAgentActions, observeTab } from './background/cdp-agent.js';
@@ -140,7 +142,7 @@ async function getWebTabPatterns() {
   } catch {
     parsed = new URL(DEFAULT_API_BASE);
   }
-  const patterns = new Set([`${parsed.origin}/*`]);
+  const patterns = new Set([...WEB_TAB_URL_PATTERNS, `${parsed.origin}/*`]);
   if (parsed.hostname === 'localhost') {
     patterns.add(`${parsed.protocol}//127.0.0.1${parsed.port ? `:${parsed.port}` : ''}/*`);
   } else if (parsed.hostname === '127.0.0.1') {
@@ -208,14 +210,21 @@ async function pullTokenFromOpenWebTabs() {
   return null;
 }
 
-async function notifyOpenWebTabs(payload) {
+async function notifyOpenWebTabs(payload, excludeTabId = null) {
   const patterns = await getWebTabPatterns();
   const tabs = await chrome.tabs.query({ url: patterns });
-  for (const tab of tabs) {
-    if (tab.id) {
-      chrome.tabs.sendMessage(tab.id, payload).catch(() => {});
-    }
-  }
+  await Promise.all(
+    tabs
+      .filter((tab) => tab.id && tab.id !== excludeTabId)
+      .map((tab) => sendToTabSafe(tab.id, payload).catch(() => {}))
+  );
+}
+
+async function persistAndBroadcastTheme(theme, sourceTabId = null) {
+  const validTheme = THEMES.includes(theme) ? theme : 'system';
+  await chrome.storage.local.set({ [STORAGE_KEYS.theme]: validTheme });
+  chrome.runtime.sendMessage({ type: MSG_TYPES.themeUpdated, theme: validTheme }).catch(() => {});
+  await notifyOpenWebTabs({ type: MSG_TYPES.webApplyTheme, theme: validTheme }, sourceTabId);
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -261,14 +270,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
 
     if (msg.type === MSG_TYPES.syncTheme) {
-      await chrome.storage.local.set({ [STORAGE_KEYS.theme]: msg.theme });
-      chrome.runtime.sendMessage({ type: MSG_TYPES.themeUpdated, theme: msg.theme }).catch(() => {});
+      await persistAndBroadcastTheme(msg.theme, sender?.tab?.id ?? null);
       sendResponse({ ok: true });
       return;
     }
 
     if (msg.type === MSG_TYPES.notifyWebThemeUpdated) {
-      await notifyOpenWebTabs({ type: MSG_TYPES.webApplyTheme, theme: msg.theme });
+      await persistAndBroadcastTheme(msg.theme);
       sendResponse({ ok: true });
       return;
     }
