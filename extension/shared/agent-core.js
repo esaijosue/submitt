@@ -2,7 +2,7 @@ import { ENDPOINTS, TIMINGS } from './constants.js';
 import { SP_COPY } from './copy.es.js';
 import { apiFetch } from './api.js';
 
-export const MAX_AGENT_STEPS = 14;
+export const MAX_AGENT_STEPS = 10;
 const GENERIC_BUTTON_LABEL_RE = /^(postular(me)?|enviar(\s+mi\s+cv|\s+postulaci[oó]n)?|siguiente|continuar|usar\s+respuesta|aceptar|cerrar)$/i;
 
 export function abortableSleep(ms, signal) {

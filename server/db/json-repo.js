@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { MESSAGES } from '../constants/messages.es.js';
 import { httpError } from '../http/errors.js';
 import { newId, makePasswordHash } from '../auth/password.js';
+import { canonicalizeEmail } from '../auth/email-guard.js';
 import {
   BOOTSTRAP_ADMIN_LIMITS,
   FIRST_USER_BOOTSTRAP_LIMITS,
@@ -131,15 +132,17 @@ export async function createLocalJsonRepo(config) {
     async countUsers() {
       return (await load()).users.length;
     },
-    async createUserWithBootstrap({ id, email, fullName, passwordHash, freePlan }) {
+    async createUserWithBootstrap({ id, email, canonicalEmail, fullName, passwordHash, freePlan }) {
       const s = await load();
-      if (s.users.some((u) => u.email === email)) {
+      const canon = canonicalEmail || canonicalizeEmail(email);
+      if (s.users.some((u) => u.email === email || (u.canonicalEmail || canonicalizeEmail(u.email)) === canon)) {
         throw httpError.conflict(MESSAGES.auth.emailAlreadyRegistered);
       }
       const isFirstUser = s.users.length === 0;
       const user = {
         id,
         email,
+        canonicalEmail: canon,
         fullName,
         passwordHash,
         googleSub: '',
@@ -154,11 +157,12 @@ export async function createLocalJsonRepo(config) {
       await persist();
       return user;
     },
-    async findOrCreateGoogleUser({ id, email, fullName, passwordHash, freePlan, googleSub }) {
+    async findOrCreateGoogleUser({ id, email, canonicalEmail, fullName, passwordHash, freePlan, googleSub }) {
       const s = await load();
+      const canon = canonicalEmail || canonicalizeEmail(email);
       let existing = s.users.find((u) => googleSub && u.googleSub === googleSub);
       if (!existing) {
-        existing = s.users.find((u) => u.email === email);
+        existing = s.users.find((u) => u.email === email || (u.canonicalEmail || canonicalizeEmail(u.email)) === canon);
       }
       if (existing) {
         let changed = false;
@@ -170,6 +174,10 @@ export async function createLocalJsonRepo(config) {
           existing.fullName = fullName;
           changed = true;
         }
+        if (!existing.canonicalEmail) {
+          existing.canonicalEmail = canon;
+          changed = true;
+        }
         if (changed) await persist();
         return existing;
       }
@@ -177,6 +185,7 @@ export async function createLocalJsonRepo(config) {
       const user = {
         id,
         email,
+        canonicalEmail: canon,
         fullName,
         passwordHash,
         googleSub: googleSub || '',
@@ -306,6 +315,18 @@ export async function createLocalJsonRepo(config) {
       const rsv = (await load()).creditReservations?.[id];
       if (!rsv || rsv.userId !== userId || rsv.status !== 'reserved') return false;
       return Boolean(jobUrl && rsv.jobUrl) && rsv.jobUrl === jobUrl;
+    },
+    async countReservationAttemptsToday(userId) {
+      const today = new Date().toISOString().slice(0, 10);
+      return Object.values((await load()).creditReservations || {})
+        .filter((r) => r.userId === userId && String(r.createdAt || '').startsWith(today))
+        .length;
+    },
+    async countRefundsToday(userId) {
+      const today = new Date().toISOString().slice(0, 10);
+      return Object.values((await load()).creditReservations || {})
+        .filter((r) => r.userId === userId && r.status === 'refunded' && String(r.createdAt || '').startsWith(today))
+        .length;
     },
     async refundCreditReservation(id, userId) {
       if (!id) return { error: 'not_found' };

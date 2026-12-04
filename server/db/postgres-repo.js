@@ -5,6 +5,7 @@ import pg from 'pg';
 import { MESSAGES } from '../constants/messages.es.js';
 import { httpError } from '../http/errors.js';
 import { newId, makePasswordHash } from '../auth/password.js';
+import { canonicalizeEmail } from '../auth/email-guard.js';
 import {
   BOOTSTRAP_ADMIN_LIMITS,
   FIRST_USER_BOOTSTRAP_LIMITS,
@@ -23,6 +24,7 @@ const SCHEMA_PATH = path.resolve(__dirname, '../schema.sql');
 const mapUser = (r) => r && ({
   id: r.id,
   email: r.email,
+  canonicalEmail: r.canonical_email || '',
   fullName: r.full_name,
   passwordHash: r.password_hash,
   googleSub: r.google_sub || '',
@@ -255,7 +257,11 @@ export async function createPostgresRepo(config) {
       try {
         await client.query('BEGIN');
         await client.query(`SELECT pg_advisory_xact_lock(90421001)`);
-        const existing = await client.query(`SELECT 1 FROM users WHERE email = $1`, [email]);
+        const canonicalEmail = canonicalizeEmail(email);
+        const existing = await client.query(
+          `SELECT 1 FROM users WHERE email = $1 OR (canonical_email <> '' AND canonical_email = $2)`,
+          [email, canonicalEmail]
+        );
         if (existing.rows.length) {
           await client.query('ROLLBACK');
           throw httpError.conflict(MESSAGES.auth.emailAlreadyRegistered);
@@ -263,11 +269,12 @@ export async function createPostgresRepo(config) {
         const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS c FROM users`);
         const isFirstUser = countRows[0].c === 0;
         const { rows } = await client.query(
-          `INSERT INTO users (id, email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'active') RETURNING *`,
+          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active') RETURNING *`,
           [
             id,
             email,
+            canonicalEmail,
             fullName,
             passwordHash,
             '',
@@ -294,17 +301,22 @@ export async function createPostgresRepo(config) {
       try {
         await client.query('BEGIN');
         await client.query(`SELECT pg_advisory_xact_lock(90421001)`);
+        const canonicalEmail = canonicalizeEmail(email);
         let existing = await client.query(`SELECT * FROM users WHERE google_sub = $1 AND google_sub <> '' LIMIT 1 FOR UPDATE`, [googleSub]);
         if (!existing.rows.length) {
-          existing = await client.query(`SELECT * FROM users WHERE email = $1 LIMIT 1 FOR UPDATE`, [email]);
+          existing = await client.query(
+            `SELECT * FROM users WHERE email = $1 OR (canonical_email <> '' AND canonical_email = $2) LIMIT 1 FOR UPDATE`,
+            [email, canonicalEmail]
+          );
         }
         if (existing.rows.length) {
           const u = existing.rows[0];
           const nextName = u.full_name || fullName || '';
           const nextSub = u.google_sub || googleSub || '';
+          const nextCanon = u.canonical_email || canonicalEmail || '';
           const { rows: updated } = await client.query(
-            `UPDATE users SET google_sub = $1, full_name = $2 WHERE id = $3 RETURNING *`,
-            [nextSub, nextName, u.id]
+            `UPDATE users SET google_sub = $1, full_name = $2, canonical_email = $3 WHERE id = $4 RETURNING *`,
+            [nextSub, nextName, nextCanon, u.id]
           );
           await client.query('COMMIT');
           return mapUser(updated[0]);
@@ -312,11 +324,12 @@ export async function createPostgresRepo(config) {
         const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS c FROM users`);
         const isFirstUser = countRows[0].c === 0;
         const { rows } = await client.query(
-          `INSERT INTO users (id, email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'active') RETURNING *`,
+          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active') RETURNING *`,
           [
             id,
             email,
+            canonicalEmail,
             fullName,
             passwordHash,
             googleSub,
@@ -493,6 +506,22 @@ export async function createPostgresRepo(config) {
       );
       if (!rows[0]) return false;
       return Boolean(jobUrl && rows[0].job_url) && rows[0].job_url === jobUrl;
+    },
+    async countReservationAttemptsToday(userId) {
+      const { rows } = await pool.query(
+        `SELECT COUNT(*)::int AS c FROM credit_reservations
+         WHERE user_id = $1 AND (created_at AT TIME ZONE 'UTC')::date = (NOW() AT TIME ZONE 'UTC')::date`,
+        [userId]
+      );
+      return rows[0].c;
+    },
+    async countRefundsToday(userId) {
+      const { rows } = await pool.query(
+        `SELECT COUNT(*)::int AS c FROM credit_reservations
+         WHERE user_id = $1 AND status = 'refunded' AND (created_at AT TIME ZONE 'UTC')::date = (NOW() AT TIME ZONE 'UTC')::date`,
+        [userId]
+      );
+      return rows[0].c;
     },
     async refundCreditReservation(id, userId) {
       if (!id) return { error: 'not_found' };

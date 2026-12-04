@@ -35,12 +35,15 @@ CREATE TABLE IF NOT EXISTS users (
   credits_balance INT NOT NULL DEFAULT 5,
   daily_limit INT NOT NULL DEFAULT 5,
   status TEXT NOT NULL DEFAULT 'active',
+  canonical_email TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS canonical_email TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub <> '';
+CREATE INDEX IF NOT EXISTS idx_users_canonical_email ON users(canonical_email) WHERE canonical_email <> '';
 
 CREATE TABLE IF NOT EXISTS candidate_profiles (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -126,3 +129,4 @@ CREATE TABLE IF NOT EXISTS credit_reservations (
 
 CREATE INDEX IF NOT EXISTS idx_credit_reservations_user ON credit_reservations(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_credit_reservations_created ON credit_reservations(created_at);
+CREATE INDEX IF NOT EXISTS idx_credit_reservations_user_date ON credit_reservations(user_id, created_at DESC);

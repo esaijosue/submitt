@@ -92,6 +92,10 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
     const user = await getAuthUser(req, repo, config.jwtSecret);
     if (!user) throw httpError.unauthorized();
 
+    if (user.creditsBalance <= 0 && user.role !== 'admin') {
+      throw httpError.paymentRequired(MESSAGES.profile.cvRequiresCredits);
+    }
+
     cvLimiter.consume(`cv:${user.id}`);
 
     const body = await readJsonBody(req, config.maxJsonBodyBytes);
@@ -228,6 +232,10 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
   if (req.method === 'POST' && pathname === '/api/profile/merge-portal') {
     const user = await getAuthUser(req, repo, config.jwtSecret);
     if (!user) throw httpError.unauthorized();
+
+    if (user.creditsBalance <= 0 && user.role !== 'admin') {
+      throw httpError.paymentRequired(MESSAGES.profile.cvRequiresCredits);
+    }
 
     cvLimiter.consume(`merge:${user.id}`);
 

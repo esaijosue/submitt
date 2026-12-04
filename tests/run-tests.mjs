@@ -22,6 +22,7 @@ const { createAppServer } = await import('../server/server.js');
 const { timingSafeEqualHex } = await import('../server/auth/jwt.js');
 const { signOAuthState, verifyOAuthState } = await import('../server/auth/google-oauth.js');
 const { makePasswordHash, verifyPassword } = await import('../server/auth/password.js');
+const { canonicalizeEmail, isDisposableEmail } = await import('../server/auth/email-guard.js');
 const { buildPrepareCacheKey, normalizeOfferUrl } = await import('../server/routes/apply.routes.js');
 const { safeJsonParse, sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult, normalizeAgentStepResult } = await import('../server/llm-gateway.js');
 const { parseCvHeuristic, parseIntegerDigitsPreservingDecimals } = await import('../server/llm/heuristics.js');
@@ -162,6 +163,10 @@ const verifiedOAuth = verifyOAuthState(oauthState, 'test-secret-key-1234567890')
 assert.equal(verifiedOAuth?.nonce, 'n123');
 assert.equal(verifiedOAuth?.extAuth, true);
 assert.equal(verifyOAuthState(`${oauthState}x`, 'test-secret-key-1234567890'), null);
+assert.equal(canonicalizeEmail('J.uan.Perez+submitt@gmail.com'), 'juanperez@gmail.com');
+assert.equal(canonicalizeEmail('ana.test+promo@outlook.com'), 'ana.test@outlook.com');
+assert.equal(isDisposableEmail('temp@mailinator.com'), true);
+assert.equal(isDisposableEmail('real@gmail.com'), false);
 console.log('✓ Pruebas unitarias de seguridad, hashing y caché verificadas');
 
 // 4. Pruebas de integración HTTP (happy path + casos negativos y autorización)
@@ -804,6 +809,87 @@ try {
   const ogRes = await fetch(`${BASE}/public/og-submitt.png`);
   assert.equal(ogRes.status, 200);
   assert.equal(ogRes.headers.get('content-type'), 'image/png');
+
+  // Regresión anti-abuso: correo desechable (400), alias canónico (409) y tope diario de registros por IP (429)
+  const disposableReg = await req('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'trampa@mailinator.com', password: 'password123', fullName: 'Spam' })
+  });
+  assert.equal(disposableReg.status, 400);
+
+  const aliasReg = await req('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'postulante+gratis2@prueba.pe', password: 'password123', fullName: 'Clon' })
+  });
+  assert.equal(aliasReg.status, 409);
+
+  const dailyIpCapReg = await req('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'tercer.intento@outlook.com', password: 'password123', fullName: 'Cuarto' })
+  });
+  assert.equal(dailyIpCapReg.status, 429);
+
+  // Regresión anti-abuso: tope de 3 reembolsos diarios en plan gratis y bloqueo de CV con 0 créditos (402)
+  const capHash = await makePasswordHash('password123');
+  await server.repo.createUserWithBootstrap({
+    id: 'usr_cap_test',
+    email: 'zero_cap@outlook.com',
+    canonicalEmail: 'zero_cap@outlook.com',
+    fullName: 'Cap Test',
+    passwordHash: capHash,
+    freePlan: { credits: 4, dailyLimit: 5 }
+  });
+  const capLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'zero_cap@outlook.com', password: 'password123' })
+  });
+  assert.equal(capLogin.status, 200);
+  const capToken = capLogin.data.token;
+
+  await req('/api/profile', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${capToken}` },
+    body: JSON.stringify({ profile: { summary: 'Analista', skills: ['excel'] } })
+  });
+
+  for (let i = 1; i <= 4; i += 1) {
+    const prepItem = await req('/api/apply/prepare', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${capToken}` },
+      body: JSON.stringify({
+        job: {
+          portal: 'bumeran',
+          url: `https://www.bumeran.com.pe/empleos/aviso-cap-${i}.html`,
+          title: `Analista ${i}`,
+          company: 'Empresa Test',
+          description: 'Experiencia en Excel.'
+        },
+        fields: [{ id: `f${i}`, type: 'text', label: 'Pretensión salarial', required: true }]
+      })
+    });
+    assert.equal(prepItem.status, 200);
+    const refundAttempt = await req('/api/apply/refund', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${capToken}` },
+      body: JSON.stringify({ reservationId: prepItem.data.reservationId })
+    });
+    if (i <= 3) {
+      assert.equal(refundAttempt.status, 200);
+    } else {
+      assert.equal(refundAttempt.status, 429);
+    }
+  }
+
+  while ((await server.repo.deductOneCredit('usr_cap_test')) !== null) {}
+  const zeroCreditCv = await req('/api/profile/cv', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${capToken}` },
+    body: JSON.stringify({
+      fileName: 'cv.pdf',
+      pdfBase64: Buffer.from('%PDF-1.4\ntest').toString('base64')
+    })
+  });
+  assert.equal(zeroCreditCv.status, 402);
 
   console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Caché) verificado');
 } finally {

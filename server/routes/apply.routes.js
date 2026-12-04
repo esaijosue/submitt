@@ -91,8 +91,9 @@ function sanitizeUsage(rawUsage) {
  * Shared atomic credit-reservation & cached job-spec runner for both deterministic prepare and Vision steps.
  */
 async function runWithReservedCredit({ repo, user, jobUrl, incomingReservationId, execute }) {
-  const [todayCount, settings] = await Promise.all([
+  const [todayCount, attemptsToday, settings] = await Promise.all([
     repo.countApplicationsToday(user.id),
+    repo.countReservationAttemptsToday(user.id),
     repo.getSettings()
   ]);
 
@@ -104,6 +105,11 @@ async function runWithReservedCredit({ repo, user, jobUrl, incomingReservationId
   const reuseExistingCredit = trimmedResId
     ? await repo.hasActiveReservation(trimmedResId, user.id, jobUrl)
     : false;
+
+  const extraAttemptsAllowed = user.planId === 'free' ? 3 : 8;
+  if (!reuseExistingCredit && attemptsToday >= user.dailyLimit + extraAttemptsAllowed) {
+    throw httpError.rateLimited(MESSAGES.apply.dailyLimitReached(user.dailyLimit));
+  }
 
   const nextBalance = reuseExistingCredit
     ? user.creditsBalance
@@ -145,10 +151,11 @@ async function runWithReservedCredit({ repo, user, jobUrl, incomingReservationId
   }
 }
 
-export async function handleApplyRoutes({ req, res, pathname, repo, config, realtime }) {
+export async function handleApplyRoutes({ req, res, pathname, repo, config, realtime, applyLimiter }) {
   if (req.method === 'POST' && pathname === '/api/apply/prepare') {
     const user = await getAuthUser(req, repo, config.jwtSecret);
     if (!user) throw httpError.unauthorized();
+    applyLimiter?.consume(`apply:${user.id}`);
 
     const profileEntry = await repo.getProfileSummary(user.id);
     if (!profileEntry?.structured) {
@@ -235,6 +242,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
   if (req.method === 'POST' && pathname === '/api/apply/vision-step') {
     const user = await getAuthUser(req, repo, config.jwtSecret);
     if (!user) throw httpError.unauthorized();
+    applyLimiter?.consume(`apply:${user.id}`);
 
     const profileEntry = await repo.getProfileSummary(user.id);
     if (!profileEntry?.structured) {
@@ -295,6 +303,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
   if (req.method === 'POST' && pathname === '/api/agent/step') {
     const user = await getAuthUser(req, repo, config.jwtSecret);
     if (!user) throw httpError.unauthorized();
+    applyLimiter?.consume(`apply:${user.id}`);
 
     const profileEntry = await repo.getProfileSummary(user.id);
     if (!profileEntry?.structured) {
@@ -431,6 +440,14 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
   if (req.method === 'POST' && pathname === '/api/apply/refund') {
     const user = await getAuthUser(req, repo, config.jwtSecret);
     if (!user) throw httpError.unauthorized();
+
+    const maxRefundsToday = user.planId === 'free'
+      ? 3
+      : Math.min(10, Math.max(4, Math.ceil((user.dailyLimit || 10) * 0.4)));
+    const refundsToday = await repo.countRefundsToday(user.id);
+    if (refundsToday >= maxRefundsToday) {
+      throw httpError.rateLimited(MESSAGES.apply.refundDailyLimitReached);
+    }
 
     const body = await readJsonBody(req, config.maxJsonBodyBytes);
     const reservationId = String(body.reservationId || '').trim();

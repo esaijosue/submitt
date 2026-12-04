@@ -12,6 +12,8 @@ export const MESSAGES = {
   },
   auth: {
     invalidCredentialsInput: 'Correo válido y contraseña entre 6 y 256 caracteres.',
+    disposableEmailBlocked: 'Usa un correo personal o laboral real (no se aceptan correos temporales).',
+    registerDailyLimit: 'Alcanzaste el límite de cuentas gratuitas desde esta red hoy.',
     emailAlreadyRegistered: 'Ese correo ya está registrado.',
     wrongCredentials: 'Correo o contraseña incorrectos.',
     accountSuspended: 'Cuenta suspendida.',
@@ -24,6 +26,7 @@ export const MESSAGES = {
     pdfSizeInvalid: 'El archivo PDF debe pesar menos de 5 MB y no estar vacío.',
     pdfHeaderInvalid: 'Formato no permitido. Solo se aceptan archivos PDF válidos (.pdf).',
     pdfUnreadable: 'El PDF no contiene texto legible.',
+    cvRequiresCredits: 'Necesitas al menos 1 crédito disponible para analizar o actualizar tu CV con IA.',
     scannedPdfHeuristicDisabled: 'Tu PDF parece escaneado como imagen. Activa OpenRouter/Gemini para procesarlo.',
     pdfNotFound: 'No hay PDF cargado.',
     defaultFileName: 'cv.pdf',
@@ -47,7 +50,8 @@ export const MESSAGES = {
     alreadyAppliedBefore: 'Ya postulado anteriormente en Submitt.',
     missingScreenshot: 'Falta la captura visual de la pestaña para analizar la pantalla.',
     refundNotFound: 'No existe una reserva de crédito reembolsable para ese intento.',
-    refundAlreadyProcessed: 'Ese crédito ya fue utilizado o reembolsado anteriormente.'
+    refundAlreadyProcessed: 'Ese crédito ya fue utilizado o reembolsado anteriormente.',
+    refundDailyLimitReached: 'Alcanzaste el límite diario de reembolsos automáticos por cancelación.'
   },
   billing: {
     invalidPlan: 'Plan inválido.',

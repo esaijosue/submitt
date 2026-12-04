@@ -124,7 +124,9 @@ export function getRuntimeConfig() {
     },
     rateLimits: {
       authPerMinute: parsePositiveNumber(process.env.RATE_LIMIT_AUTH_PER_MIN, 30),
-      cvUploadPerHour: parsePositiveNumber(process.env.RATE_LIMIT_CV_PER_HOUR, 15),
+      registerDailyPerIp: parsePositiveNumber(process.env.RATE_LIMIT_REGISTER_DAILY_IP, 3),
+      cvUploadPerHour: parsePositiveNumber(process.env.RATE_LIMIT_CV_PER_HOUR, 6),
+      applyPerMinute: parsePositiveNumber(process.env.RATE_LIMIT_APPLY_PER_MIN, 25),
       checkoutPerMinute: parsePositiveNumber(process.env.RATE_LIMIT_CHECKOUT_PER_MIN, 15),
       telemetryPerMinute: parsePositiveNumber(process.env.RATE_LIMIT_TELEMETRY_PER_MIN, 40)
     },

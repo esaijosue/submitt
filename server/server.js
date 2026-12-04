@@ -33,7 +33,9 @@ export async function createAppServer() {
   const repo = await getRepo(config);
 
   const authLimiter = createRateLimiter({ maxRequests: config.rateLimits.authPerMinute, windowMs: 60_000 });
+  const registerDailyLimiter = createRateLimiter({ maxRequests: config.rateLimits.registerDailyPerIp, windowMs: 86_400_000 });
   const cvLimiter = createRateLimiter({ maxRequests: config.rateLimits.cvUploadPerHour, windowMs: 3_600_000 });
+  const applyLimiter = createRateLimiter({ maxRequests: config.rateLimits.applyPerMinute, windowMs: 60_000 });
   const checkoutLimiter = createRateLimiter({ maxRequests: config.rateLimits.checkoutPerMinute, windowMs: 60_000 });
   const telemetryLimiter = createRateLimiter({ maxRequests: config.rateLimits.telemetryPerMinute, windowMs: 60_000 });
   const realtime = createRealtimeHub();
@@ -93,7 +95,9 @@ export async function createAppServer() {
         config,
         realtime,
         authLimiter,
+        registerDailyLimiter,
         cvLimiter,
+        applyLimiter,
         checkoutLimiter,
         telemetryLimiter
       };

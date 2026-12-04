@@ -4,6 +4,7 @@ import { httpError } from '../http/errors.js';
 import { readJsonBody, sendJson } from '../http/response.js';
 import { getClientIp } from '../http/rate-limit.js';
 import { newId, makePasswordHash, verifyPassword } from '../auth/password.js';
+import { canonicalizeEmail, isDisposableEmail } from '../auth/email-guard.js';
 import { signToken, sanitizeUser, getAuthUser, timingSafeEqualHex } from '../auth/jwt.js';
 import {
   buildGoogleAuthUrl,
@@ -20,7 +21,7 @@ function redirectLocation(res, location, extraHeaders = {}) {
   res.end();
 }
 
-export async function handleAuthRoutes({ req, res, pathname, repo, config, authLimiter }) {
+export async function handleAuthRoutes({ req, res, pathname, repo, config, authLimiter, registerDailyLimiter }) {
   if (req.method === 'GET' && pathname === '/api/auth/providers') {
     sendJson(req, res, 200, {
       googleEnabled: Boolean(config.google?.clientId && config.google?.clientSecret),
@@ -107,6 +108,7 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
       const user = await repo.findOrCreateGoogleUser({
         id: newId('usr'),
         email: googleUser.email,
+        canonicalEmail: canonicalizeEmail(googleUser.email),
         fullName: googleUser.fullName || googleUser.email.split('@')[0],
         passwordHash: randomPasswordHash,
         freePlan,
@@ -133,7 +135,8 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/register') {
-    authLimiter.consume(`auth:reg:${getClientIp(req, config)}`);
+    const clientIp = getClientIp(req, config);
+    authLimiter.consume(`auth:reg:${clientIp}`);
     const body = await readJsonBody(req, config.maxJsonBodyBytes);
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
@@ -147,6 +150,16 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
     ) {
       throw httpError.badRequest(MESSAGES.auth.invalidCredentialsInput);
     }
+    if (isDisposableEmail(email)) {
+      throw httpError.badRequest(MESSAGES.auth.disposableEmailBlocked);
+    }
+    if (registerDailyLimiter) {
+      try {
+        registerDailyLimiter.consume(`auth:reg24h:${clientIp}`);
+      } catch {
+        throw httpError.rateLimited(MESSAGES.auth.registerDailyLimit);
+      }
+    }
 
     const plans = await repo.getPlans();
     const freePlan = plans.find((p) => p.id === 'free') || { credits: 5, dailyLimit: 5 };
@@ -155,6 +168,7 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
     const user = await repo.createUserWithBootstrap({
       id: newId('usr'),
       email,
+      canonicalEmail: canonicalizeEmail(email),
       fullName: fullName || email.split('@')[0],
       passwordHash,
       freePlan
