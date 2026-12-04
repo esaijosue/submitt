@@ -4,13 +4,77 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google-site-verification" content="lmP1NtEmEEwMEUGg1lYhOHdlUQzDoJLtl6M4lGx2HTI" />
-  <title>Submitt | Postula en Computrabajo y Bumeran con tu CV</title>
-  <meta name="description" content="Extensión Chrome para postular en Computrabajo y Bumeran a partir de tu CV en PDF, con filtro salarial, piloto programado en PC e historial de respuestas." />
+  <title>Submitt | Postula en Computrabajo y Bumeran con tu CV en PDF</title>
+  <meta name="description" content="Extensión para Chrome que lee tu CV en PDF, filtra avisos por sueldo y responde los formularios de Computrabajo y Bumeran por ti. Prueba 5 envíos gratis." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://submittcv.com/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_PE" />
+  <meta property="og:site_name" content="Submitt" />
+  <meta property="og:title" content="Submitt | Postula en Computrabajo y Bumeran con tu CV en PDF" />
+  <meta property="og:description" content="Lee tu CV en PDF, filtra vacantes por sueldo mínimo y responde las preguntas de Computrabajo y Bumeran desde Chrome. 5 postulaciones gratis." />
+  <meta property="og:url" content="https://submittcv.com/" />
+  <meta property="og:image" content="https://submittcv.com/public/LogoSubmittBlue.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Submitt | Postula en Computrabajo y Bumeran con tu CV" />
+  <meta name="twitter:description" content="Extensión Chrome para filtrar avisos por sueldo y responder formularios en Computrabajo y Bumeran con tu PDF." />
   <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
   <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="styles.css?v=4" />
-  <link rel="stylesheet" href="landing.css?v=4" />
+  <link rel="stylesheet" href="landing.css?v=5" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "name": "Submitt",
+          "url": "https://submittcv.com/",
+          "logo": "https://submittcv.com/public/LogoSubmittBlue.png",
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://submittcv.com/contacto"
+          }
+        },
+        {
+          "@type": "WebSite",
+          "name": "Submitt",
+          "url": "https://submittcv.com/"
+        },
+        {
+          "@type": "SoftwareApplication",
+          "name": "Submitt",
+          "applicationCategory": "BrowserApplication",
+          "operatingSystem": "Chrome",
+          "inLanguage": "es",
+          "url": "https://submittcv.com/",
+          "description": "Extensión de Chrome para postular en Computrabajo y Bumeran a partir de tu CV en PDF, con filtro de sueldo, revisión por aviso y piloto programado.",
+          "offers": [
+            {
+              "@type": "Offer",
+              "name": "Prueba gratuita",
+              "price": "0",
+              "priceCurrency": "PEN"
+            },
+            {
+              "@type": "Offer",
+              "name": "Pack 30 postulaciones",
+              "price": "15",
+              "priceCurrency": "PEN"
+            },
+            {
+              "@type": "Offer",
+              "name": "Plan Activo (150/mes)",
+              "price": "35",
+              "priceCurrency": "PEN"
+            }
+          ]
+        }
+      ]
+    }
+  </script>
 </head>
 <body class="landing-body" data-page="landing">
   <header class="l-header">
@@ -22,7 +86,7 @@
 
       <nav id="landingNavLinks" class="l-nav" aria-label="Navegación principal">
         <a href="#como-funciona">Cómo funciona</a>
-        <a href="#funciones">Funciones</a>
+        <a href="#funciones">Qué hace</a>
         <a href="#precios">Precios</a>
         <a href="#faq">Preguntas</a>
         <a id="navMobileAuthLink" href="/login" class="l-nav-mobile-only">Entrar</a>
@@ -59,16 +123,27 @@
   <main>
     <section id="inicio" class="l-hero">
       <div class="l-wrap l-hero-grid">
-        <div>
-          <h1 class="l-h1">Postula en Computrabajo y Bumeran sin llenar veinte formularios</h1>
+        <div class="l-hero-copy">
+          <div class="l-hero-badge">
+            <span class="l-live-dot" aria-hidden="true"></span>
+            <span>Extensión Chrome · Computrabajo y Bumeran</span>
+          </div>
+
+          <h1 class="l-h1">Postula en Computrabajo y Bumeran sin repetir el mismo formulario</h1>
 
           <p class="l-hero-lead">
-            Lee tu CV en PDF, responde las preguntas de cada aviso y guarda lo que enviaste.
+            Sube tu CV en PDF una sola vez. Submitt filtra avisos por sueldo, llena las preguntas de cada oferta y guarda lo que enviaste desde tu navegador.
           </p>
 
           <div class="l-hero-ctas">
             <a href="/login?mode=register" class="btn btn-primary btn-lg">Probar 5 envíos gratis</a>
-            <a href="#precios" class="btn btn-secondary btn-lg">Ver planes</a>
+            <a href="#como-funciona" class="btn btn-secondary btn-lg">Ver cómo funciona</a>
+          </div>
+
+          <div class="l-hero-meta-row">
+            <span class="l-meta-fact">Sin tarjeta para empezar</span>
+            <span class="l-meta-sep" aria-hidden="true">·</span>
+            <span class="l-meta-fact">Desde S/ 0.23 por postulación</span>
           </div>
 
           <div class="l-portals-inline">
@@ -78,10 +153,13 @@
           </div>
         </div>
 
-        <div class="l-browser" aria-label="Vista previa de Submitt en Chrome">
+        <div class="l-browser" aria-label="Demostración interactiva de Submitt junto a un portal de empleo">
           <div class="l-browser-top">
-            <div class="l-browser-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-            <div id="heroModeTabs" class="l-stage-tabs" role="tablist">
+            <div class="l-browser-left-bar">
+              <div class="l-browser-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div id="mockBrowserUrl" class="l-url-bar">pe.computrabajo.com/ofertas/supervisor-ssoma-san-isidro</div>
+            </div>
+            <div id="heroModeTabs" class="l-stage-tabs" role="tablist" aria-label="Modos de postulación">
               <button type="button" class="l-stage-tab active" data-preview-mode="single">1 aviso</button>
               <button type="button" class="l-stage-tab" data-preview-mode="batch">Por página</button>
               <button type="button" class="l-stage-tab" data-preview-mode="autopilot">Programado</button>
@@ -90,38 +168,126 @@
 
           <div class="l-browser-split">
             <div class="l-portal-pane">
-              <div>
-                <h2 id="mockPortalTitle" class="l-portal-job-title">Supervisor(a) SSOMA · San Isidro</h2>
-                <p id="mockPortalMeta" class="l-portal-job-meta">Computrabajo · Planilla S/ 4,500</p>
+              <div class="l-portal-head">
+                <span id="mockPortalTag" class="l-portal-pill">Computrabajo · San Isidro</span>
+                <h2 id="mockPortalTitle" class="l-portal-job-title">Supervisor(a) SSOMA</h2>
+                <p id="mockPortalMeta" class="l-portal-job-meta">Planilla · S/ 4,500 · Tiempo completo</p>
               </div>
 
-              <div class="l-portal-q-stack">
-                <div class="l-portal-q-item">
-                  <span id="mockQ1Label" class="l-portal-q-label">Pretensión salarial neta</span>
-                  <span id="mockQ1Value" class="l-portal-q-chip">4500</span>
+              <div class="l-portal-form">
+                <div class="l-portal-row">
+                  <div class="l-portal-row-top">
+                    <span id="mockQ1Label" class="l-portal-q-label">Pretensión salarial neta</span>
+                    <span id="mockQ1Source" class="l-source-tag">Tu filtro</span>
+                  </div>
+                  <div class="l-portal-input-box">
+                    <span id="mockQ1Value" class="l-portal-input-val">S/ 4,500</span>
+                    <svg class="l-check-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="4 10 8 14 16 6"/></svg>
+                  </div>
                 </div>
-                <div class="l-portal-q-item">
-                  <span id="mockQ2Label" class="l-portal-q-label">Disponibilidad</span>
-                  <span id="mockQ2Value" class="l-portal-q-chip">Inmediata</span>
+
+                <div class="l-portal-row">
+                  <div class="l-portal-row-top">
+                    <span id="mockQ2Label" class="l-portal-q-label">Disponibilidad e incorporación</span>
+                    <span id="mockQ2Source" class="l-source-tag">Tu perfil</span>
+                  </div>
+                  <div class="l-portal-input-box">
+                    <span id="mockQ2Value" class="l-portal-input-val">Inmediata</span>
+                    <svg class="l-check-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="4 10 8 14 16 6"/></svg>
+                  </div>
+                </div>
+
+                <div class="l-portal-row">
+                  <div class="l-portal-row-top">
+                    <span id="mockQ3Label" class="l-portal-q-label">Brevete vigente A-IIb</span>
+                    <span id="mockQ3Source" class="l-source-tag">Desde tu PDF</span>
+                  </div>
+                  <div class="l-portal-input-box">
+                    <span id="mockQ3Value" class="l-portal-input-val">Sí, categoría A-IIb</span>
+                    <svg class="l-check-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="4 10 8 14 16 6"/></svg>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div class="l-sp-pane">
-              <div>
-                <div class="l-sp-top">
-                  <span class="l-sp-portal-tag">Submitt</span>
-                  <span id="mockMatchBadge" class="l-sp-match">88%</span>
+            <aside class="l-sp-pane" aria-label="Panel lateral de Submitt">
+              <div class="l-sp-chrome-bar">
+                <div class="l-sp-brand">
+                  <span class="l-sp-logo-dot" aria-hidden="true">S</span>
+                  <span>Submitt</span>
                 </div>
+                <span class="pill pill-accent">25 créd.</span>
+              </div>
 
-                <div class="l-sp-card mt-sm">
-                  <div id="mockStepState" class="l-sp-status">Preguntas listas</div>
-                  <p id="mockFooterNote" class="l-sp-detail">Puedes revisar cada campo antes de enviar o mandarlo directo.</p>
+              <div class="l-sp-match-row">
+                <span class="l-sp-match-label">Afinidad con tu CV</span>
+                <span id="mockMatchBadge" class="l-sp-match">88% match</span>
+              </div>
+
+              <div class="l-sp-card">
+                <div id="mockStepState" class="l-sp-status">3 preguntas completadas con tu CV</div>
+                <div class="l-sp-checklist" aria-hidden="true">
+                  <span class="l-sp-chip">CV leído</span>
+                  <span class="l-sp-chip">Filtros OK</span>
+                  <span class="l-sp-chip">Sin CAPTCHA</span>
                 </div>
+                <p id="mockFooterNote" class="l-sp-detail">Revisa cada respuesta en el aviso o confirma directo desde Chrome.</p>
               </div>
 
               <div class="l-sp-actions">
+                <div class="l-sp-toggle-row" aria-hidden="true">
+                  <span class="l-switch-track"><span class="l-switch-thumb"></span></span>
+                  <span>Revisar antes de enviar</span>
+                </div>
                 <span id="mockCtaLabel" class="btn btn-primary btn-full btn-sm">Confirmar y enviar</span>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="l-section l-section-compact l-section-surface" aria-label="Antes y después">
+      <div class="l-wrap">
+        <div class="l-compare-grid">
+          <div class="l-compare-col">
+            <div class="l-compare-head">
+              <span class="l-compare-tag muted-tag">A mano</span>
+              <h3>Treinta pestañas y el mismo formulario</h3>
+            </div>
+            <div class="l-compare-visual" aria-hidden="true">
+              <div class="l-mini-row dim">
+                <span>1. Abres 20 avisos uno por uno</span>
+                <span>~35 min</span>
+              </div>
+              <div class="l-mini-row dim">
+                <span>2. Escribes sueldo y brevete otra vez</span>
+                <span>Repetido</span>
+              </div>
+              <div class="l-mini-row err-row">
+                <span>3. Ves al final que pagaba S/ 1,300</span>
+                <span>Tiempo perdido</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="l-compare-col featured">
+            <div class="l-compare-head">
+              <span class="l-compare-tag accent-tag">Con Submitt</span>
+              <h3>Filtras primero y respondes desde tu PDF</h3>
+            </div>
+            <div class="l-compare-visual" aria-hidden="true">
+              <div class="l-mini-row ok-row">
+                <span>1. Descarta ofertas debajo de tu sueldo</span>
+                <span>Automático</span>
+              </div>
+              <div class="l-mini-row ok-row">
+                <span>2. Llena las preguntas del portal por ti</span>
+                <span>Tu CV real</span>
+              </div>
+              <div class="l-mini-row ok-row">
+                <span>3. Guarda puesto y respuestas enviadas</span>
+                <span>Mi Cuenta</span>
               </div>
             </div>
           </div>
@@ -129,64 +295,175 @@
       </div>
     </section>
 
-    <section id="como-funciona" class="l-section l-section-surface">
+    <section id="como-funciona" class="l-section">
       <div class="l-wrap">
         <div class="l-sec-head">
-          <h2 class="l-h2">Cómo funciona</h2>
+          <h2 class="l-h2">De tu PDF a postular en tres pasos</h2>
+          <p class="l-sec-sub">Configuras tus filtros una vez y Chrome los aplica en Computrabajo y Bumeran.</p>
         </div>
 
-        <div class="l-steps-row">
-          <div class="l-step-col">
-            <span class="l-step-index">01</span>
-            <h3 class="l-step-title">Sube tu PDF</h3>
-            <p class="l-step-text">Extrae experiencia, estudios, brevete y certificaciones. Si ya llenaste tu perfil en el portal, puedes jalar esos datos en un clic.</p>
-          </div>
-          <div class="l-step-col">
-            <span class="l-step-index">02</span>
-            <h3 class="l-step-title">Pon tu sueldo y filtros</h3>
-            <p class="l-step-text">Descarta antes de abrir los avisos que paguen debajo de tu mínimo o pidan puestos que no buscas, como prácticas o trainee.</p>
-          </div>
-          <div class="l-step-col">
-            <span class="l-step-index">03</span>
-            <h3 class="l-step-title">Postula a tu ritmo</h3>
-            <p class="l-step-text">Revisa cada formulario antes de enviarlo, recorre una búsqueda completa o programa horarios automáticos en tu computadora.</p>
-          </div>
+        <div class="l-steps-visual">
+          <article class="l-step-card">
+            <div class="l-step-ui" aria-hidden="true">
+              <div class="l-ui-pdf-box">
+                <span class="l-ui-pdf-badge">PDF</span>
+                <div class="l-ui-pdf-lines">
+                  <span class="l-ui-file-name">mi-cv-actualizado.pdf</span>
+                  <span class="l-ui-file-meta">1.2 MB · Texto extraído</span>
+                </div>
+              </div>
+              <div class="l-ui-chips">
+                <span class="l-ui-chip">5 años exp.</span>
+                <span class="l-ui-chip">Lima</span>
+                <span class="l-ui-chip">Brevete A-I</span>
+                <span class="l-ui-chip">Excel / SAP</span>
+              </div>
+            </div>
+            <span class="l-step-index">Paso 01</span>
+            <h3 class="l-step-title">Sube tu CV en PDF</h3>
+            <p class="l-step-text">Extrae experiencia, estudios y licencias. Si ya llenaste tu perfil en el portal, jala esos datos con un clic.</p>
+          </article>
+
+          <article class="l-step-card">
+            <div class="l-step-ui" aria-hidden="true">
+              <div class="l-ui-filter-bar">
+                <span class="l-ui-filter-pill">Mín. S/ 3,500</span>
+                <span class="l-ui-filter-pill">Sin prácticas</span>
+              </div>
+              <div class="l-ui-offer-list">
+                <div class="l-ui-offer ok">
+                  <span>Supervisor HSE · S/ 4,500</span>
+                  <span class="l-mini-badge ok">92%</span>
+                </div>
+                <div class="l-ui-offer skip">
+                  <span>Practicante · S/ 1,100</span>
+                  <span class="l-mini-badge skip">Omitida</span>
+                </div>
+              </div>
+            </div>
+            <span class="l-step-index">Paso 02</span>
+            <h3 class="l-step-title">Define sueldo y exclusiones</h3>
+            <p class="l-step-text">Indica tu pretensión mínima y palabras a evitar para no abrir puestos de menor rango.</p>
+          </article>
+
+          <article class="l-step-card">
+            <div class="l-step-ui" aria-hidden="true">
+              <div class="l-ui-modes">
+                <span class="l-ui-mode active">1 aviso</span>
+                <span class="l-ui-mode">Por página</span>
+                <span class="l-ui-mode">Cada 6 h</span>
+              </div>
+              <div class="l-ui-progress-card">
+                <div class="l-ui-progress-top">
+                  <span>Ronda de hoy</span>
+                  <span>7 / 10</span>
+                </div>
+                <div class="l-ui-progress-track">
+                  <span class="l-ui-progress-fill"></span>
+                </div>
+              </div>
+            </div>
+            <span class="l-step-index">Paso 03</span>
+            <h3 class="l-step-title">Envía o programa en tu PC</h3>
+            <p class="l-step-text">Revisa formulario por formulario, recorre una página entera o programa hasta 10 búsquedas en tu Chrome.</p>
+          </article>
         </div>
       </div>
     </section>
 
-    <section id="funciones" class="l-section">
+    <section id="funciones" class="l-section l-section-surface">
       <div class="l-wrap">
         <div class="l-sec-head">
-          <h2 class="l-h2">Qué hace en cada postulación</h2>
+          <h2 class="l-h2">Qué pasa dentro de cada postulación</h2>
+          <p class="l-sec-sub">Hecha para postular con tus datos reales sin perder el control.</p>
         </div>
 
-        <div class="l-cap-grid">
-          <div class="l-cap-item">
-            <h3>Individual, por página o programado</h3>
-            <p>Envía oferta por oferta revisando antes, recorre toda una página de resultados o guarda hasta 10 URLs filtradas para que corran solas por horas en Chrome.</p>
-          </div>
-          <div class="l-cap-item">
-            <h3>Te pregunta cuando falta un dato</h3>
-            <p>Si falta una licencia o curso en tu CV, frena y te consulta. Tu respuesta queda guardada para futuros avisos.</p>
-          </div>
-          <div class="l-cap-item">
-            <h3>Historial de lo que contestaste</h3>
-            <p>En Mi Cuenta queda guardado qué sueldo pretendido y qué respuestas filtro enviaste en cada vacante, útil cuando te llaman para entrevista.</p>
-          </div>
-          <div class="l-cap-item">
+        <div class="l-bento-grid">
+          <article class="l-bento-card">
+            <div class="l-bento-ui" aria-hidden="true">
+              <div class="l-bento-q-row">
+                <div>
+                  <div class="l-bento-q">¿Años de experiencia en planta?</div>
+                  <div class="l-bento-a">4 años · Respondido desde tu PDF</div>
+                </div>
+                <span class="l-mini-badge ok">Listo</span>
+              </div>
+              <div class="l-bento-q-row warn">
+                <div>
+                  <div class="l-bento-q">¿Cuentas con curso en trabajos en altura?</div>
+                  <div class="l-bento-a">Pausa y te pregunta · Se guarda para después</div>
+                </div>
+                <span class="l-mini-badge warn">Consulta</span>
+              </div>
+            </div>
+            <h3>No inventa datos para pasar filtros</h3>
+            <p>Solo contesta con lo que dice tu PDF y tus preferencias. Si aparece una pregunta nueva, frena y guarda tu respuesta para futuros avisos.</p>
+          </article>
+
+          <article class="l-bento-card">
+            <div class="l-bento-ui" aria-hidden="true">
+              <div class="l-bento-table-row">
+                <span>Computrabajo</span>
+                <span>Analista SSOMA</span>
+                <span>S/ 4,200</span>
+                <span class="l-mini-badge ok">Entrevista</span>
+              </div>
+              <div class="l-bento-table-row">
+                <span>Bumeran</span>
+                <span>Coord. Calidad</span>
+                <span>S/ 4,800</span>
+                <span class="l-mini-badge">Enviada</span>
+              </div>
+              <div class="l-bento-table-row">
+                <span>Computrabajo</span>
+                <span>Jefe de Turno</span>
+                <span>S/ 5,000</span>
+                <span class="l-mini-badge ok">Vista</span>
+              </div>
+            </div>
+            <h3>Historial de sueldo y respuestas</h3>
+            <p>Cuando te llamen por teléfono, entra a Mi Cuenta y revisa qué pretensión salarial y qué respuestas filtro enviaste en esa vacante.</p>
+          </article>
+
+          <article class="l-bento-card">
+            <div class="l-bento-ui" aria-hidden="true">
+              <div class="l-bento-flow">
+                <span class="l-flow-node">Reserva 1 crédito</span>
+                <span class="l-flow-arrow" aria-hidden="true">-></span>
+                <span class="l-flow-node warn">CAPTCHA o aviso cerrado</span>
+                <span class="l-flow-arrow" aria-hidden="true">-></span>
+                <span class="l-flow-node ok">Devuelto (0 pérdida)</span>
+              </div>
+            </div>
             <h3>Crédito devuelto si hay bloqueo</h3>
-            <p>Si el aviso ya cerró, ya habías postulado o salta un CAPTCHA y decides cancelar, el crédito reservado vuelve solo a tu saldo.</p>
-          </div>
+            <p>Si el aviso ya cerró, ya habías postulado o salta un CAPTCHA que decides cancelar, el crédito vuelve directo a tu saldo.</p>
+          </article>
+
+          <article class="l-bento-card">
+            <div class="l-bento-ui" aria-hidden="true">
+              <div class="l-bento-bars">
+                <div class="l-bar-item">
+                  <span>Búsqueda 1 · Computrabajo</span>
+                  <span class="l-mini-badge ok">Activa · 09:00</span>
+                </div>
+                <div class="l-bar-item">
+                  <span>Búsqueda 2 · Bumeran</span>
+                  <span class="l-mini-badge ok">Activa · Cada 6 h</span>
+                </div>
+              </div>
+            </div>
+            <h3>Piloto programado en tu navegador</h3>
+            <p>Guarda hasta 10 URLs de búsqueda filtradas. Mientras tengas Chrome abierto en tu computadora, Submitt respeta un límite seguro al día.</p>
+          </article>
         </div>
       </div>
     </section>
 
-    <section id="precios" class="l-section l-section-surface">
+    <section id="precios" class="l-section">
       <div class="l-wrap">
         <div class="l-sec-head center">
-          <h2 class="l-h2">Precios</h2>
-          <p class="l-sec-sub">Cada crédito es un envío completado. Puedes pagar con Yape o tarjeta vía Mercado Pago.</p>
+          <h2 class="l-h2">Precios claros en soles</h2>
+          <p class="l-sec-sub">Cada crédito equivale a una postulación completada. Pagas con Yape o tarjeta vía Mercado Pago.</p>
         </div>
 
         <div id="landingPlansGrid" class="l-plans-grid">
@@ -217,14 +494,14 @@
             </div>
             <div class="l-plan-price">S/ 35</div>
             <p class="l-plan-sub">150 postulaciones · Mensual · Hasta 30 al día</p>
-            <p class="l-plan-desc">Ideal si postulas a diario en Computrabajo y Bumeran.</p>
+            <p class="l-plan-desc">Pensado para quien postula todos los días en Computrabajo y Bumeran.</p>
             <a href="/login?mode=register" class="btn btn-primary btn-full">Elegir plan</a>
           </article>
         </div>
       </div>
     </section>
 
-    <section id="faq" class="l-section">
+    <section id="faq" class="l-section l-section-surface">
       <div class="l-wrap l-faq-wrap">
         <div class="l-sec-head">
           <h2 class="l-h2">Preguntas frecuentes</h2>
@@ -233,24 +510,42 @@
 
         <div class="l-faq-list">
           <details class="l-faq-item">
-            <summary>¿Puede inventar experiencia para pasar filtros?</summary>
-            <p>No. Responde solo con tu PDF, tus preferencias y los datos que confirmes. Si falta algo obligatorio, frena y te pregunta.</p>
+            <summary>¿En qué portales y países funciona Submitt?</summary>
+            <p>Funciona en Computrabajo y Bumeran desde Google Chrome (Perú, Chile, Colombia, México y Argentina), usando tu propia sesión iniciada en cada portal.</p>
           </details>
 
           <details class="l-faq-item">
-            <summary>¿Qué pasa si sale un CAPTCHA?</summary>
-            <p>Se detiene para que lo resuelvas en la pestaña. Si prefieres cancelar, el crédito reservado vuelve a tu cuenta.</p>
+            <summary>¿Puede inventar experiencia o responder cosas falsas?</summary>
+            <p>No. Solo usa la información de tu CV en PDF, tus filtros y lo que hayas confirmado. Si falta un dato obligatorio, se detiene y te lo consulta antes de enviar.</p>
+          </details>
+
+          <details class="l-faq-item">
+            <summary>¿Qué pasa si sale un CAPTCHA o un aviso ya cerró?</summary>
+            <p>Pausa la ejecución para que puedas resolverlo en la pestaña. Si decides cancelar o el aviso ya estaba cerrado, el crédito vuelve solo a tu saldo.</p>
           </details>
 
           <details class="l-faq-item">
             <summary>¿El piloto automático funciona con la PC apagada?</summary>
-            <p>No, necesita Chrome abierto en tu computadora.</p>
+            <p>No. Corre dentro de tu Chrome para usar tus cookies reales del portal y evitar bloqueos, así que necesita el navegador abierto en tu computadora.</p>
           </details>
 
           <details class="l-faq-item">
             <summary>¿Los créditos del Pack 30 caducan?</summary>
-            <p>No, los usas cuando los necesites.</p>
+            <p>No. Es pago único con Yape o tarjeta y los usas al ritmo que necesites.</p>
           </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="l-section l-cta-section">
+      <div class="l-wrap l-cta-box">
+        <div>
+          <h2 class="l-h2">Prueba 5 postulaciones gratis con tu CV real</h2>
+          <p class="l-sec-sub">Crea tu cuenta en segundos, sube tu PDF y revisa el primer aviso antes de enviarlo.</p>
+        </div>
+        <div class="l-cta-actions">
+          <a href="/login?mode=register" class="btn btn-primary btn-lg">Crear cuenta gratis</a>
+          <a href="/login" class="btn btn-secondary btn-lg">Ya tengo cuenta</a>
         </div>
       </div>
     </section>
@@ -266,7 +561,7 @@
 
         <div class="l-footer-links">
           <a href="#como-funciona">Cómo funciona</a>
-          <a href="#funciones">Funciones</a>
+          <a href="#funciones">Qué hace</a>
           <a href="#precios">Precios</a>
           <a href="#faq">Preguntas</a>
           <a href="/login">Entrar</a>

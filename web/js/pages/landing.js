@@ -7,16 +7,23 @@ function renderPreviewStage(modeKey) {
   const data = WEB_COPY.landing.previewModes[modeKey] || WEB_COPY.landing.previewModes.single;
   const setText = (id, value) => {
     const el = document.getElementById(id);
-    if (el) el.textContent = value;
+    if (el && typeof value === 'string') el.textContent = value;
   };
+  setText('mockBrowserUrl', data.browserUrl);
+  setText('mockPortalTag', data.portalTag);
   setText('mockPortalTitle', data.portalTitle);
   setText('mockPortalMeta', data.portalMeta);
   setText('mockMatchBadge', data.matchBadge);
   setText('mockStepState', data.stepState);
   setText('mockQ1Label', data.q1Label);
   setText('mockQ1Value', data.q1Value);
+  setText('mockQ1Source', data.q1Source);
   setText('mockQ2Label', data.q2Label);
   setText('mockQ2Value', data.q2Value);
+  setText('mockQ2Source', data.q2Source);
+  setText('mockQ3Label', data.q3Label);
+  setText('mockQ3Value', data.q3Value);
+  setText('mockQ3Source', data.q3Source);
   setText('mockFooterNote', data.footerNote);
   setText('mockCtaLabel', data.ctaLabel);
 }

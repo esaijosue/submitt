@@ -10,6 +10,9 @@ process.env.SUBMITT_DATA_DIR = tmpDataDir;
 process.env.NODE_ENV = 'development';
 process.env.LLM_PROVIDER = 'local_heuristic';
 process.env.LLM_MODEL = 'local_heuristic';
+process.env.GOOGLE_CLIENT_ID = '';
+process.env.GOOGLE_CLIENT_SECRET = '';
+process.env.GA_MEASUREMENT_ID = '';
 delete process.env.DATABASE_URL;
 
 const { createAppServer } = await import('../server/server.js');
