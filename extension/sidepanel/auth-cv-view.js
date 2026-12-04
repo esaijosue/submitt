@@ -32,6 +32,19 @@ function hydratePrefsUI() {
   els.spCvSummary.textContent = state.profile?.headline || (skills ? SP_COPY.cv.skillsSummary(skills) : SP_COPY.cv.profileReady);
   els.spViewPdfBtn.classList.remove('hidden');
   els.spViewPdfBtn.textContent = pdfLabel;
+
+  if (els.learnedFactsBlock && els.learnedFactsList) {
+    const facts = Array.isArray(p.learnedFacts) ? p.learnedFacts : [];
+    els.learnedFactsBlock.classList.toggle('hidden', facts.length === 0);
+    els.learnedFactsList.innerHTML = facts
+      .map((fact, idx) => `
+        <div class="learned-fact-row">
+          <span class="learned-fact-text">${escapeHtml(fact)}</span>
+          <button type="button" class="learned-fact-del" data-fact-idx="${idx}" title="${escapeHtml(SP_COPY.prefs.learnedFactDeleteTitle)}" aria-label="${escapeHtml(SP_COPY.prefs.learnedFactDeleteTitle)}">×</button>
+        </div>
+      `)
+      .join('');
+  }
 }
 
 function setCvUploadingState(loading, message = '', tone = 'loading') {
@@ -132,6 +145,8 @@ export function createSessionController({ onRefreshTabState }) {
       state.preferences = me.preferences;
       state.cvFileName = me.cvFileName;
       state.hasPdf = Boolean(me.hasPdf);
+      state.todayCount = Number(me.todayCount || 0);
+      state.dailyLimit = Number(me.user?.dailyLimit || 0);
 
       els.creditsPill.textContent = SP_COPY.common.creditsSuffix(me.user.creditsBalance);
       els.creditsPill.classList.remove('hidden');
@@ -406,6 +421,30 @@ export function createSessionController({ onRefreshTabState }) {
         els.prefsMsg.classList.remove('hidden');
         prefsMsgTimer = setTimeout(() => els.prefsMsg.classList.add('hidden'), 2000);
       } catch (err) {
+        els.prefsMsg.textContent = err.message;
+        els.prefsMsg.classList.remove('hidden');
+      }
+    });
+
+    els.learnedFactsList?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.learned-fact-del');
+      if (!btn || btn.disabled) return;
+      const idx = Number(btn.dataset.factIdx);
+      const current = Array.isArray(state.preferences?.learnedFacts) ? state.preferences.learnedFacts : [];
+      if (!Number.isInteger(idx) || idx < 0 || idx >= current.length) return;
+
+      btn.disabled = true;
+      const nextFacts = current.filter((_, i) => i !== idx);
+      try {
+        const res = await apiFetch(state.apiBase, state.token, ENDPOINTS.profile, {
+          method: 'PUT',
+          body: JSON.stringify({ preferences: { learnedFacts: nextFacts } })
+        });
+        state.preferences = res.preferences;
+        hydratePrefsUI();
+        chrome.runtime.sendMessage({ type: MSG_TYPES.notifyWebProfileUpdated }).catch(() => {});
+      } catch (err) {
+        btn.disabled = false;
         els.prefsMsg.textContent = err.message;
         els.prefsMsg.classList.remove('hidden');
       }

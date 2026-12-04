@@ -62,6 +62,8 @@ export const els = {
   prefMinMatch: document.getElementById('prefMinMatch'),
   prefRequired: document.getElementById('prefRequired'),
   prefExcluded: document.getElementById('prefExcluded'),
+  learnedFactsBlock: document.getElementById('learnedFactsBlock'),
+  learnedFactsList: document.getElementById('learnedFactsList'),
   savePrefsBtn: document.getElementById('savePrefsBtn'),
   reuploadCvBtn: document.getElementById('reuploadCvBtn'),
   syncPortalOnboardingBtn: document.getElementById('syncPortalOnboardingBtn'),
@@ -85,6 +87,8 @@ export const state = {
   preferences: null,
   cvFileName: null,
   hasPdf: false,
+  todayCount: 0,
+  dailyLimit: 0,
   activeTab: null,
   tabInfo: null,
   lastContextUrl: '',
@@ -144,6 +148,8 @@ export function resetSessionState() {
   state.preferences = null;
   state.cvFileName = null;
   state.hasPdf = false;
+  state.todayCount = 0;
+  state.dailyLimit = 0;
   state.tabInfo = null;
   state.lastContextUrl = '';
   els.creditsPill.classList.add('hidden');

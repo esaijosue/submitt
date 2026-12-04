@@ -14,6 +14,76 @@ import {
 } from './feed-renderer.js';
 
 const MAX_AGENT_STEPS = 14;
+const GENERIC_BUTTON_LABEL_RE = /^(postular(me)?|enviar(\s+mi\s+cv|\s+postulaci[oó]n)?|siguiente|continuar|usar\s+respuesta|aceptar|cerrar)$/i;
+
+function checkQuotaBeforeRun() {
+  const credits = Number(state.user?.creditsBalance ?? 0);
+  if (state.user && credits <= 0) {
+    appendFeedCard({
+      title: SP_COPY.apply.actionFailedTitle,
+      bodyHtml: `<p class="small">${escapeHtml(SP_COPY.apply.noCreditsBody)}</p>`,
+      tone: 'warn'
+    });
+    return false;
+  }
+  if (state.dailyLimit > 0 && state.todayCount >= state.dailyLimit) {
+    appendFeedCard({
+      title: SP_COPY.apply.dailyLimitReachedTitle,
+      bodyHtml: `<p class="small">${escapeHtml(SP_COPY.apply.dailyLimitReachedBody(state.todayCount, state.dailyLimit))}</p>`,
+      tone: 'warn'
+    });
+    return false;
+  }
+  return true;
+}
+
+function upsertCapturedAnswer(answers, label, value) {
+  const cleanLabel = String(label || '').trim().slice(0, 180);
+  const cleanValue = String(value ?? '').trim().slice(0, 500);
+  if (!cleanLabel || !cleanValue || GENERIC_BUTTON_LABEL_RE.test(cleanLabel)) return;
+  const idx = answers.findIndex((a) => a.label.toLowerCase() === cleanLabel.toLowerCase());
+  if (idx >= 0) {
+    answers[idx] = { label: cleanLabel, value: cleanValue };
+  } else if (answers.length < 40) {
+    answers.push({ label: cleanLabel, value: cleanValue });
+  }
+}
+
+function captureActionsIntoAnswers(answers, actions = [], refs = {}, receipts = []) {
+  const okByIdx = new Map((receipts || []).map((r, i) => [i, r.ok !== false]));
+  actions.forEach((act, idx) => {
+    if (!act || okByIdx.get(idx) === false) return;
+    const refMeta = refs?.[act.ref] || refs?.[String(act.ref)];
+    if (!refMeta) return;
+    if (act.op === 'type') {
+      const label = refMeta.placeholder || refMeta.name || SP_COPY.portals.defaultFieldLabel;
+      upsertCapturedAnswer(answers, label, act.text);
+    } else if (act.op === 'select') {
+      const label = refMeta.name || refMeta.placeholder || SP_COPY.portals.defaultFieldLabel;
+      upsertCapturedAnswer(answers, label, act.option);
+    } else if (act.op === 'click' && ['radio', 'checkbox', 'option'].includes(refMeta.role)) {
+      upsertCapturedAnswer(answers, refMeta.name || SP_COPY.portals.defaultFieldLabel, SP_COPY.apply.optionSelectedValue);
+    }
+  });
+}
+
+function buildDoneSummaryBody(lastJobMeta, doneSummary, answerCount) {
+  const parts = [];
+  const headline = doneSummary || lastJobMeta.title || SP_COPY.tabState.defaultJobTitle;
+  parts.push(`<p class="small">${escapeHtml(headline)}</p>`);
+  const kws = Array.isArray(lastJobMeta.matchedKeywords) ? lastJobMeta.matchedKeywords.filter(Boolean) : [];
+  if (kws.length) {
+    parts.push(`<div class="kw-row">${kws.slice(0, 5).map((k) => `<span class="kw-chip">${escapeHtml(k)}</span>`).join('')}</div>`);
+  }
+  const missing = Array.isArray(lastJobMeta.missingRequirements) ? lastJobMeta.missingRequirements.filter(Boolean) : [];
+  if (missing.length) {
+    parts.push(`<p class="small warn-text">${escapeHtml(SP_COPY.apply.missingLabel(missing.slice(0, 3)))}</p>`);
+  }
+  if (answerCount > 0) {
+    parts.push(`<p class="small muted">${escapeHtml(SP_COPY.apply.answersSavedCount(answerCount))}</p>`);
+  }
+  return parts.join('');
+}
 
 function abortableSleep(ms, signal) {
   return new Promise((resolve) => {
@@ -82,7 +152,7 @@ async function refundUnusedReservation({ reservationId, portal, jobUrl, issue })
   }
 }
 
-async function logApplication(portal, detail, matchScore, status, usage, reservationId = null) {
+async function logApplication(portal, detail, matchScore, status, usage, reservationId = null, answers = []) {
   const res = await apiFetch(state.apiBase, state.token, ENDPOINTS.applyLog, {
     method: 'POST',
     body: JSON.stringify({
@@ -91,14 +161,18 @@ async function logApplication(portal, detail, matchScore, status, usage, reserva
       jobTitle: detail.title,
       companyName: detail.company,
       matchScore,
-      answers: [],
+      answers,
       status,
       usage,
       reservationId
     })
   });
   if (res.creditsBalance !== undefined) {
+    if (state.user) state.user.creditsBalance = res.creditsBalance;
     els.creditsPill.textContent = SP_COPY.common.creditsSuffix(res.creditsBalance);
+  }
+  if (status === 'applied') {
+    state.todayCount += 1;
   }
 }
 
@@ -114,6 +188,9 @@ function accumulateUsage(total, stepUsage) {
 }
 
 export async function processSingleJobTab(tabId, portal, { strictMatch = false, signal = null } = {}) {
+  if (!checkQuotaBeforeRun()) {
+    return { status: 'stopped' };
+  }
   if (!signal) {
     state.abortBatch = false;
     clearFeedCards();
@@ -124,7 +201,8 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
   let reservationId = null;
   let jobUrl = '';
   let usageTotal = { provider: '', model: '', inputTokens: 0, outputTokens: 0, costUsd: 0 };
-  let lastJobMeta = { title: '', company: '', matchScore: 0, url: '' };
+  let lastJobMeta = { title: '', company: '', matchScore: 0, url: '', matchedKeywords: [], missingRequirements: [] };
+  const capturedAnswers = [];
   let cachedJobContext = null;
   const history = [];
   let userResponse = '';
@@ -256,6 +334,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         state.preferences = stepPayload.updatedPreferences;
       }
       if (stepPayload.creditsBalance !== undefined) {
+        if (state.user) state.user.creditsBalance = stepPayload.creditsBalance;
         els.creditsPill.textContent = SP_COPY.common.creditsSuffix(stepPayload.creditsBalance);
       }
 
@@ -265,7 +344,9 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
           url: jobUrl,
           title: decision.job.title || lastJobMeta.title || obs.digest?.heading || obs.digest?.title || '',
           company: decision.job.company || lastJobMeta.company || '',
-          matchScore: decision.job.matchScore ?? lastJobMeta.matchScore
+          matchScore: decision.job.matchScore ?? lastJobMeta.matchScore,
+          matchedKeywords: decision.job.matchedKeywords?.length ? decision.job.matchedKeywords : lastJobMeta.matchedKeywords,
+          missingRequirements: decision.job.missingRequirements?.length ? decision.job.missingRequirements : lastJobMeta.missingRequirements
         };
         if (lastJobMeta.title) els.contextTitle.textContent = lastJobMeta.title;
         if (lastJobMeta.company) els.contextSub.textContent = lastJobMeta.company;
@@ -294,11 +375,16 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       }
 
       if (decision.status === 'done') {
-        await logApplication(portal, lastJobMeta, lastJobMeta.matchScore || 75, 'applied', usageTotal, reservationId);
+        await logApplication(portal, lastJobMeta, lastJobMeta.matchScore || 75, 'applied', usageTotal, reservationId, capturedAnswers);
         const title = lastJobMeta.matchScore
           ? SP_COPY.apply.sentWithScoreTitle(lastJobMeta.matchScore)
           : SP_COPY.apply.sentTitle;
-        progress.finish(title, decision.doneSummary || lastJobMeta.title, 'ok');
+        progress.card?.remove();
+        appendFeedCard({
+          title,
+          bodyHtml: buildDoneSummaryBody(lastJobMeta, decision.doneSummary, capturedAnswers.length),
+          tone: 'ok'
+        });
         return { status: 'applied' };
       }
 
@@ -324,7 +410,8 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         if (!shouldConfirmNow) {
           if (pendingSubmitActions.length) {
             progress.setProgress(SP_COPY.apply.agentRunningTitle, SP_COPY.apply.agentSubmittingBody);
-            await agentActOnTab(tabId, pendingSubmitActions, obs.refs);
+            const submitRes = await agentActOnTab(tabId, pendingSubmitActions, obs.refs);
+            captureActionsIntoAnswers(capturedAnswers, pendingSubmitActions, obs.refs, submitRes?.receipts);
             history.push({ step, thought: SP_COPY.agent.directSubmitThought, actions: pendingSubmitActions });
             continue;
           }
@@ -352,7 +439,8 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         progress.setProgress(SP_COPY.apply.agentRunningTitle, SP_COPY.apply.agentSubmittingBody);
         userConfirmedSubmit = true;
         if (pendingSubmitActions.length) {
-          await agentActOnTab(tabId, pendingSubmitActions, obs.refs);
+          const submitRes = await agentActOnTab(tabId, pendingSubmitActions, obs.refs);
+          captureActionsIntoAnswers(capturedAnswers, pendingSubmitActions, obs.refs, submitRes?.receipts);
           history.push({ step, thought: SP_COPY.agent.confirmedSubmitThought, actions: pendingSubmitActions });
           continue;
         }
@@ -381,6 +469,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
           return { status: 'skipped' };
         }
         userResponse = reply.value;
+        upsertCapturedAnswer(capturedAnswers, decision.questionForUser.question, reply.value);
         pendingLearnedFact = {
           question: decision.questionForUser.question || '',
           answer: reply.value
@@ -435,6 +524,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       }
 
       const actRes = await agentActOnTab(tabId, dispatchActions, obs.refs);
+      captureActionsIntoAnswers(capturedAnswers, dispatchActions, obs.refs, actRes?.receipts);
       const changed = actRes?.evidence?.urlChanged || actRes?.evidence?.contentChanged || actions.some((a) => a.op === 'type' || a.op === 'select');
       stallCount = changed ? 0 : stallCount + 1;
 
@@ -477,6 +567,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
 export async function runBatchFromSearchList(tabId, portal) {
   state.abortBatch = false;
   clearFeedCards();
+  if (!checkQuotaBeforeRun()) return;
   state.batchAbortController = new AbortController();
   const signal = state.batchAbortController.signal;
   els.stopRunBtn.classList.remove('hidden');

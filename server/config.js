@@ -80,6 +80,8 @@ export function getRuntimeConfig() {
     port,
     appUrl,
     isProd,
+    enableAgentTrace: process.env.DEBUG_AGENT_TRACE === '1',
+    pgPoolMax: parsePositiveNumber(process.env.PG_POOL_MAX, 20),
     trustProxy: process.env.TRUST_PROXY === '1',
     allowedExtensionIds: parseCsvList(process.env.ALLOWED_EXTENSION_IDS),
     databaseUrl: process.env.DATABASE_URL || '',

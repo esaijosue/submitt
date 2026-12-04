@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at DESC);
+
 CREATE TABLE IF NOT EXISTS candidate_profiles (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   file_name TEXT NOT NULL DEFAULT '',
@@ -82,11 +84,16 @@ CREATE TABLE IF NOT EXISTS payments (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_payments_user_date ON payments(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payments_status_date ON payments(status, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS prepare_cache (
   cache_key TEXT PRIMARY KEY,
   result JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS idx_prepare_cache_created ON prepare_cache(created_at);
 
 CREATE TABLE IF NOT EXISTS telemetry_alerts (
   id TEXT PRIMARY KEY,
@@ -102,6 +109,8 @@ CREATE TABLE IF NOT EXISTS job_spec_cache (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_job_spec_cache_created ON job_spec_cache(created_at);
+
 CREATE TABLE IF NOT EXISTS credit_reservations (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -111,3 +120,4 @@ CREATE TABLE IF NOT EXISTS credit_reservations (
 );
 
 CREATE INDEX IF NOT EXISTS idx_credit_reservations_user ON credit_reservations(user_id, status);
+CREATE INDEX IF NOT EXISTS idx_credit_reservations_created ON credit_reservations(created_at);

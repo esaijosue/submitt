@@ -270,9 +270,10 @@ export async function createLocalJsonRepo(config) {
       await persist();
       return app;
     },
-    async listApplications(userId) {
+    async listApplications(userId, limit = 200) {
+      const safeLimit = Math.max(1, Math.min(500, Number(limit) || 200));
       const apps = (await load()).applications.filter((a) => a.userId === userId);
-      return [...apps].sort((a, b) => String(b.appliedAt || '').localeCompare(String(a.appliedAt || '')));
+      return [...apps].sort((a, b) => String(b.appliedAt || '').localeCompare(String(a.appliedAt || ''))).slice(0, safeLimit);
     },
     async updateApplicationStatus(id, userId, status) {
       const s = await load();

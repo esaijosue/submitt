@@ -553,7 +553,7 @@ try {
     normalizeOfferUrl('https://pe.computrabajo.com/trabajo-de-hse#top'),
     'https://pe.computrabajo.com/trabajo-de-hse'
   );
-  await req('/api/apply/log', {
+  const loggedSplit = await req('/api/apply/log', {
     method: 'POST',
     headers: { Authorization: `Bearer ${userToken}` },
     body: JSON.stringify({
@@ -562,9 +562,16 @@ try {
       jobTitle: 'Coordinador HSE',
       companyName: 'Alfa',
       matchScore: 95,
+      answers: [
+        { label: 'Pretensión salarial', value: '5000' },
+        { label: '', value: 'ignorar' },
+        null
+      ],
       status: 'applied'
     })
   });
+  assert.equal(loggedSplit.status, 201);
+  assert.deepEqual(loggedSplit.data.application.answers, [{ label: 'Pretensión salarial', value: '5000' }]);
   const secondSplitOffer = await req('/api/agent/step', {
     method: 'POST',
     headers: { Authorization: `Bearer ${userToken}` },

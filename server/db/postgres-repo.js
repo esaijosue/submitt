@@ -93,9 +93,10 @@ export async function createPostgresRepo(config) {
   const { Pool } = pg;
   const pool = new Pool({
     connectionString: config.databaseUrl,
-    max: 15,
+    max: config.pgPoolMax || 20,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000
+    connectionTimeoutMillis: 5000,
+    statement_timeout: 8000
   });
   pool.on('error', (err) => {
     console.error('[submitt:pg-pool]', err.message);
@@ -351,12 +352,14 @@ export async function createPostgresRepo(config) {
          ON CONFLICT (cache_key) DO UPDATE SET result = EXCLUDED.result, created_at = NOW()`,
         [key, JSON.stringify(result)]
       );
-      await pool.query(
-        `DELETE FROM prepare_cache WHERE cache_key IN (
-           SELECT cache_key FROM prepare_cache ORDER BY created_at DESC OFFSET $1
-         )`,
-        [MAX_PREPARE_CACHE_ENTRIES]
-      );
+      if (Math.random() < 0.02) {
+        await pool.query(
+          `DELETE FROM prepare_cache WHERE cache_key IN (
+             SELECT cache_key FROM prepare_cache ORDER BY created_at DESC OFFSET $1
+           )`,
+          [MAX_PREPARE_CACHE_ENTRIES]
+        );
+      }
     },
     async getJobSpecCache(urlHash) {
       const { rows } = await pool.query(`SELECT spec FROM job_spec_cache WHERE url_hash = $1`, [urlHash]);
@@ -368,12 +371,14 @@ export async function createPostgresRepo(config) {
          ON CONFLICT (url_hash) DO UPDATE SET spec = EXCLUDED.spec, created_at = NOW()`,
         [urlHash, JSON.stringify(spec)]
       );
-      await pool.query(
-        `DELETE FROM job_spec_cache WHERE url_hash IN (
-           SELECT url_hash FROM job_spec_cache ORDER BY created_at DESC OFFSET $1
-         )`,
-        [MAX_PREPARE_CACHE_ENTRIES]
-      );
+      if (Math.random() < 0.02) {
+        await pool.query(
+          `DELETE FROM job_spec_cache WHERE url_hash IN (
+             SELECT url_hash FROM job_spec_cache ORDER BY created_at DESC OFFSET $1
+           )`,
+          [MAX_PREPARE_CACHE_ENTRIES]
+        );
+      }
     },
     async createCreditReservation({ id, userId, jobUrl }) {
       const { rows } = await pool.query(
@@ -444,8 +449,12 @@ export async function createPostgresRepo(config) {
       );
       return mapApp(rows[0]);
     },
-    async listApplications(userId) {
-      const { rows } = await pool.query(`SELECT * FROM applications WHERE user_id = $1 ORDER BY applied_at DESC`, [userId]);
+    async listApplications(userId, limit = 200) {
+      const safeLimit = Math.max(1, Math.min(500, Number(limit) || 200));
+      const { rows } = await pool.query(
+        `SELECT * FROM applications WHERE user_id = $1 ORDER BY applied_at DESC LIMIT $2`,
+        [userId, safeLimit]
+      );
       return rows.map(mapApp);
     },
     async updateApplicationStatus(id, userId, status) {

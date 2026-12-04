@@ -145,7 +145,17 @@ export const SP_COPY = {
     agentPausedBody: 'Puedes editar o corregir en la página y pulsar Continuar.',
     agentSkipTitle: 'Oferta omitida',
     agentMaxStepsTitle: 'No se pudo completar',
-    agentMaxStepsBody: 'No hubo avance tras varios intentos en la página.'
+    agentMaxStepsBody: 'No hubo avance tras varios intentos en la página.',
+    dailyLimitReachedTitle: 'Límite diario alcanzado',
+    dailyLimitReachedBody: (today, limit) => `Ya enviaste ${today} de ${limit} postulaciones permitidas hoy.`,
+    noCreditsBody: 'Sin postulaciones disponibles. Recarga créditos en Mi Cuenta.',
+    answersSavedCount: (n) => `${n} ${n === 1 ? 'respuesta guardada' : 'respuestas guardadas'}`,
+    matchedSummary: (kws) => `Coincidencias: ${kws.join(', ')}`,
+    optionSelectedValue: 'Sí / Seleccionado'
+  },
+  prefs: {
+    learnedFactsTitle: 'Respuestas guardadas por el agente',
+    learnedFactDeleteTitle: 'Eliminar respuesta guardada'
   },
   batch: {
     filteredTitle: 'Cola filtrada',

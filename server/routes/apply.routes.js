@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { ALLOWED_APPLICATION_STATUSES, MESSAGES } from '../constants/messages.es.js';
 import { httpError } from '../http/errors.js';
@@ -361,7 +361,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
       payload.updatedPreferences = profileEntry.preferences;
     }
 
-    try {
+    if (!config.isProd && config.enableAgentTrace) {
       const tracePath = path.join(config.dataDir, 'agent-trace.jsonl');
       const line = JSON.stringify({
         ts: new Date().toISOString(),
@@ -376,9 +376,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
         thought: payload.result?.thought,
         actions: payload.result?.actions
       }) + '\n';
-      fs.appendFileSync(tracePath, line);
-    } catch {
-      // Traza diagnóstica no bloqueante
+      fsp.appendFile(tracePath, line).catch(() => {});
     }
 
     sendJson(req, res, 200, payload, config);
@@ -406,7 +404,16 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
       jobTitle: String(body.jobTitle || MESSAGES.apply.untitledJob).slice(0, 200),
       companyName: String(body.companyName || '').slice(0, 160),
       matchScore,
-      answers: Array.isArray(body.answers) ? body.answers.slice(0, 80) : [],
+      answers: Array.isArray(body.answers)
+        ? body.answers
+            .filter((a) => a && typeof a === 'object')
+            .slice(0, 80)
+            .map((a) => ({
+              label: String(a.label || '').trim().slice(0, 180),
+              value: String(a.value ?? '').trim().slice(0, 500)
+            }))
+            .filter((a) => a.label && a.value)
+        : [],
       status,
       usage: sanitizeUsage(body.usage),
       appliedAt: new Date().toISOString()

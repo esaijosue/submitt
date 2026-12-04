@@ -870,3 +870,45 @@ textarea:focus {
 .offline-desc {
   margin: 0 0 16px;
 }
+
+.learned-facts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.learned-fact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text);
+}
+
+.learned-fact-text {
+  min-width: 0;
+  word-break: break-word;
+  line-height: 1.35;
+}
+
+.learned-fact-del {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.learned-fact-del:hover {
+  color: var(--text);
+  background: var(--border);
+}
