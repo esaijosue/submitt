@@ -29,33 +29,33 @@ export function defaultPlans() {
   return [
     {
       id: 'free',
-      name: 'Prueba gratuita',
+      name: 'Gratis',
       pricePen: 0,
       priceUsd: 0,
-      credits: 5,
-      dailyLimit: 5,
+      credits: 3,
+      dailyLimit: 3,
       billingType: 'one_time',
-      description: '5 postulaciones asistidas para probar con tu CV real.'
+      description: 'Para probar con tu CV.'
     },
     {
       id: 'pack_30',
-      name: 'Pack 30 postulaciones',
-      pricePen: 15,
-      priceUsd: 4,
+      name: 'Pack 30',
+      pricePen: 19,
+      priceUsd: 5,
       credits: 30,
-      dailyLimit: 20,
+      dailyLimit: 15,
       billingType: 'one_time',
-      description: 'Pago único por Yape o tarjeta vía Mercado Pago. No caducan.'
+      description: 'Para postular a tu ritmo.'
     },
     {
       id: 'pro_150',
-      name: 'Plan Activo (150/mes)',
-      pricePen: 35,
-      priceUsd: 9.5,
-      credits: 150,
+      name: 'Plan Activo',
+      pricePen: 39,
+      priceUsd: 10.4,
+      credits: 120,
       dailyLimit: 30,
       billingType: 'monthly',
-      description: 'Ideal si postulas a diario en Computrabajo y Bumeran.'
+      description: 'Para búsqueda diaria.'
     }
   ];
 }

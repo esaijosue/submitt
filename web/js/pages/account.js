@@ -25,18 +25,22 @@ import { createDirectCheckoutController } from '../checkout.js';
 function renderPlansHtml(plans) {
   return plans
     .filter((pl) => pl.pricePen > 0)
-    .map((pl) => `
+    .map((pl) => {
+      const meta = WEB_COPY.landing.pricing.accountPlanMeta(pl.credits, pl.dailyLimit, pl.billingType);
+      const priceLabel = WEB_COPY.landing.pricing.accountPlanPrice(pl.pricePen, pl.billingType);
+      return `
       <div class="panel mb-0 plan-card" data-plan-card="${escapeHtml(pl.id)}">
         <div class="row between mb-xs">
           <strong>${escapeHtml(pl.name)}</strong>
-          <span class="pill pill-accent">${WEB_COPY.common.currencyPrefix}${pl.pricePen}</span>
+          <span class="pill pill-accent">${escapeHtml(priceLabel)}</span>
         </div>
-        <p class="muted small plan-desc">${escapeHtml(pl.description)}</p>
+        <p class="muted small plan-desc">${escapeHtml(meta)}</p>
         <button type="button" class="btn btn-secondary btn-sm buy-plan-btn" data-plan="${escapeHtml(pl.id)}">
           ${WEB_COPY.billing.payButton}
         </button>
       </div>
-    `)
+    `;
+    })
     .join('');
 }
 

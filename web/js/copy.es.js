@@ -61,7 +61,7 @@ export const WEB_COPY = {
     firstAppPending: 'Sin envíos'
   },
   billing: {
-    payButton: 'Elegir plan',
+    payButton: 'Comprar',
     selectedButton: 'Seleccionado',
     payLabel: 'Pagar',
     yapeInvalidPhone: 'Ingresa tu celular de 9 dígitos.',
@@ -93,19 +93,19 @@ export const WEB_COPY = {
     ctaAccount: 'Mi cuenta',
     previewModes: {
       single: {
-        heading: 'Revisa cada pregunta antes de enviar',
-        summary: 'Abre una vacante en Computrabajo o Bumeran. Submitt lee la página, completa los campos con tu CV y frena si falta algún dato.',
-        browserUrl: 'computrabajo.com/ofertas/analista-comercial',
-        portalTag: 'Computrabajo',
-        portalTitle: 'Analista Comercial',
-        portalMeta: 'Modalidad híbrida · Jornada completa',
+        heading: 'Frena si falta algún dato',
+        summary: 'Abre una vacante y lanza el panel lateral. Completa los campos con tu CV y se detiene a preguntarte si aparece un requisito nuevo.',
+        browserUrl: 'bumeran.com.pe/empleos/analista-operaciones.html',
+        portalTag: 'Bumeran',
+        portalTitle: 'Analista de Operaciones',
+        portalMeta: 'Lince · Presencial',
         matchBadge: '88% afinidad',
-        stepState: '2 respuestas listas',
-        row1Label: 'Pretensión salarial',
-        row1Value: 'S/ 3,500',
-        row2Label: 'Disponibilidad e idiomas',
-        row2Value: 'Inmediata · Inglés intermedio',
-        footerNote: 'Puedes editar cualquier campo antes del envío.',
+        stepState: 'Listo para revisar',
+        row1Label: 'Conocimiento en SAP',
+        row1Value: 'Nivel intermedio (extraído del CV)',
+        row2Label: 'Disponibilidad',
+        row2Value: 'Inmediata',
+        footerNote: 'Puedes editar cualquier campo en la pestaña antes de enviar.',
         ctaLabel: 'Postular'
       },
       batch: {
@@ -160,14 +160,23 @@ export const WEB_COPY = {
     pricing: {
       recommendedTag: 'Recomendado',
       creditsLabel: (n) => `${n} postulaciones`,
-      dailyLimitLabel: (n) => `Hasta ${n} al día`,
-      freeCta: 'Empezar gratis',
-      paidCta: 'Elegir plan',
+      dailyLimitLabel: (n) => `Hasta ${n} por día`,
+      freeCta: 'Empezar',
+      paidCta: 'Comprar',
+      accountFreeCta: 'Ir al panel',
       accountCta: 'Comprar',
       priceFree: 'S/ 0',
       pricePen: (n) => `S/ ${n}`,
-      billingOnce: 'Pago único',
-      billingMonthly: 'Mensual'
+      billingOnceCycle: '/ pago único',
+      billingMonthlyCycle: '/ mes',
+      noExpiryNote: 'No caducan',
+      monthlyValidityNote: 'Vigencia de 30 días',
+      accountPlanPrice: (pricePen, billingType) =>
+        billingType === 'monthly' ? `S/ ${pricePen} / mes` : `S/ ${pricePen}`,
+      accountPlanMeta: (credits, dailyLimit, billingType) =>
+        billingType === 'monthly'
+          ? `${credits} postulaciones · máx. ${dailyLimit}/día · 30 días`
+          : `${credits} postulaciones · máx. ${dailyLimit}/día · no caducan`
     },
     contact: {
       missingFields: 'Completa tu correo, asunto y mensaje antes de enviar.',

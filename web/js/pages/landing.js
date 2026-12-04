@@ -34,11 +34,18 @@ function renderPricingCards(plans, isLoggedIn) {
     .map((plan) => {
       const isFree = Number(plan.pricePen || 0) <= 0;
       const isFeatured = plan.id === 'pro_150';
-      const billingText = isFree
-        ? `${copy.creditsLabel(plan.credits)} · ${copy.dailyLimitLabel(plan.dailyLimit)}`
-        : `${copy.creditsLabel(plan.credits)} · ${plan.billingType === 'monthly' ? copy.billingMonthly : copy.billingOnce} · ${copy.dailyLimitLabel(plan.dailyLimit)}`;
+      const cycleText = isFree
+        ? ''
+        : (plan.billingType === 'monthly' ? copy.billingMonthlyCycle : copy.billingOnceCycle);
+      const specs = [
+        copy.creditsLabel(plan.credits),
+        copy.dailyLimitLabel(plan.dailyLimit)
+      ];
+      if (!isFree) {
+        specs.push(plan.billingType === 'monthly' ? copy.monthlyValidityNote : copy.noExpiryNote);
+      }
       const ctaHref = isLoggedIn ? (isFree ? ROUTES.account : `${ROUTES.account}?tab=billing`) : `${ROUTES.login}?mode=register`;
-      const ctaLabel = isLoggedIn ? (isFree ? copy.accountFreeCta || WEB_COPY.landing.navAccount : copy.accountCta) : (isFree ? copy.freeCta : copy.paidCta);
+      const ctaLabel = isLoggedIn ? (isFree ? copy.accountFreeCta : copy.accountCta) : (isFree ? copy.freeCta : copy.paidCta);
 
       return `
         <article class="l-plan-card ${isFeatured ? 'featured' : ''}">
@@ -46,9 +53,14 @@ function renderPricingCards(plans, isLoggedIn) {
             <h3 class="l-plan-name">${escapeHtml(plan.name)}</h3>
             ${isFeatured ? `<span class="pill pill-accent">${escapeHtml(copy.recommendedTag)}</span>` : ''}
           </div>
-          <div class="l-plan-price">${escapeHtml(isFree ? copy.priceFree : copy.pricePen(plan.pricePen))}</div>
-          <p class="l-plan-sub">${escapeHtml(billingText)}</p>
+          <div class="l-plan-price-row">
+            <span class="l-plan-price">${escapeHtml(isFree ? copy.priceFree : copy.pricePen(plan.pricePen))}</span>
+            ${cycleText ? `<span class="l-plan-cycle">${escapeHtml(cycleText)}</span>` : ''}
+          </div>
           <p class="l-plan-desc">${escapeHtml(plan.description)}</p>
+          <ul class="l-plan-specs">
+            ${specs.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}
+          </ul>
           <a href="${escapeHtml(ctaHref)}" class="btn ${isFeatured ? 'btn-primary' : 'btn-secondary'} btn-full">${escapeHtml(ctaLabel)}</a>
         </article>
       `;

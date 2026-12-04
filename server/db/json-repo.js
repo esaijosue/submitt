@@ -101,7 +101,13 @@ export async function createLocalJsonRepo(config) {
       return s.settings.llm;
     },
     async getPlans() {
-      return (await load()).plans;
+      const s = await load();
+      const freshPlans = defaultPlans();
+      if (JSON.stringify(s.plans) !== JSON.stringify(freshPlans)) {
+        s.plans = freshPlans;
+        await persist();
+      }
+      return s.plans;
     },
     async getPortalConfigs() {
       const s = await load();

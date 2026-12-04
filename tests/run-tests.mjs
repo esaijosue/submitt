@@ -220,8 +220,8 @@ try {
   });
   assert.equal(reg.status, 201);
   assert.equal(reg.data.user.role, 'user');
-  assert.equal(reg.data.user.creditsBalance, 5);
-  assert.equal(reg.data.user.dailyLimit, 5);
+  assert.equal(reg.data.user.creditsBalance, 3);
+  assert.equal(reg.data.user.dailyLimit, 3);
   const userToken = reg.data.token;
 
   // Usuario normal no puede acceder a /api/admin/*
@@ -305,7 +305,7 @@ try {
     })
   });
   assert.equal(prep.status, 200);
-  assert.equal(prep.data.creditsBalance, 4);
+  assert.equal(prep.data.creditsBalance, 2);
   assert.ok(prep.data.result.matchScore >= 60);
   assert.ok(Array.isArray(prep.data.result.matchedKeywords));
   assert.ok(prep.data.result.matchedKeywords.length >= 1);
@@ -367,7 +367,7 @@ try {
     })
   });
   assert.equal(prepFail.status, 200);
-  assert.equal(prepFail.data.creditsBalance, 3);
+  assert.equal(prepFail.data.creditsBalance, 1);
 
   // Paso 2 del mismo aviso (flujo conversacional) no debe cobrar segundo crédito
   const prepStep2 = await req('/api/apply/prepare', {
@@ -386,7 +386,7 @@ try {
     })
   });
   assert.equal(prepStep2.status, 200);
-  assert.equal(prepStep2.data.creditsBalance, 3);
+  assert.equal(prepStep2.data.creditsBalance, 1);
   assert.equal(prepStep2.data.reservationId, prepFail.data.reservationId);
 
   const refundOk = await req('/api/apply/refund', {
@@ -400,7 +400,7 @@ try {
     })
   });
   assert.equal(refundOk.status, 200);
-  assert.equal(refundOk.data.creditsBalance, 4);
+  assert.equal(refundOk.data.creditsBalance, 2);
 
   const refundDouble = await req('/api/apply/refund', {
     method: 'POST',
@@ -463,8 +463,8 @@ try {
   const meAfter = await req('/api/auth/me', {
     headers: { Authorization: `Bearer ${userToken}` }
   });
-  assert.equal(meAfter.data.user.creditsBalance, 34);
-  assert.equal(meAfter.data.user.dailyLimit, 20);
+  assert.equal(meAfter.data.user.creditsBalance, 32);
+  assert.equal(meAfter.data.user.dailyLimit, 15);
 
   // Normalización estricta de Visión Set-of-Mark (filtra índices inválidos y limpia dígitos numéricos)
   const normVis = normalizeVisionResult(
@@ -701,7 +701,7 @@ try {
     headers: { Authorization: `Bearer ${adminToken}` }
   });
   assert.equal(overview.status, 200);
-  assert.equal(overview.data.metrics.revenuePen, 15);
+  assert.equal(overview.data.metrics.revenuePen, 19);
 
   // Páginas públicas con URLs limpias (sin .html) y compatibilidad retroactiva
   for (const pagePath of ['/', '/login', '/cuenta', '/admin', '/privacidad', '/terminos', '/cookies', '/contacto', '/login.html']) {

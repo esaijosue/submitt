@@ -727,6 +727,12 @@
   font-weight: 600;
 }
 
+.l-plan-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
 .l-plan-price {
   font-family: var(--serif);
   font-size: 36px;
@@ -735,18 +741,34 @@
   font-variant-numeric: tabular-nums;
 }
 
-.l-plan-sub {
-  margin: 0;
-  font-size: 12.5px;
+.l-plan-cycle {
+  font-size: 13px;
   color: var(--muted);
 }
 
 .l-plan-desc {
-  margin: 2px 0 8px;
+  margin: 0;
   font-size: 13.5px;
-  line-height: 1.5;
+  line-height: 1.45;
   color: var(--muted);
+}
+
+.l-plan-specs {
+  list-style: none;
+  margin: 6px 0 12px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--text);
   flex: 1;
+}
+
+.l-plan-specs li::before {
+  content: "✓ ";
+  color: var(--accent);
 }
 
 /* ---- FAQ ---- */

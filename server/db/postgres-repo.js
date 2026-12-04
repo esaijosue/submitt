@@ -119,7 +119,15 @@ export async function createPostgresRepo(config) {
     ...defaultPlans().map((p) =>
       pool.query(
         `INSERT INTO plans (id, name, price_pen, price_usd, credits, daily_limit, billing_type, description)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (id) DO UPDATE SET
+           name = EXCLUDED.name,
+           price_pen = EXCLUDED.price_pen,
+           price_usd = EXCLUDED.price_usd,
+           credits = EXCLUDED.credits,
+           daily_limit = EXCLUDED.daily_limit,
+           billing_type = EXCLUDED.billing_type,
+           description = EXCLUDED.description`,
         [p.id, p.name, p.pricePen, p.priceUsd, p.credits, p.dailyLimit, p.billingType, p.description]
       )
     ),
