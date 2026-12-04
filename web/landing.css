@@ -603,6 +603,12 @@
   color: var(--muted);
 }
 
+.l-footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
 .l-auth-main {
   min-height: calc(100vh - 196px);
   display: flex;

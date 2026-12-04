@@ -1,5 +1,5 @@
 import { ENDPOINTS, ROUTES } from '../config.js';
-import { WEB_COPY } from '../copy.es.js?v=3';
+import { WEB_COPY } from '../copy.es.js?v=4';
 import { apiFetch, getToken } from '../api.js';
 import { escapeHtml } from '../dom.js';
 
