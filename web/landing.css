@@ -123,6 +123,10 @@
   color: var(--text);
 }
 
+.l-h1-accent {
+  color: var(--accent);
+}
+
 .l-hero-lead {
   margin: 0 0 26px;
   font-size: 16.5px;
@@ -147,8 +151,19 @@
 
 .l-hero-note {
   margin: 14px 0 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--muted);
+}
+
+.l-hero-note a {
+  color: var(--text);
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.l-hero-note a:hover {
+  color: var(--accent);
 }
 
 .l-portals-inline {

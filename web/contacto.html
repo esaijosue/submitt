@@ -1,20 +1,25 @@
 <!doctype html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Contacto | Submitt</title>
-  <meta name="description" content="Soporte y consultas sobre Submitt, la extensión Chrome para postular en Computrabajo y Bumeran." />
+  <meta name="description"
+    content="Soporte y consultas sobre Submitt, la extensión Chrome para postular en Computrabajo y Bumeran." />
   <link rel="canonical" href="https://submittcv.com/contacto" />
   <meta property="og:title" content="Contacto | Submitt" />
-  <meta property="og:description" content="Soporte y consultas sobre Submitt, la extensión Chrome para postular en Computrabajo y Bumeran." />
+  <meta property="og:description"
+    content="Soporte y consultas sobre Submitt, la extensión Chrome para postular en Computrabajo y Bumeran." />
   <meta property="og:image" content="https://submittcv.com/public/og-submitt.png" />
   <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
-  <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2"
+    crossorigin />
   <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="landing.css" />
 </head>
+
 <body class="landing-body" data-page="contact">
   <header class="l-header">
     <div class="l-wrap l-header-inner">
@@ -33,17 +38,28 @@
 
       <div class="l-header-actions">
         <button type="button" id="authThemeBtn" class="l-theme-btn" aria-label="Apariencia" title="Apariencia">
-          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
         </button>
         <div id="authThemePopover" class="popover-floating hidden" data-theme-switcher>
-          <button type="button" class="theme-menu-item" data-theme-val="light"><span class="row gap-sm"><span>Claro</span></span><span class="check-dot"></span></button>
-          <button type="button" class="theme-menu-item" data-theme-val="system"><span class="row gap-sm"><span>Sistema</span></span><span class="check-dot"></span></button>
-          <button type="button" class="theme-menu-item" data-theme-val="dark"><span class="row gap-sm"><span>Oscuro</span></span><span class="check-dot"></span></button>
+          <button type="button" class="theme-menu-item" data-theme-val="light"><span
+              class="row gap-sm"><span>Claro</span></span><span class="check-dot"></span></button>
+          <button type="button" class="theme-menu-item" data-theme-val="system"><span
+              class="row gap-sm"><span>Sistema</span></span><span class="check-dot"></span></button>
+          <button type="button" class="theme-menu-item" data-theme-val="dark"><span
+              class="row gap-sm"><span>Oscuro</span></span><span class="check-dot"></span></button>
         </div>
         <a id="navAuthLink" href="/login" class="btn btn-ghost btn-sm">Entrar</a>
         <a href="/login?mode=register" class="btn btn-primary btn-sm">Probar gratis</a>
         <button type="button" id="mobileNavBtn" class="l-mobile-toggle" aria-label="Menú" aria-expanded="false">
-          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
         </button>
       </div>
     </div>
@@ -52,7 +68,7 @@
   <main class="l-doc-wrap">
     <article class="l-doc-card">
       <h1>Contacto</h1>
-      <p class="l-doc-updated">Consultas sobre planes, pagos por Yape o fallos en algún portal.</p>
+      <p class="l-doc-updated">Consultas sobre planes, pagos o fallos en algún portal.</p>
 
       <form id="contactForm" class="stack">
         <label class="field">
@@ -61,7 +77,8 @@
         </label>
         <label class="field">
           <span>Asunto</span>
-          <input type="text" id="contactSubject" placeholder="Ej. Consulta sobre Pack 30 o soporte en portal" required />
+          <input type="text" id="contactSubject" placeholder="Ej. Consulta sobre Starter o soporte en portal"
+            required />
         </label>
         <label class="field">
           <span>Mensaje</span>
@@ -72,7 +89,8 @@
 
       <p id="contactStatus" class="notice hidden mt-sm"></p>
 
-      <p class="small muted mt-sm">Soporte directo: <a href="mailto:hola@submittcv.com"><strong>hola@submittcv.com</strong></a></p>
+      <p class="small muted mt-sm">Soporte directo: <a
+          href="mailto:hola@submittcv.com"><strong>hola@submittcv.com</strong></a></p>
     </article>
   </main>
 
@@ -105,4 +123,5 @@
 
   <script type="module" src="app.js"></script>
 </body>
+
 </html>

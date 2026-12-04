@@ -73,15 +73,15 @@ Comparativa directa con el usuario promedio (4 pasos/postulación) y el usuario 
 
 | Plan | Créditos / Límite diario | Precio | Neto tras MP | Costo LLM (`2.5-flash`, 4–8 pasos) | Margen neto (`2.5-flash`) | Margen neto (`3.5-flash`, 4 pasos) |
 |---|---|---:|---:|---:|---:|---:|
-| **Prueba gratis** | **3 envíos** (3/día) | **S/ 0** | S/ 0.00 | S/ 0.09 – S/ 0.18 | -S/ 0.09 a -S/ 0.18 | -S/ 0.40 |
-| **Pack 30** (pago único) | **30 envíos** (15/día) | **S/ 19** (`S/ 0.63/envío`) | S/ 17.04 | S/ 0.92 – S/ 1.84 | **+S/ 15.20 a +S/ 16.12 (85%)** | **+S/ 13.06 (69%)** |
-| **Plan Activo** (30 días) | **120 envíos** (30/día) | **S/ 39** (`S/ 0.32/envío`) | S/ 36.21 | S/ 3.69 – S/ 7.38 | **+S/ 28.83 a +S/ 32.52 (83%)** | **+S/ 20.28 (52%)** |
+| **Free** | **3 envíos** (3/día) | **S/ 0** | S/ 0.00 | S/ 0.09 – S/ 0.18 | -S/ 0.09 a -S/ 0.18 | -S/ 0.40 |
+| **Starter** (pago único) | **30 envíos** (15/día) | **S/ 19** (`S/ 0.63/envío`) | S/ 17.04 | S/ 0.92 – S/ 1.84 | **+S/ 15.20 a +S/ 16.12 (85%)** | **+S/ 13.06 (69%)** |
+| **Pro** (30 días) | **120 envíos** (30/día) | **S/ 39** (`S/ 0.32/envío`) | S/ 36.21 | S/ 3.69 – S/ 7.38 | **+S/ 28.83 a +S/ 32.52 (83%)** | **+S/ 20.28 (52%)** |
 
 ### Punto de equilibrio (Break-even)
-1. **Cobertura de free-tier:** 1 sola venta del **Pack 30 (S/ 19)** en `gemini-2.5-flash` paga el costo completo de **~170 cuentas gratis nuevas** (o **~32 cuentas gratis** si corre en `gemini-3.5-flash`).
+1. **Cobertura de free-tier:** 1 sola venta de **Starter (S/ 19)** en `gemini-2.5-flash` paga el costo completo de **~170 cuentas gratis nuevas** (o **~32 cuentas gratis** si corre en `gemini-3.5-flash`).
 2. **Cobertura del VPS (~S/ 45/mes):**
-   - **3 ventas de Pack 30** (`3 × S/ 16.12 = S/ 48.36`), o
-   - **2 ventas de Plan Activo** (`2 × S/ 32.52 = S/ 65.04`).
+   - **3 ventas de Starter** (`3 × S/ 16.12 = S/ 48.36`), o
+   - **2 ventas de Pro** (`2 × S/ 32.52 = S/ 65.04`).
    - A partir de la **3.ª venta del mes**, todo margen operativo pasa a utilidad neta.
 
 ---

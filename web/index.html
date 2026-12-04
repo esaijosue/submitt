@@ -1,28 +1,33 @@
 <!doctype html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google-site-verification" content="lmP1NtEmEEwMEUGg1lYhOHdlUQzDoJLtl6M4lGx2HTI" />
   <title>Submitt | Postula en Computrabajo y Bumeran con tu CV</title>
-  <meta name="description" content="Extensión de Chrome para postular en Computrabajo y Bumeran con tu CV en PDF. Filtra por sueldo, responde preguntas y conserva el control." />
+  <meta name="description"
+    content="Extensión de Chrome para postular en Computrabajo y Bumeran con tu CV en PDF. Filtra por sueldo, responde preguntas y conserva el control." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://submittcv.com/" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_LA" />
   <meta property="og:site_name" content="Submitt" />
   <meta property="og:title" content="Submitt | Postula en Computrabajo y Bumeran con tu CV" />
-  <meta property="og:description" content="Filtra vacantes por tu sueldo mínimo y completa formularios en Computrabajo y Bumeran con tu CV en PDF." />
+  <meta property="og:description"
+    content="Filtra vacantes por tu sueldo mínimo y completa formularios en Computrabajo y Bumeran con tu CV en PDF." />
   <meta property="og:url" content="https://submittcv.com/" />
   <meta property="og:image" content="https://submittcv.com/public/og-submitt.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Submitt | Postula en Computrabajo y Bumeran" />
-  <meta name="twitter:description" content="Extensión Chrome para filtrar vacantes por salario y responder formularios en Computrabajo y Bumeran usando tu CV en PDF." />
+  <meta name="twitter:description"
+    content="Extensión Chrome para filtrar vacantes por salario y responder formularios en Computrabajo y Bumeran usando tu CV en PDF." />
   <meta name="twitter:image" content="https://submittcv.com/public/og-submitt.png" />
   <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
-  <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2"
+    crossorigin />
   <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="landing.css" />
@@ -65,19 +70,19 @@
           "offers": [
             {
               "@type": "Offer",
-              "name": "Gratis",
+              "name": "Free",
               "price": "0",
               "priceCurrency": "PEN"
             },
             {
               "@type": "Offer",
-              "name": "Pack 30",
+              "name": "Starter",
               "price": "19",
               "priceCurrency": "PEN"
             },
             {
               "@type": "Offer",
-              "name": "Plan Activo",
+              "name": "Pro",
               "price": "39",
               "priceCurrency": "PEN"
             }
@@ -87,6 +92,7 @@
     }
   </script>
 </head>
+
 <body class="landing-body" data-page="landing">
   <header class="l-header">
     <div class="l-wrap l-header-inner">
@@ -105,7 +111,11 @@
 
       <div class="l-header-actions">
         <button type="button" id="authThemeBtn" class="l-theme-btn" aria-label="Apariencia" title="Apariencia">
-          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
         </button>
         <div id="authThemePopover" class="popover-floating hidden" data-theme-switcher>
           <button type="button" class="theme-menu-item" data-theme-val="light">
@@ -125,7 +135,11 @@
         <a id="navAuthLink" href="/login" class="btn btn-ghost btn-sm">Entrar</a>
         <a href="/login?mode=register" class="btn btn-primary btn-sm" data-logged-cta>Probar gratis</a>
         <button type="button" id="mobileNavBtn" class="l-mobile-toggle" aria-label="Menú" aria-expanded="false">
-          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
         </button>
       </div>
     </div>
@@ -136,15 +150,19 @@
     <section id="inicio" class="l-hero">
       <div class="l-wrap l-hero-split">
         <div class="l-hero-copy">
-          <h1 class="l-h1">Postula en Computrabajo y Bumeran sin llenar cada aviso a mano</h1>
+          <h1 class="l-h1">Postula en Computrabajo y Bumeran con IA, <span class="l-h1-accent">sin llenar cada
+              formulario a mano</span></h1>
           <p class="l-hero-lead">
-            Sube tu CV en PDF y fija tu sueldo mínimo. Submitt descarta ofertas fuera de rango y completa los formularios desde tu navegador.
+            Tu asistente lee tu CV, completa cada postulación en el portal y espera tu visto bueno antes de enviar.
           </p>
 
           <div class="l-hero-ctas">
-            <a href="/login?mode=register" class="btn btn-primary btn-lg" data-logged-cta>Empezar gratis</a>
-            <a href="#precios" class="btn btn-secondary btn-lg">Ver planes</a>
+            <a href="https://chromewebstore.google.com/detail/dcinjcbdnocoimebcfdcepoholcjblin" target="_blank"
+              rel="noreferrer" class="btn btn-primary btn-lg">Añadir a Chrome</a>
+            <a href="/login?mode=register" class="btn btn-secondary btn-lg" data-logged-cta>Crear cuenta</a>
           </div>
+          <p class="l-hero-note">Disponible desde el plan gratis. ¿Necesitas más envíos? <a href="#precios">Mejora tu
+              plan ahora</a></p>
 
           <div class="l-portals-inline">
             <span class="logo-pill"><img src="/public/logoct.svg" alt="Computrabajo" /></span>
@@ -200,22 +218,27 @@
     <section id="como-funciona" class="l-section l-section-surface">
       <div class="l-wrap">
         <div class="l-section-intro">
-          <h2 class="l-h2">Cómo funciona</h2>
-          <p class="l-sec-sub">Elige entre revisar oferta por oferta, recorrer una página completa o programar rondas en Chrome.</p>
+          <h2 class="l-h2">Una forma refrescante de buscar empleo </h2>
+          <p class="l-sec-sub">Postula a tu ritmo, de una oferta a la vez o en piloto automático 🚀</p>
         </div>
 
         <div id="heroModeTabs" class="l-mode-tabs" role="tablist" aria-label="Modos de Submitt">
-          <button type="button" role="tab" aria-selected="true" class="l-mode-tab active" data-preview-mode="single">1 aviso</button>
-          <button type="button" role="tab" aria-selected="false" class="l-mode-tab" data-preview-mode="batch">Por página</button>
-          <button type="button" role="tab" aria-selected="false" class="l-mode-tab" data-preview-mode="autopilot">Piloto</button>
-          <button type="button" role="tab" aria-selected="false" class="l-mode-tab" data-preview-mode="account">Mi cuenta</button>
+          <button type="button" role="tab" aria-selected="true" class="l-mode-tab active" data-preview-mode="single">1
+            aviso</button>
+          <button type="button" role="tab" aria-selected="false" class="l-mode-tab" data-preview-mode="batch">Por
+            página</button>
+          <button type="button" role="tab" aria-selected="false" class="l-mode-tab"
+            data-preview-mode="autopilot">Piloto</button>
+          <button type="button" role="tab" aria-selected="false" class="l-mode-tab" data-preview-mode="account">Mi
+            cuenta</button>
         </div>
 
         <div class="l-showcase-grid">
           <div class="l-showcase-copy">
             <h3 id="showcaseHeading" class="l-h3">Frena si falta algún dato</h3>
             <p id="showcaseSummary" class="l-showcase-text">
-              Abre una vacante y lanza el panel lateral. Completa los campos con tu CV y se detiene a preguntarte si aparece un requisito nuevo.
+              Abre una vacante y lanza el panel lateral. Completa los campos con tu CV y se detiene a preguntarte si
+              aparece un requisito nuevo.
             </p>
             <a href="/login?mode=register" class="l-inline-link" data-logged-cta>Probar ahora</a>
           </div>
@@ -253,7 +276,8 @@
                 </div>
                 <div class="l-sp-summary">
                   <div id="mockStepState" class="l-sp-state">Listo para revisar</div>
-                  <p id="mockFooterNote" class="l-sp-note">Puedes editar cualquier campo en la pestaña antes de enviar.</p>
+                  <p id="mockFooterNote" class="l-sp-note">Puedes editar cualquier campo en la pestaña antes de enviar.
+                  </p>
                 </div>
                 <span id="mockCtaLabel" class="btn btn-primary btn-full btn-sm">Postular</span>
               </aside>
@@ -302,7 +326,7 @@
         <div id="landingPlansGrid" class="l-plans-grid">
           <article class="l-plan-card">
             <div class="l-plan-head">
-              <h3 class="l-plan-name">Gratis</h3>
+              <h3 class="l-plan-name">Free</h3>
             </div>
             <div class="l-plan-price-row">
               <span class="l-plan-price">S/ 0</span>
@@ -317,7 +341,7 @@
 
           <article class="l-plan-card">
             <div class="l-plan-head">
-              <h3 class="l-plan-name">Pack 30</h3>
+              <h3 class="l-plan-name">Starter</h3>
             </div>
             <div class="l-plan-price-row">
               <span class="l-plan-price">S/ 19</span>
@@ -334,7 +358,7 @@
 
           <article class="l-plan-card featured">
             <div class="l-plan-head">
-              <h3 class="l-plan-name">Plan Activo</h3>
+              <h3 class="l-plan-name">Pro</h3>
               <span class="pill pill-accent">Recomendado</span>
             </div>
             <div class="l-plan-price-row">
@@ -364,12 +388,14 @@
         <div class="l-faq-list">
           <details class="l-faq-item">
             <summary>¿Funciona en todos los rubros y países?</summary>
-            <p>Sí. Aplica en cualquier área o puesto dentro de México, Colombia, Perú, Chile, Argentina, Ecuador y el resto de países de Computrabajo y Bumeran.</p>
+            <p>Sí. Aplica en cualquier área o puesto dentro de México, Colombia, Perú, Chile, Argentina, Ecuador y el
+              resto de países de Computrabajo y Bumeran.</p>
           </details>
 
           <details class="l-faq-item">
             <summary>¿Qué pasa si sale un CAPTCHA o la oferta ya cerró?</summary>
-            <p>Pausa el envío para que lo resuelvas en la pestaña. Si decides cancelar o el aviso cerró, el crédito vuelve solo a tu saldo.</p>
+            <p>Pausa el envío para que lo resuelvas en la pestaña. Si decides cancelar o el aviso cerró, el crédito
+              vuelve solo a tu saldo.</p>
           </details>
 
           <details class="l-faq-item">
@@ -427,4 +453,5 @@
 
   <script type="module" src="app.js"></script>
 </body>
+
 </html>

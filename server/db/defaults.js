@@ -29,7 +29,7 @@ export function defaultPlans() {
   return [
     {
       id: 'free',
-      name: 'Gratis',
+      name: 'Free',
       pricePen: 0,
       priceUsd: 0,
       credits: 3,
@@ -39,7 +39,7 @@ export function defaultPlans() {
     },
     {
       id: 'pack_30',
-      name: 'Pack 30',
+      name: 'Starter',
       pricePen: 19,
       priceUsd: 5,
       credits: 30,
@@ -49,7 +49,7 @@ export function defaultPlans() {
     },
     {
       id: 'pro_150',
-      name: 'Plan Activo',
+      name: 'Pro',
       pricePen: 39,
       priceUsd: 10.4,
       credits: 120,
