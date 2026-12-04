@@ -30,26 +30,21 @@ function renderPricingCards(plans, isLoggedIn) {
     .map((plan) => {
       const isFree = Number(plan.pricePen || 0) <= 0;
       const isFeatured = plan.id === 'pro_150';
-      const badgeText = isFeatured ? copy.recommendedTag : (isFree ? copy.freeBadge : '');
       const billingText = isFree
-        ? copy.dailyLimitLabel(plan.dailyLimit)
-        : `${plan.billingType === 'monthly' ? copy.billingMonthly : copy.billingOnce} · ${copy.dailyLimitLabel(plan.dailyLimit)}`;
-      const ctaHref = isLoggedIn ? `${ROUTES.account}#billing` : (isFree ? `${ROUTES.login}?mode=register` : `${ROUTES.login}?mode=register`);
+        ? `${copy.creditsLabel(plan.credits)} · ${copy.dailyLimitLabel(plan.dailyLimit)}`
+        : `${copy.creditsLabel(plan.credits)} · ${plan.billingType === 'monthly' ? copy.billingMonthly : copy.billingOnce} · ${copy.dailyLimitLabel(plan.dailyLimit)}`;
+      const ctaHref = isLoggedIn ? `${ROUTES.account}#billing` : `${ROUTES.login}?mode=register`;
       const ctaLabel = isLoggedIn ? copy.accountCta : (isFree ? copy.freeCta : copy.paidCta);
 
       return `
         <article class="l-plan-card ${isFeatured ? 'featured' : ''}">
           <div class="l-plan-head">
             <h3 class="l-plan-name">${escapeHtml(plan.name)}</h3>
-            ${badgeText ? `<span class="pill ${isFeatured ? 'pill-accent' : ''}">${escapeHtml(badgeText)}</span>` : ''}
+            ${isFeatured ? `<span class="pill pill-accent">${escapeHtml(copy.recommendedTag)}</span>` : ''}
           </div>
           <div class="l-plan-price">${escapeHtml(isFree ? copy.priceFree : copy.pricePen(plan.pricePen))}</div>
           <p class="l-plan-sub">${escapeHtml(billingText)}</p>
           <p class="l-plan-desc">${escapeHtml(plan.description)}</p>
-          <ul class="l-plan-list">
-            <li>${escapeHtml(copy.creditsLabel(plan.credits))}</li>
-            <li>${escapeHtml(copy.dailyLimitLabel(plan.dailyLimit))}</li>
-          </ul>
           <a href="${escapeHtml(ctaHref)}" class="btn ${isFeatured ? 'btn-primary' : 'btn-secondary'} btn-full">${escapeHtml(ctaLabel)}</a>
         </article>
       `;

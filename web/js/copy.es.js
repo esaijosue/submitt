@@ -68,58 +68,57 @@ export const WEB_COPY = {
       single: {
         portalTitle: 'Supervisor(a) SSOMA · San Isidro',
         portalMeta: 'Computrabajo · Planilla S/ 4,500',
-        matchBadge: '88% match',
-        stepState: 'Preguntas filtro completadas',
-        q1Label: '¿Cuál es tu pretensión salarial neta?',
+        matchBadge: '88%',
+        stepState: 'Preguntas listas',
+        q1Label: 'Pretensión salarial neta',
         q1Value: '4500',
-        q2Label: '¿Disponibilidad para iniciar?',
+        q2Label: 'Disponibilidad',
         q2Value: 'Inmediata',
-        footerNote: '2 respuestas guardadas · Listo para confirmar envío',
+        footerNote: 'Puedes revisar antes de enviar o mandarlo directo.',
         ctaLabel: 'Confirmar y enviar'
       },
       batch: {
-        portalTitle: 'Búsqueda: "HSE" en Lima',
-        portalMeta: '14 avisos visibles en esta página',
+        portalTitle: 'Búsqueda: HSE en Lima',
+        portalMeta: '14 avisos en pantalla',
         matchBadge: '9 aptos',
-        stepState: 'Evaluando 3 de 9 con pausa segura',
-        q1Label: 'Filtro salarial aplicado',
-        q1Value: 'Descartados 3 menores a S/ 3,500',
+        stepState: '3 de 9 · Pausa entre avisos',
+        q1Label: 'Filtro de sueldo',
+        q1Value: '3 descartados por pagar menos de S/ 3,500',
         q2Label: 'Palabras excluidas',
-        q2Value: 'Omitidos 2 puestos de practicante',
-        footerNote: 'Envía uno por uno solo los compatibles con tu CV',
-        ctaLabel: 'Postulando en lote...'
+        q2Value: '2 puestos de practicante omitidos',
+        footerNote: 'Abre solo las ofertas que pasan tus reglas.',
+        ctaLabel: 'Detener lote'
       },
       autopilot: {
         portalTitle: 'Piloto automático en PC',
-        portalMeta: '2 búsquedas filtradas activas',
+        portalMeta: '2 búsquedas filtradas',
         matchBadge: 'Cada 6 h',
-        stepState: 'Meta diaria: 10 postulaciones',
+        stepState: 'Meta diaria: 10 envíos',
         q1Label: 'Computrabajo · HSE Lima',
-        q1Value: 'URL con filtros guardada',
-        q2Label: 'Última ejecución programada',
-        q2Value: '7 enviadas · 2 omitidas por filtro',
-        footerNote: 'Se detiene y avisa al instante si aparece un CAPTCHA',
+        q1Value: 'URL filtrada guardada',
+        q2Label: 'Última ronda',
+        q2Value: '7 enviadas · 2 omitidas',
+        footerNote: 'Frena al instante si el portal pide CAPTCHA.',
         ctaLabel: 'Ejecutar ahora'
       }
     },
     pricing: {
-      recommendedTag: 'Más elegido',
-      freeBadge: 'Para probar',
+      recommendedTag: 'Recomendado',
       creditsLabel: (n) => `${n} postulaciones`,
-      dailyLimitLabel: (n) => `Hasta ${n} envíos al día`,
+      dailyLimitLabel: (n) => `Hasta ${n} al día`,
       freeCta: 'Empezar gratis',
       paidCta: 'Elegir plan',
       accountCta: 'Ir a mi cuenta',
       priceFree: 'S/ 0',
       pricePen: (n) => `S/ ${n}`,
-      billingOnce: 'Pago único · No caducan',
-      billingMonthly: 'Plan mensual'
+      billingOnce: 'Pago único',
+      billingMonthly: 'Mensual'
     },
     contact: {
       missingFields: 'Completa tu correo, asunto y mensaje antes de enviar.',
       mailSubject: (subject) => `[Submitt] ${subject}`,
       mailBody: (email, body) => `De: ${email}\n\n${body}`,
-      sentFallback: (mailHref) => `Tu cliente de correo se abrirá para enviar tu consulta, o escríbenos directo a ${mailHref}.`
+      sentFallback: (mailHref) => `Se abrirá tu correo para enviar el mensaje, o escríbenos directo a ${mailHref}.`
     }
   }
 };
