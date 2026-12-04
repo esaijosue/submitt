@@ -1,4 +1,4 @@
-import { ENDPOINTS, ROUTES } from '../config.js';
+import { ENDPOINTS, MSG_TYPES, ROUTES } from '../config.js';
 import { WEB_COPY } from '../copy.es.js?v=4';
 import { apiFetch, getToken } from '../api.js';
 import { escapeHtml } from '../dom.js';
@@ -52,20 +52,30 @@ function renderPricingCards(plans, isLoggedIn) {
     .join('');
 }
 
+function syncNavAuthLinks(isLoggedIn) {
+  if (!isLoggedIn) return;
+  [document.getElementById('navAuthLink'), document.getElementById('navMobileAuthLink')].forEach((el) => {
+    if (!el) return;
+    el.textContent = WEB_COPY.landing.navAccount;
+    el.href = ROUTES.account;
+  });
+}
+
 export function initLandingPage() {
-  const token = getToken();
-  const navAuthBtn = document.getElementById('navAuthLink');
-  const navMobileAuthBtn = document.getElementById('navMobileAuthLink');
-  if (token) {
-    if (navAuthBtn) {
-      navAuthBtn.textContent = WEB_COPY.landing.navAccount;
-      navAuthBtn.href = ROUTES.account;
+  let cachedPlans = null;
+  const syncAuthUi = () => {
+    const isLoggedIn = Boolean(getToken());
+    syncNavAuthLinks(isLoggedIn);
+    if (cachedPlans) renderPricingCards(cachedPlans, isLoggedIn);
+  };
+
+  syncAuthUi();
+
+  window.addEventListener('message', (event) => {
+    if (event.source === window && event.data?.type === MSG_TYPES.webRefresh) {
+      syncAuthUi();
     }
-    if (navMobileAuthBtn) {
-      navMobileAuthBtn.textContent = WEB_COPY.landing.navAccount;
-      navMobileAuthBtn.href = ROUTES.account;
-    }
-  }
+  });
 
   const tabsWrap = document.getElementById('heroModeTabs');
   if (tabsWrap) {
@@ -81,7 +91,10 @@ export function initLandingPage() {
   }
 
   apiFetch(ENDPOINTS.billingPlans)
-    .then((res) => renderPricingCards(res?.plans || [], Boolean(token)))
+    .then((res) => {
+      cachedPlans = res?.plans || [];
+      renderPricingCards(cachedPlans, Boolean(getToken()));
+    })
     .catch(() => {
       // Mantiene las tarjetas estáticas de respaldo si el API no responde
     });

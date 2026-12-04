@@ -143,7 +143,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   font-size: 12.5px;
   color: var(--muted);
 }
@@ -152,7 +152,6 @@
   height: 15px;
   width: auto;
   display: block;
-  opacity: 0.85;
 }
 
 /* ---- CHROME + SIDEPANEL BROWSER FRAME ---- */

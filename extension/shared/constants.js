@@ -20,7 +20,11 @@ export const WEB_ROUTES = {
   home: '/',
   index: '/index.html',
   login: '/login',
+  loginAlt: '/login.html',
   account: '/cuenta',
+  accountAlt: '/account.html',
+  admin: '/admin',
+  adminAlt: '/admin.html',
   extAuthQuery: 'ext_auth=1',
   accountPdfViewQuery: 'tab=profile&view=pdf'
 };

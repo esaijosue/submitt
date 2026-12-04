@@ -78,6 +78,7 @@ export async function serveStaticAsset(req, res, pathname, mounts, config) {
 
   const ext = path.extname(resolvedPath);
   const isCodeOrDoc = ext === '.html' || ext === '.css' || ext === '.js' || ext === '.mjs';
+  const isFont = ext === '.woff2' || ext === '.woff';
   const etag = `W/"${stat.size}-${Math.trunc(stat.mtimeMs)}"`;
 
   if (config?.isProd && req.headers['if-none-match'] === etag) {
@@ -88,7 +89,9 @@ export async function serveStaticAsset(req, res, pathname, mounts, config) {
 
   const cacheControl = !config?.isProd
     ? 'no-store'
-    : (isCodeOrDoc ? 'no-cache' : 'public, max-age=86400');
+    : (isCodeOrDoc
+      ? 'no-cache'
+      : (isFont ? 'public, max-age=31536000, immutable' : 'public, max-age=86400'));
 
   res.writeHead(200, {
     'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',

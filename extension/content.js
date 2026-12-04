@@ -143,10 +143,18 @@
         const extToken = res[STORAGE_KEYS.authToken];
         if (extToken && !webToken) {
           window.localStorage.setItem(WEB_STORAGE_KEYS.token, extToken);
-          if (window.location.pathname === WEB_ROUTES.login || window.location.pathname === '/login.html') {
+          const { pathname } = window.location;
+          if (pathname === WEB_ROUTES.login || pathname === WEB_ROUTES.loginAlt) {
             window.location.href = WEB_ROUTES.account;
-          } else {
+          } else if (
+            pathname === WEB_ROUTES.account ||
+            pathname === WEB_ROUTES.accountAlt ||
+            pathname === WEB_ROUTES.admin ||
+            pathname === WEB_ROUTES.adminAlt
+          ) {
             window.location.reload();
+          } else {
+            window.postMessage({ type: BRIDGE_EVENTS.webRefresh }, window.location.origin);
           }
           return;
         }
