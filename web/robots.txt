@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /cuenta
+Disallow: /admin
+Disallow: /account.html
+Disallow: /admin.html
+
+Sitemap: https://submittcv.com/sitemap.xml

@@ -7,6 +7,7 @@ import {
 } from '../config.js';
 import { WEB_COPY } from '../copy.es.js';
 import { ApiError, apiFetch, clearToken, getToken } from '../api.js';
+import { trackEvent } from '../analytics.js?v=4';
 import {
   escapeHtml,
   formatDatePe,
@@ -155,6 +156,7 @@ export function initAccountPage() {
           method: 'POST',
           body: JSON.stringify({ planId: btn.dataset.plan, method: 'mercadopago' })
         });
+        trackEvent('checkout_clicked', { plan_id: btn.dataset.plan });
         if (out.checkoutUrl) {
           window.location.href = out.checkoutUrl;
           return;
@@ -243,6 +245,7 @@ export function initAccountPage() {
         method: 'POST',
         body: JSON.stringify({ fileName: file.name, pdfBase64 })
       });
+      trackEvent('cv_upload');
       setWebCvUploadUI(false, WEB_COPY.cv.uploadedNotice(file.name), 'ok');
       window.postMessage({ type: MSG_TYPES.profileUpdated }, window.location.origin);
       await refreshAccountData();

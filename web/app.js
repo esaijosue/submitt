@@ -1,5 +1,6 @@
 import { ROUTES } from './js/config.js?v=4';
 import { clearToken } from './js/api.js?v=4';
+import { initAnalytics } from './js/analytics.js?v=4';
 import { initThemeSwitcher } from './js/theme.js?v=4';
 import { initSidebarCollapse, initTabs } from './js/sidebar.js?v=4';
 import { initAuthPage } from './js/pages/auth.js?v=4';
@@ -8,6 +9,7 @@ import { initAdminPage } from './js/pages/admin.js?v=4';
 import { initLandingPage } from './js/pages/landing.js?v=4';
 import { initContactPage } from './js/pages/contact.js?v=4';
 
+initAnalytics();
 initThemeSwitcher();
 initSidebarCollapse();
 initTabs();

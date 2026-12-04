@@ -1,6 +1,7 @@
 import { ENDPOINTS, ROUTES } from '../config.js?v=4';
 import { WEB_COPY } from '../copy.es.js?v=4';
 import { apiFetch, setToken } from '../api.js?v=4';
+import { trackEvent } from '../analytics.js?v=4';
 import { setNotice, withButtonBusy } from '../dom.js?v=4';
 
 const GOOGLE_ERROR_COPY = {
@@ -63,6 +64,7 @@ export function initAuthPage() {
     history.replaceState(null, '', window.location.pathname + window.location.search);
     if (oauthToken) {
       setToken(oauthToken);
+      trackEvent('login', { method: 'google', ext_auth: isExtAuth });
       if (isExtAuth) {
         setNotice(extNotice, WEB_COPY.auth.extConnectedNotice, 'ok');
       } else {
@@ -92,6 +94,10 @@ export function initAuthPage() {
           body: JSON.stringify({ email, password })
         });
         setToken(data.token);
+        trackEvent(authMode === 'login' ? 'login' : 'sign_up', {
+          method: 'email',
+          ext_auth: isExtAuth
+        });
         if (!isExtAuth) {
           window.location.href = data.user.role === 'admin' ? ROUTES.admin : ROUTES.account;
           return;

@@ -102,6 +102,7 @@ export function getRuntimeConfig() {
       clientId: process.env.GOOGLE_CLIENT_ID || '',
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || ''
     },
+    gaMeasurementId: String(process.env.GA_MEASUREMENT_ID || '').trim(),
     adminBootstrap: {
       email: process.env.ADMIN_EMAIL ? process.env.ADMIN_EMAIL.trim().toLowerCase() : '',
       password: process.env.ADMIN_PASSWORD || ''

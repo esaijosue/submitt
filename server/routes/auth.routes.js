@@ -23,7 +23,8 @@ function redirectLocation(res, location, extraHeaders = {}) {
 export async function handleAuthRoutes({ req, res, pathname, repo, config, authLimiter }) {
   if (req.method === 'GET' && pathname === '/api/auth/providers') {
     sendJson(req, res, 200, {
-      googleEnabled: Boolean(config.google?.clientId && config.google?.clientSecret)
+      googleEnabled: Boolean(config.google?.clientId && config.google?.clientSecret),
+      gaMeasurementId: config.gaMeasurementId || ''
     }, config);
     return true;
   }
