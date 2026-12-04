@@ -55,7 +55,11 @@ export async function serveStaticAsset(reqPath, res, mounts) {
   }
 
   const ext = path.extname(target.fullPath);
-  res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+  const cacheControl = ext === '.html' ? 'no-cache' : 'public, max-age=3600';
+  res.writeHead(200, {
+    'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+    'Cache-Control': cacheControl
+  });
 
   const stream = fs.createReadStream(target.fullPath);
   res.on('close', () => {

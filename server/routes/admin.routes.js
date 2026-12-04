@@ -50,6 +50,13 @@ function validateSelectorsObject(selectors) {
   return clean;
 }
 
+const ADMIN_OVERVIEW_CACHE_TTL_MS = 20_000;
+const overviewCacheByRepo = new WeakMap();
+
+export function invalidateAdminOverviewCache(repo) {
+  overviewCacheByRepo.delete(repo);
+}
+
 export async function handleAdminRoutes({ req, res, pathname, repo, config }) {
   if (!pathname.startsWith('/api/admin/')) return false;
 
@@ -59,7 +66,15 @@ export async function handleAdminRoutes({ req, res, pathname, repo, config }) {
   }
 
   if (req.method === 'GET' && pathname === '/api/admin/overview') {
-    const overview = await repo.getAdminOverview();
+    const now = Date.now();
+    const cached = overviewCacheByRepo.get(repo);
+    let overview;
+    if (cached && cached.expiresAt > now) {
+      overview = cached.data;
+    } else {
+      overview = await repo.getAdminOverview();
+      overviewCacheByRepo.set(repo, { data: overview, expiresAt: now + ADMIN_OVERVIEW_CACHE_TTL_MS });
+    }
     sendJson(req, res, 200, {
       ...overview,
       users: overview.users.map(sanitizeUser)
@@ -89,6 +104,7 @@ export async function handleAdminRoutes({ req, res, pathname, repo, config }) {
     });
     if (!updated) throw httpError.notFound(MESSAGES.admin.userNotFound);
 
+    invalidateAdminOverviewCache(repo);
     sendJson(req, res, 200, { user: sanitizeUser(updated) }, config);
     return true;
   }
@@ -100,6 +116,7 @@ export async function handleAdminRoutes({ req, res, pathname, repo, config }) {
     if (out.error && REVIEW_ERRORS[out.error]) {
       throw REVIEW_ERRORS[out.error]();
     }
+    invalidateAdminOverviewCache(repo);
     sendJson(req, res, 200, { payment: out.payment }, config);
     return true;
   }
@@ -128,6 +145,7 @@ export async function handleAdminRoutes({ req, res, pathname, repo, config }) {
       maxInputCharsJob: clampedMaxChars
     });
 
+    invalidateAdminOverviewCache(repo);
     sendJson(req, res, 200, { llm }, config);
     return true;
   }
@@ -146,6 +164,7 @@ export async function handleAdminRoutes({ req, res, pathname, repo, config }) {
     });
     if (!updated) throw httpError.notFound(MESSAGES.admin.portalNotFound);
 
+    invalidateAdminOverviewCache(repo);
     sendJson(req, res, 200, { portalConfig: updated }, config);
     return true;
   }

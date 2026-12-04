@@ -6,7 +6,9 @@ export const STORAGE_KEYS = {
   theme: 'theme',
   portalConfigs: 'portalConfigs',
   portalConfigsFetchedAt: 'portalConfigsFetchedAt',
-  manuallyOpenedTabs: 'manuallyOpenedTabs'
+  manuallyOpenedTabs: 'manuallyOpenedTabs',
+  autopilotConfig: 'autopilotConfig',
+  autopilotState: 'autopilotState'
 };
 
 export const WEB_STORAGE_KEYS = {
@@ -63,7 +65,12 @@ export const MSG_TYPES = {
   paintSom: 'PAINT_SOM',
   clearSom: 'CLEAR_SOM',
   agentObserve: 'AGENT_OBSERVE',
-  agentAct: 'AGENT_ACT'
+  agentAct: 'AGENT_ACT',
+  autopilotGetState: 'AUTOPILOT_GET_STATE',
+  autopilotSaveConfig: 'AUTOPILOT_SAVE_CONFIG',
+  autopilotRunNow: 'AUTOPILOT_RUN_NOW',
+  autopilotStop: 'AUTOPILOT_STOP',
+  autopilotUpdated: 'AUTOPILOT_UPDATED'
 };
 
 export const BRIDGE_EVENTS = {

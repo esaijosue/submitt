@@ -1,0 +1,349 @@
+import {
+  DEFAULT_API_BASE,
+  ENDPOINTS,
+  LIMITS,
+  MSG_TYPES,
+  PORTALS,
+  STORAGE_KEYS,
+  TIMINGS
+} from '../shared/constants.js';
+import { SP_COPY } from '../shared/copy.es.js';
+import { apiFetch } from '../shared/api.js';
+import { evaluateJobLocalFilters, normalizePortalSearchUrl } from '../shared/dom-utils.js';
+import { abortableSleep, navigateTabAndWait, runAgentJobLoop } from '../shared/agent-core.js';
+
+export const AUTOPILOT_ALARM = 'submitt-autopilot-tick';
+const MAX_SAVED_URLS = 10;
+const MAX_PAGES_PER_SEARCH = 2;
+
+const SCHEDULE_PRESETS = {
+  interval_4h: { kind: 'interval', hours: 4 },
+  interval_6h: { kind: 'interval', hours: 6 },
+  interval_12h: { kind: 'interval', hours: 12 },
+  interval_24h: { kind: 'interval', hours: 24 },
+  daily_0900: { kind: 'daily', hour: 9, minute: 0 },
+  daily_1900: { kind: 'daily', hour: 19, minute: 0 }
+};
+
+const DEFAULT_CONFIG = {
+  enabled: false,
+  schedulePreset: 'interval_6h',
+  dailyGoal: 10,
+  urls: []
+};
+
+const DEFAULT_STATE = {
+  running: false,
+  phase: 'idle',
+  statusText: '',
+  lastRunAt: null,
+  nextRunAt: null,
+  lastApplied: 0,
+  lastSkipped: 0,
+  lastError: ''
+};
+
+let activeAbortController = null;
+let isCycleRunning = false;
+
+function broadcastAutopilotUpdate(snapshot) {
+  chrome.runtime.sendMessage({ type: MSG_TYPES.autopilotUpdated, ...snapshot }).catch(() => {});
+}
+
+function sanitizeConfig(raw = {}) {
+  const schedulePreset = raw.schedulePreset in SCHEDULE_PRESETS ? raw.schedulePreset : DEFAULT_CONFIG.schedulePreset;
+  const dailyGoalNum = Number(raw.dailyGoal);
+  const dailyGoal = Number.isFinite(dailyGoalNum)
+    ? Math.max(1, Math.min(50, Math.round(dailyGoalNum)))
+    : DEFAULT_CONFIG.dailyGoal;
+
+  const seenUrls = new Set();
+  const urls = [];
+  for (const item of Array.isArray(raw.urls) ? raw.urls : []) {
+    const normalized = normalizePortalSearchUrl(item?.url);
+    if (!normalized || seenUrls.has(normalized.url)) continue;
+    seenUrls.add(normalized.url);
+    urls.push({
+      ...normalized,
+      id: typeof item.id === 'string' && item.id ? item.id.slice(0, 40) : normalized.id,
+      label: typeof item.label === 'string' && item.label.trim() ? item.label.trim().slice(0, 60) : normalized.label,
+      enabled: item.enabled !== false
+    });
+    if (urls.length >= MAX_SAVED_URLS) break;
+  }
+
+  return {
+    enabled: Boolean(raw.enabled),
+    schedulePreset,
+    dailyGoal,
+    urls
+  };
+}
+
+export async function getAutopilotSnapshot() {
+  const stored = await chrome.storage.local.get([STORAGE_KEYS.autopilotConfig, STORAGE_KEYS.autopilotState]);
+  return {
+    config: sanitizeConfig(stored[STORAGE_KEYS.autopilotConfig]),
+    state: {
+      ...DEFAULT_STATE,
+      ...(stored[STORAGE_KEYS.autopilotState] || {}),
+      running: isCycleRunning
+    }
+  };
+}
+
+async function updateAutopilotState(patch) {
+  const current = await getAutopilotSnapshot();
+  const nextState = { ...current.state, ...patch };
+  await chrome.storage.local.set({ [STORAGE_KEYS.autopilotState]: nextState });
+  broadcastAutopilotUpdate({ config: current.config, state: nextState });
+  return nextState;
+}
+
+function computeNextScheduleMs(schedulePreset) {
+  const spec = SCHEDULE_PRESETS[schedulePreset] || SCHEDULE_PRESETS.interval_6h;
+  if (spec.kind === 'interval') {
+    const periodMinutes = spec.hours * 60;
+    return { when: Date.now() + periodMinutes * 60_000, periodInMinutes: periodMinutes };
+  }
+  const target = new Date();
+  target.setHours(spec.hour, spec.minute, 0, 0);
+  if (target.getTime() <= Date.now() + 60_000) {
+    target.setDate(target.getDate() + 1);
+  }
+  return { when: target.getTime(), periodInMinutes: 24 * 60 };
+}
+
+export async function syncAutopilotAlarm() {
+  const { config } = await getAutopilotSnapshot();
+  await chrome.alarms.clear(AUTOPILOT_ALARM);
+  if (!config.enabled || !config.urls.some((u) => u.enabled)) {
+    await updateAutopilotState({ nextRunAt: null });
+    return null;
+  }
+  const { when, periodInMinutes } = computeNextScheduleMs(config.schedulePreset);
+  await chrome.alarms.create(AUTOPILOT_ALARM, { when, periodInMinutes });
+  const nextIso = new Date(when).toISOString();
+  await updateAutopilotState({ nextRunAt: nextIso });
+  return nextIso;
+}
+
+export async function saveAutopilotConfig(patch) {
+  const current = await getAutopilotSnapshot();
+  const merged = sanitizeConfig({ ...current.config, ...(patch || {}) });
+  await chrome.storage.local.set({ [STORAGE_KEYS.autopilotConfig]: merged });
+  const nextRunAt = await syncAutopilotAlarm();
+  const updated = await getAutopilotSnapshot();
+  updated.state.nextRunAt = nextRunAt;
+  broadcastAutopilotUpdate(updated);
+  return updated;
+}
+
+export async function stopAutopilotRun() {
+  if (!isCycleRunning || !activeAbortController) {
+    return getAutopilotSnapshot();
+  }
+  activeAbortController.abort();
+  await updateAutopilotState({ running: false, phase: 'idle' });
+  return getAutopilotSnapshot();
+}
+
+async function waitWithSwKeepalive(ms, signal) {
+  const chunkMs = 10_000;
+  let remaining = ms;
+  while (remaining > 0 && !signal?.aborted) {
+    const step = Math.min(chunkMs, remaining);
+    await abortableSleep(step, signal);
+    remaining -= step;
+    if (remaining > 0 && !signal?.aborted) {
+      await chrome.runtime.getPlatformInfo().catch(() => null);
+    }
+  }
+}
+
+async function openOrReuseWorkerTab(existingTabId, url) {
+  if (existingTabId) {
+    try {
+      await chrome.tabs.get(existingTabId);
+      await navigateTabAndWait(existingTabId, url, activeAbortController?.signal, 1300);
+      return existingTabId;
+    } catch {
+      // Pestaña fue cerrada manualmente; creamos otra
+    }
+  }
+  const tab = await chrome.tabs.create({ url, active: true });
+  await navigateTabAndWait(tab.id, url, activeAbortController?.signal, 1400);
+  return tab.id;
+}
+
+export async function runAutopilotCycle({ trigger = 'manual', sendToTabSafe, observeTabFn, actOnTabFn }) {
+  if (isCycleRunning) {
+    return { started: false, error: SP_COPY.autopilot.alreadyRunning };
+  }
+
+  const snapshot = await getAutopilotSnapshot();
+  const activeUrls = snapshot.config.urls.filter((u) => u.enabled);
+  if (!activeUrls.length) {
+    await updateAutopilotState({ phase: 'idle', statusText: SP_COPY.autopilot.noUrlsConfigured });
+    return { started: false, error: SP_COPY.autopilot.noUrlsConfigured };
+  }
+
+  const stored = await chrome.storage.local.get([STORAGE_KEYS.authToken, STORAGE_KEYS.apiBase]);
+  const token = stored[STORAGE_KEYS.authToken] || '';
+  const apiBase = stored[STORAGE_KEYS.apiBase] || DEFAULT_API_BASE;
+  if (!token) {
+    await updateAutopilotState({ phase: 'idle', statusText: SP_COPY.autopilot.needAuthOrCv });
+    return { started: false, error: SP_COPY.autopilot.needAuthOrCv };
+  }
+
+  let me;
+  try {
+    me = await apiFetch(apiBase, token, ENDPOINTS.me);
+  } catch (err) {
+    await updateAutopilotState({ phase: 'error', statusText: err?.message || SP_COPY.apply.actionFailedTitle });
+    return { started: false, error: err?.message || SP_COPY.apply.actionFailedTitle };
+  }
+
+  if (!me?.profile) {
+    await updateAutopilotState({ phase: 'idle', statusText: SP_COPY.autopilot.needAuthOrCv });
+    return { started: false, error: SP_COPY.autopilot.needAuthOrCv };
+  }
+
+  const dailyLimit = Number(me.user?.dailyLimit || 0);
+  const todayCount = Number(me.todayCount || 0);
+  const creditsBalance = Number(me.user?.creditsBalance || 0);
+  const remainingDaily = dailyLimit > 0 ? Math.max(0, dailyLimit - todayCount) : snapshot.config.dailyGoal;
+  const budget = Math.min(snapshot.config.dailyGoal, remainingDaily, creditsBalance);
+
+  if (budget <= 0) {
+    await updateAutopilotState({ phase: 'done', statusText: SP_COPY.autopilot.noQuotaOrCredits });
+    return { started: false, error: SP_COPY.autopilot.noQuotaOrCredits };
+  }
+
+  isCycleRunning = true;
+  activeAbortController = new AbortController();
+  const signal = activeAbortController.signal;
+  let appliedCount = 0;
+  let skippedCount = 0;
+  let workerTabId = null;
+  let blockedReason = '';
+
+  await updateAutopilotState({
+    running: true,
+    phase: 'running',
+    lastError: '',
+    statusText: SP_COPY.autopilot.openingSearch(activeUrls[0].label, 1, activeUrls.length)
+  });
+
+  try {
+    for (let uIdx = 0; uIdx < activeUrls.length; uIdx++) {
+      if (signal.aborted || appliedCount >= budget || blockedReason) break;
+      const searchEntry = activeUrls[uIdx];
+      let pageUrl = searchEntry.url;
+
+      for (let pageNum = 1; pageNum <= MAX_PAGES_PER_SEARCH; pageNum++) {
+        if (signal.aborted || appliedCount >= budget || blockedReason || !pageUrl) break;
+
+        await updateAutopilotState({
+          running: true,
+          statusText: SP_COPY.autopilot.openingSearch(searchEntry.label, uIdx + 1, activeUrls.length)
+        });
+        workerTabId = await openOrReuseWorkerTab(workerTabId, pageUrl);
+        if (signal.aborted) break;
+
+        const listRes = await sendToTabSafe(workerTabId, { type: MSG_TYPES.scanOfferLinks }).catch(() => null);
+        const visibleItems = listRes?.items || [];
+        const filtered = visibleItems
+          .filter((item) => !evaluateJobLocalFilters(`${item.title} ${item.snippet}`, me.preferences).skip)
+          .slice(0, LIMITS.maxBatchJobs);
+
+        for (const item of filtered) {
+          if (signal.aborted || appliedCount >= budget || blockedReason) break;
+
+          await updateAutopilotState({
+            running: true,
+            statusText: SP_COPY.autopilot.evaluatingOffer(appliedCount, budget, item.title)
+          });
+          await navigateTabAndWait(workerTabId, item.url, signal, 1000);
+          if (signal.aborted) break;
+
+          const out = await runAgentJobLoop({
+            tabId: workerTabId,
+            portal: searchEntry.portal,
+            apiBase,
+            token,
+            strictMatch: true,
+            reviewBeforeSubmit: false,
+            interactive: false,
+            signal,
+            observeTabFn,
+            actOnTabFn,
+            callbacks: {
+              isAborted: () => signal.aborted,
+              onApplied: () => {
+                chrome.runtime.sendMessage({ type: MSG_TYPES.profileUpdated }).catch(() => {});
+              }
+            }
+          });
+
+          if (out.status === 'applied') {
+            appliedCount += 1;
+          } else if (out.status === 'blocked') {
+            blockedReason = out.reason || SP_COPY.apply.loginRequiredBody;
+            break;
+          } else if (out.status === 'stopped') {
+            break;
+          } else {
+            skippedCount += 1;
+          }
+
+          if (!signal.aborted && !blockedReason && appliedCount < budget) {
+            const waitMs = TIMINGS.batchCooldownBaseMs + Math.floor(Math.random() * TIMINGS.batchCooldownJitterMs);
+            await updateAutopilotState({
+              running: true,
+              statusText: SP_COPY.autopilot.cooldownStep(appliedCount, budget)
+            });
+            await waitWithSwKeepalive(waitMs, signal);
+          }
+        }
+
+        pageUrl = listRes?.nextPageUrl || '';
+      }
+    }
+
+    const finalPhase = blockedReason ? 'blocked' : 'done';
+    const finalText = signal.aborted
+      ? SP_COPY.autopilot.stoppedSummary(appliedCount, skippedCount)
+      : blockedReason
+        ? SP_COPY.autopilot.blockedSummary(blockedReason)
+        : SP_COPY.autopilot.doneSummary(appliedCount, skippedCount);
+
+    await updateAutopilotState({
+      running: false,
+      phase: finalPhase,
+      lastRunAt: new Date().toISOString(),
+      lastApplied: appliedCount,
+      lastSkipped: skippedCount,
+      lastError: blockedReason || '',
+      statusText: finalText
+    });
+    if (appliedCount > 0) {
+      chrome.runtime.sendMessage({ type: MSG_TYPES.profileUpdated }).catch(() => {});
+    }
+    return { started: true, trigger, appliedCount, skippedCount, blockedReason };
+  } catch (err) {
+    await updateAutopilotState({
+      running: false,
+      phase: 'error',
+      lastRunAt: new Date().toISOString(),
+      lastApplied: appliedCount,
+      lastSkipped: skippedCount,
+      lastError: err?.message || SP_COPY.apply.actionFailedTitle,
+      statusText: err?.message || SP_COPY.apply.actionFailedTitle
+    });
+    return { started: true, error: err?.message || SP_COPY.apply.actionFailedTitle };
+  } finally {
+    isCycleRunning = false;
+    activeAbortController = null;
+  }
+}

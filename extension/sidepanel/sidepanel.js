@@ -5,6 +5,7 @@ import { escapeHtml } from '../shared/dom-utils.js';
 import { els, sendTabCommand, state } from './state.js';
 import { applyThemeUI, initSidepanelTheme } from './theme.js';
 import { createSessionController } from './auth-cv-view.js';
+import { bindAutopilotEvents, refreshAutopilotView } from './autopilot-view.js';
 import { appendFeedCard, clearFeedCards } from './feed-renderer.js';
 import { processSingleJobTab, runBatchFromSearchList } from './apply-runner.js';
 
@@ -179,6 +180,7 @@ const sessionCtrl = createSessionController({ onRefreshTabState: refreshActiveTa
 
 initSidepanelTheme();
 sessionCtrl.bindAuthAndProfileEvents();
+bindAutopilotEvents();
 
 els.refreshTabBtn.addEventListener('click', async () => {
   if (els.refreshTabBtn.disabled) return;
@@ -211,6 +213,7 @@ els.runListBtn.addEventListener('click', () => runAction('batch'));
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg.type === MSG_TYPES.authUpdated || msg.type === MSG_TYPES.profileUpdated) {
     sessionCtrl.loadSession({ skipWebPull: true, preserveView: true });
+    refreshAutopilotView();
   }
   if (msg.type === MSG_TYPES.themeUpdated) {
     applyThemeUI(msg.theme);

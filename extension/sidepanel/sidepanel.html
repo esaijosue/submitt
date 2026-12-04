@@ -234,6 +234,54 @@
         <button id="runListBtn" class="btn btn-secondary full">Postular en lote</button>
       </section>
 
+      <section id="autopilotCard" class="card autopilot-card">
+        <div class="row between autopilot-head">
+          <div class="autopilot-head-meta">
+            <div class="eyebrow">Piloto automático en PC</div>
+            <div id="autopilotStatusLine" class="muted small">Corre en tu PC mientras Chrome esté abierto.</div>
+          </div>
+          <div class="row autopilot-head-actions">
+            <span id="autopilotStatusPill" class="pill pill-neutral">Desactivado</span>
+            <button id="autopilotToggleBodyBtn" type="button" class="btn btn-ghost btn-sm">Configurar</button>
+          </div>
+        </div>
+
+        <div id="autopilotBody" class="stack autopilot-body hidden">
+          <button id="autopilotAddCurrentBtn" type="button" class="btn btn-secondary btn-sm full">+ Guardar búsqueda de esta pestaña</button>
+          <div class="row">
+            <input type="text" id="autopilotManualUrl" class="flex-1" placeholder="O pega una URL de búsqueda con filtros..." />
+            <button id="autopilotAddUrlBtn" type="button" class="btn btn-ghost btn-sm">Agregar</button>
+          </div>
+          <div id="autopilotUrlsList" class="autopilot-urls-list"></div>
+          <div class="row">
+            <label class="field flex-1">
+              <span>Meta/día</span>
+              <input type="number" id="autopilotDailyGoal" min="1" max="50" value="10" />
+            </label>
+            <label class="field flex-1">
+              <span>Horario</span>
+              <select id="autopilotScheduleSelect">
+                <option value="interval_4h">Cada 4 h</option>
+                <option value="interval_6h">Cada 6 h</option>
+                <option value="interval_12h">Cada 12 h</option>
+                <option value="interval_24h">Cada 24 h</option>
+                <option value="daily_0900">Diario 09:00</option>
+                <option value="daily_1900">Diario 19:00</option>
+              </select>
+            </label>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="autopilotEnabledCheck" />
+            <span>Activar horario automático</span>
+          </label>
+          <p id="autopilotError" class="error-text hidden"></p>
+          <div class="row">
+            <button id="autopilotRunNowBtn" type="button" class="btn btn-primary flex-1">Ejecutar ahora</button>
+            <button id="autopilotStopBtn" type="button" class="btn btn-ghost flex-1 hidden">Detener piloto</button>
+          </div>
+        </div>
+      </section>
+
       <section id="feedContainer" class="feed"></section>
     </main>
   </div>

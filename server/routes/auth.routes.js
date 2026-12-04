@@ -5,6 +5,7 @@ import { getClientIp } from '../http/rate-limit.js';
 import { newId, makePasswordHash, verifyPassword } from '../auth/password.js';
 import { signToken, sanitizeUser, getAuthUser } from '../auth/jwt.js';
 import { buildDefaultPreferences } from '../db/defaults.js';
+import { hasUserCvPdf } from '../storage/cv-storage.js';
 
 export async function handleAuthRoutes({ req, res, pathname, repo, config, authLimiter }) {
   if (req.method === 'POST' && pathname === '/api/auth/register') {
@@ -70,13 +71,16 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
       repo.getProfile(user.id),
       repo.countApplicationsToday(user.id)
     ]);
+    const hasPdf = profileEntry
+      ? await hasUserCvPdf(config.dataDir, user.id, profileEntry.pdfBase64)
+      : false;
 
     sendJson(req, res, 200, {
       user: sanitizeUser(user),
       profile: profileEntry ? profileEntry.structured : null,
       preferences: profileEntry ? profileEntry.preferences : buildDefaultPreferences(config),
       cvFileName: profileEntry ? profileEntry.fileName : null,
-      hasPdf: Boolean(profileEntry?.pdfBase64),
+      hasPdf,
       cvRawText: profileEntry ? profileEntry.rawText : '',
       cvUpdatedAt: profileEntry ? profileEntry.updatedAt : null,
       todayCount

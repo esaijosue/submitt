@@ -18,7 +18,8 @@ const { makePasswordHash, verifyPassword } = await import('../server/auth/passwo
 const { buildPrepareCacheKey, normalizeOfferUrl } = await import('../server/routes/apply.routes.js');
 const { safeJsonParse, sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult, normalizeAgentStepResult } = await import('../server/llm-gateway.js');
 const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults } = await import('../server/db/defaults.js');
-const { escapeHtml, extractMaxOfferedSalaryPen, evaluateJobLocalFilters } = await import('../extension/shared/dom-utils.js');
+const { getClientIp } = await import('../server/http/rate-limit.js');
+const { escapeHtml, extractMaxOfferedSalaryPen, evaluateJobLocalFilters, normalizePortalSearchUrl } = await import('../extension/shared/dom-utils.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -40,6 +41,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/manifest.
 assert.equal(manifest.manifest_version, 3);
 assert.equal(manifest.name, 'Submitt');
 assert.ok(manifest.permissions.includes('sidePanel'));
+assert.ok(manifest.permissions.includes('alarms'));
 for (const size of ['16', '32', '48', '128']) {
   assert.ok(fs.existsSync(path.join(ROOT, 'extension', manifest.icons[size])), `Falta icono ${size}`);
 }
@@ -132,6 +134,16 @@ const keyB = buildPrepareCacheKey({
   preferences: { expectedSalaryPen: 4500 }
 });
 assert.notEqual(keyA, keyB, 'cacheKey debe invalidar cuando cambian preferencias');
+
+// Cloudflare client IP header precedence & Piloto Automático URL sanitizer
+assert.equal(
+  getClientIp({ headers: { 'cf-connecting-ip': '190.12.1.5', 'x-forwarded-for': '10.0.0.1' }, socket: { remoteAddress: '127.0.0.1' } }, { trustProxy: true }),
+  '190.12.1.5'
+);
+const parsedCtSearch = normalizePortalSearchUrl('https://pe.computrabajo.com/trabajo-de-hse?sal=2#77DA1234');
+assert.equal(parsedCtSearch.portal, 'computrabajo');
+assert.equal(parsedCtSearch.url, 'https://pe.computrabajo.com/trabajo-de-hse?sal=2');
+assert.equal(normalizePortalSearchUrl('https://evil.example.com/jobs'), null);
 console.log('✓ Pruebas unitarias de seguridad, hashing y caché verificadas');
 
 // 4. Pruebas de integración HTTP (happy path + casos negativos y autorización)
@@ -231,6 +243,10 @@ try {
   assert.equal(pdfFileRes.headers.get('content-type'), 'application/pdf');
   const pdfBytes = Buffer.from(await pdfFileRes.arrayBuffer());
   assert.equal(pdfBytes.subarray(0, 4).toString('ascii'), '%PDF');
+  assert.ok(fs.existsSync(path.join(tmpDataDir, 'cvs')), 'Debe persistir el PDF en disco del VPS');
+  const rawStoreAfterCv = JSON.parse(fs.readFileSync(path.join(tmpDataDir, 'store.json'), 'utf8'));
+  const storedProfiles = Object.values(rawStoreAfterCv.profiles || {});
+  assert.ok(storedProfiles.every((p) => !p.pdfBase64), 'La BD no debe guardar blob base64 si se almacenó en disco');
 
   // Sanitización de PATCH/PUT perfil contra tipos inválidos (nunca corromper arrays)
   const badProfileTypes = await req('/api/profile', {

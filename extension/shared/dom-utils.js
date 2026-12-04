@@ -1,4 +1,4 @@
-import { LIMITS } from './constants.js';
+import { LIMITS, PORTALS } from './constants.js';
 import { SP_COPY } from './copy.es.js';
 
 export function escapeHtml(str) {
@@ -66,4 +66,36 @@ export function evaluateJobLocalFilters(text, prefs = {}) {
   }
 
   return { skip: false, offeredPen };
+}
+
+export function normalizePortalSearchUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl || '').trim());
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+  const portalMeta = Object.values(PORTALS).find((p) => p.hostRegex.test(parsed.hostname));
+  if (!portalMeta) return null;
+
+  // Quitar fragmentos tipo #77DA... de avisos abiertos en Computrabajo para conservar la lista filtrada
+  parsed.hash = '';
+  const cleanUrl = parsed.href.slice(0, 420);
+  const slug = parsed.pathname
+    .replace(/^\/+/, '')
+    .replace(/\.html$/i, '')
+    .replace(/empleos-busqueda-|trabajo-de-|empleos-en-/gi, '')
+    .replace(/[-/]+/g, ' ')
+    .trim();
+  const shortSlug = slug ? slug.slice(0, 34) : parsed.hostname.replace(/^www\./, '');
+  const label = `${portalMeta.label} · ${shortSlug.charAt(0).toUpperCase()}${shortSlug.slice(1)}`;
+
+  return {
+    id: `url_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    url: cleanUrl,
+    portal: portalMeta.id,
+    label,
+    enabled: true
+  };
 }

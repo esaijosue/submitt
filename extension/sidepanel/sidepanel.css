@@ -511,6 +511,7 @@ input[type="text"],
 input[type="email"],
 input[type="password"],
 input[type="number"],
+select,
 textarea {
   width: 100%;
   padding: 8px 10px;
@@ -911,4 +912,77 @@ textarea:focus {
 .learned-fact-del:hover {
   color: var(--text);
   background: var(--border);
+}
+
+.pill-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.pill-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.autopilot-card {
+  gap: 10px;
+}
+
+.autopilot-head {
+  align-items: flex-start;
+}
+
+.autopilot-head-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.autopilot-head-actions {
+  flex: none;
+  gap: 6px;
+}
+
+.autopilot-body {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.autopilot-urls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.autopilot-url-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+}
+
+.autopilot-url-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+
+.autopilot-url-check input[type="checkbox"] {
+  width: auto;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.autopilot-url-label {
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

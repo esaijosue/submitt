@@ -9,6 +9,14 @@ import {
 } from './shared/constants.js';
 import { SP_COPY } from './shared/copy.es.js';
 import { executeAgentActions, observeTab } from './background/cdp-agent.js';
+import {
+  AUTOPILOT_ALARM,
+  getAutopilotSnapshot,
+  runAutopilotCycle,
+  saveAutopilotConfig,
+  stopAutopilotRun,
+  syncAutopilotAlarm
+} from './background/autopilot.js';
 
 function isSupportedPortalUrl(url = '') {
   try {
@@ -67,10 +75,22 @@ async function syncAllOpenTabs() {
 
 chrome.runtime.onInstalled.addListener(() => {
   syncAllOpenTabs();
+  syncAutopilotAlarm().catch(() => {});
 });
 
 chrome.runtime.onStartup.addListener(() => {
   syncAllOpenTabs();
+  syncAutopilotAlarm().catch(() => {});
+});
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm?.name !== AUTOPILOT_ALARM) return;
+  runAutopilotCycle({
+    trigger: 'alarm',
+    sendToTabSafe,
+    observeTabFn: (tid) => observeTab(tid, sendToTabSafe),
+    actOnTabFn: (tid, actions, refs) => executeAgentActions(tid, actions, refs, sendToTabSafe)
+  }).catch(() => {});
 });
 
 chrome.action.onClicked.addListener((tab) => {
@@ -274,6 +294,35 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.type === MSG_TYPES.tabCommand) {
       const result = await sendToTabSafe(msg.tabId, msg.payload);
       sendResponse(result);
+      return;
+    }
+
+    if (msg.type === MSG_TYPES.autopilotGetState) {
+      const snapshot = await getAutopilotSnapshot();
+      sendResponse({ ok: true, ...snapshot });
+      return;
+    }
+
+    if (msg.type === MSG_TYPES.autopilotSaveConfig) {
+      const updated = await saveAutopilotConfig(msg.config);
+      sendResponse({ ok: true, ...updated });
+      return;
+    }
+
+    if (msg.type === MSG_TYPES.autopilotRunNow) {
+      runAutopilotCycle({
+        trigger: 'manual',
+        sendToTabSafe,
+        observeTabFn: (tid) => observeTab(tid, sendToTabSafe),
+        actOnTabFn: (tid, actions, refs) => executeAgentActions(tid, actions, refs, sendToTabSafe)
+      }).catch(() => {});
+      sendResponse({ ok: true });
+      return;
+    }
+
+    if (msg.type === MSG_TYPES.autopilotStop) {
+      const stopped = await stopAutopilotRun();
+      sendResponse({ ok: true, ...stopped });
       return;
     }
 

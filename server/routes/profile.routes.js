@@ -5,6 +5,7 @@ import { getAuthUser } from '../auth/jwt.js';
 import { extractTextFromPdfBase64 } from '../pdf-parser.js';
 import { mergeProfileWithPortalGateway, parseCvWithGateway } from '../llm-gateway.js';
 import { buildDefaultPreferences } from '../db/defaults.js';
+import { hasUserCvPdf, readUserCvPdf, saveUserCvPdf } from '../storage/cv-storage.js';
 
 function sanitizeStringArray(raw, { lowercase = false, maxItems = 60 } = {}) {
   if (!Array.isArray(raw)) return undefined;
@@ -128,20 +129,27 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
       preferences.driverLicense = profile.driverLicense;
     }
 
+    let storedOnDisk = false;
+    if (pdfOut.cleanBase64) {
+      storedOnDisk = await saveUserCvPdf(config.dataDir, user.id, pdfOut.cleanBase64);
+    }
+
     const saved = await repo.upsertProfile(user.id, {
       fileName,
       extractionMethod,
       rawText: rawText.slice(0, 12000),
-      pdfBase64: pdfOut.cleanBase64 || prev?.pdfBase64 || '',
+      pdfBase64: storedOnDisk ? '' : (pdfOut.cleanBase64 || prev?.pdfBase64 || ''),
       structured: profile,
       preferences
     });
+
+    const hasPdf = storedOnDisk || await hasUserCvPdf(config.dataDir, user.id, saved.pdfBase64);
 
     realtime?.emitSync(user.id, 'profile');
     sendJson(req, res, 200, {
       profile: saved.structured,
       preferences: saved.preferences,
-      hasPdf: Boolean(saved.pdfBase64),
+      hasPdf,
       extractionMethod,
       usage
     }, config);
@@ -153,15 +161,17 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
     if (!user) throw httpError.unauthorized();
 
     const profileEntry = await repo.getProfile(user.id);
-    if (!profileEntry?.pdfBase64) {
+    const pdfBuffer = await readUserCvPdf(config.dataDir, user.id, profileEntry?.pdfBase64 || '');
+    if (!pdfBuffer) {
       throw httpError.notFound(MESSAGES.profile.pdfNotFound);
     }
 
-    const pdfBuffer = Buffer.from(profileEntry.pdfBase64, 'base64');
+    const fileName = profileEntry?.fileName || MESSAGES.profile.defaultFileName;
     res.writeHead(200, {
       'Content-Type': 'application/pdf',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Disposition': `inline; filename="${encodeURIComponent(profileEntry.fileName || MESSAGES.profile.defaultFileName)}"`,
+      'Cache-Control': 'private, no-store',
+      'Content-Disposition': `inline; filename="${encodeURIComponent(fileName)}"`,
       'Content-Length': pdfBuffer.length,
       ...corsHeadersFor(req, config)
     });
