@@ -8,8 +8,13 @@ export const THEMES = ['system', 'light', 'dark'];
 
 export const ROUTES = {
   home: '/',
+  login: '/login.html',
   account: '/account.html',
-  admin: '/admin.html'
+  admin: '/admin.html',
+  privacy: '/privacidad.html',
+  terms: '/terminos.html',
+  cookies: '/cookies.html',
+  contact: '/contacto.html'
 };
 
 export const ENDPOINTS = {

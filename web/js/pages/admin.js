@@ -71,7 +71,7 @@ function renderTelemetryHtml(alerts) {
 
 export function initAdminPage() {
   if (!getToken()) {
-    window.location.href = ROUTES.home;
+    window.location.href = ROUTES.login;
     return;
   }
 
@@ -132,7 +132,7 @@ export function initAdminPage() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         clearToken();
-        window.location.href = ROUTES.home;
+        window.location.href = ROUTES.login;
         return;
       }
       if (err instanceof ApiError && err.status === 403) {

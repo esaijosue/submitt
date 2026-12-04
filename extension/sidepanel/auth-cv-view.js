@@ -230,13 +230,13 @@ export function createSessionController({ onRefreshTabState }) {
         await loadSession({ skipWebPull: true });
         return;
       }
-      chrome.tabs.create({ url: `${state.apiBase}${WEB_ROUTES.home}?${WEB_ROUTES.extAuthQuery}` });
+      chrome.tabs.create({ url: `${state.apiBase}${WEB_ROUTES.login}?${WEB_ROUTES.extAuthQuery}` });
     });
 
     els.openWebBtn.addEventListener('click', () => {
       const target = state.token
         ? `${state.apiBase}${WEB_ROUTES.account}#ext_token=${encodeURIComponent(state.token)}`
-        : `${state.apiBase}${WEB_ROUTES.home}`;
+        : `${state.apiBase}${WEB_ROUTES.login}`;
       chrome.tabs.create({ url: target });
     });
 

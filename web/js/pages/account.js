@@ -130,7 +130,7 @@ function setWebCvUploadUI(loading, text = '', tone = 'ok') {
 
 export function initAccountPage() {
   if (!getToken()) {
-    window.location.href = ROUTES.home;
+    window.location.href = ROUTES.login;
     return;
   }
 
@@ -217,7 +217,7 @@ export function initAccountPage() {
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         clearToken();
-        window.location.href = ROUTES.home;
+        window.location.href = ROUTES.login;
         return;
       }
       tbody.innerHTML = `<tr><td colspan="6" class="small muted">${escapeHtml(err.message || WEB_COPY.common.unexpectedError)}</td></tr>`;

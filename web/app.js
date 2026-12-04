@@ -5,6 +5,8 @@ import { initSidebarCollapse, initTabs } from './js/sidebar.js';
 import { initAuthPage } from './js/pages/auth.js';
 import { initAccountPage } from './js/pages/account.js';
 import { initAdminPage } from './js/pages/admin.js';
+import { initLandingPage } from './js/pages/landing.js';
+import { initContactPage } from './js/pages/contact.js';
 
 initThemeSwitcher();
 initSidebarCollapse();
@@ -14,14 +16,19 @@ const logoutBtn = document.getElementById('logoutBtn');
 if (logoutBtn) {
   logoutBtn.addEventListener('click', () => {
     clearToken({ notifyExtension: true });
-    window.location.href = ROUTES.home;
+    window.location.href = ROUTES.login;
   });
 }
 
-if (document.getElementById('loginForm')) {
+const pageKind = document.body?.dataset?.page || '';
+if (pageKind === 'landing') {
+  initLandingPage();
+} else if (pageKind === 'contact') {
+  initContactPage();
+} else if (document.getElementById('loginForm')) {
   initAuthPage();
-} else if (document.querySelector('[data-page="account"]')) {
+} else if (pageKind === 'account') {
   initAccountPage();
-} else if (document.querySelector('[data-page="admin"]')) {
+} else if (pageKind === 'admin') {
   initAdminPage();
 }

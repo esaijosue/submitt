@@ -28,6 +28,11 @@ export function initAuthPage() {
   tabLogin.addEventListener('click', () => setAuthMode('login'));
   tabRegister.addEventListener('click', () => setAuthMode('register'));
 
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('mode') === 'register') {
+    setAuthMode('register');
+  }
+
   loginForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const endpoint = authMode === 'login' ? ENDPOINTS.login : ENDPOINTS.register;

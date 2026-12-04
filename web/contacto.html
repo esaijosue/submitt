@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contacto — Submitt</title>
+  <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="landing.css" />
+</head>
+<body class="landing-body" data-page="contact">
+  <header class="l-header">
+    <div class="l-wrap l-header-inner">
+      <a class="wordmark" href="/">
+        <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
+        <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+      </a>
+      <div class="l-header-actions">
+        <a href="/" class="btn btn-ghost btn-sm">Volver al inicio</a>
+        <a href="/login.html" class="btn btn-primary btn-sm">Entrar</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="l-doc-wrap">
+    <article class="l-doc-card">
+      <h1>Contacto y soporte</h1>
+      <p class="l-doc-updated">¿Tienes dudas sobre planes, pagos por Yape o fallos en algún portal? Escríbenos directo.</p>
+
+      <form id="contactForm" class="stack">
+        <label class="field">
+          <span>Tu correo</span>
+          <input type="email" id="contactEmail" placeholder="nombre@correo.com" required />
+        </label>
+        <label class="field">
+          <span>Asunto</span>
+          <input type="text" id="contactSubject" placeholder="Ej. Consulta sobre Pack 30 o soporte en portal" required />
+        </label>
+        <label class="field">
+          <span>Mensaje</span>
+          <textarea id="contactMessage" rows="5" placeholder="Cuéntanos en qué te ayudamos..." required></textarea>
+        </label>
+        <button type="submit" class="btn btn-primary">Enviar mensaje</button>
+      </form>
+
+      <p id="contactStatus" class="notice hidden mt-sm"></p>
+
+      <p class="small muted mt-sm">Correo directo de soporte: <strong>hola@submitt.pe</strong></p>
+    </article>
+  </main>
+
+  <footer class="l-footer">
+    <div class="l-wrap l-footer-bottom">
+      <span>Submitt · Asistente de postulación en Chrome</span>
+      <div class="row gap-sm">
+        <a href="/privacidad.html">Privacidad</a>
+        <a href="/terminos.html">Términos</a>
+        <a href="/cookies.html">Cookies</a>
+        <a href="/contacto.html">Contacto</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

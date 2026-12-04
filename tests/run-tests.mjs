@@ -675,6 +675,13 @@ try {
   assert.equal(overview.status, 200);
   assert.equal(overview.data.metrics.revenuePen, 15);
 
+  // Páginas públicas de landing, login y legales accesibles con Content-Type text/html
+  for (const pagePath of ['/', '/login.html', '/privacidad.html', '/terminos.html', '/cookies.html', '/contacto.html']) {
+    const pageRes = await fetch(`${BASE}${pagePath}`);
+    assert.equal(pageRes.status, 200, `${pagePath} debe responder 200`);
+    assert.ok(pageRes.headers.get('content-type')?.includes('text/html'));
+  }
+
   console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Caché) verificado');
 } finally {
   server.close();
