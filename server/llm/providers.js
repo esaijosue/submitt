@@ -100,8 +100,12 @@ async function postJsonWithTimeout(url, headers, body, label, timeoutMs = 30000)
   throw lastErr;
 }
 
+function cleanApiKey(raw) {
+  return String(raw || '').trim().replace(/^["']|["']$/g, '').trim();
+}
+
 function resolveApiKey(provider, config) {
-  if (config?.apiKeys?.[provider]) return config.apiKeys[provider];
+  if (config?.apiKeys?.[provider]) return cleanApiKey(config.apiKeys[provider]);
   const envMap = {
     openrouter: 'OPENROUTER_API_KEY',
     gemini: 'GEMINI_API_KEY',
@@ -110,7 +114,7 @@ function resolveApiKey(provider, config) {
     openai_compatible: 'CUSTOM_LLM_API_KEY'
   };
   const keyName = envMap[provider];
-  return keyName ? (process.env[keyName] || '') : '';
+  return keyName ? cleanApiKey(process.env[keyName] || '') : '';
 }
 
 const PROVIDER_HANDLERS = {
@@ -367,10 +371,16 @@ export async function callProvider({ llmConfig = {}, systemPrompt, userPrompt, p
   try {
     return await runSingle(provider, model);
   } catch (primaryErr) {
+    console.error('[LLM] Fallo proveedor primario:', provider, model, primaryErr?.message || primaryErr);
     const fallback = mapFallbackTarget(provider, model);
     if (!fallback || !resolveApiKey(fallback.provider, runtimeConfig)) {
       throw primaryErr;
     }
-    return runSingle(fallback.provider, fallback.model);
+    try {
+      return await runSingle(fallback.provider, fallback.model);
+    } catch (fallbackErr) {
+      console.error('[LLM] Fallo respaldo:', fallback.provider, fallback.model, fallbackErr?.message || fallbackErr);
+      throw primaryErr;
+    }
   }
 }
