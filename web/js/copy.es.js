@@ -63,8 +63,7 @@ export const WEB_COPY = {
   billing: {
     payButton: 'Elegir plan',
     selectedButton: 'Seleccionado',
-    payCardLabel: (amount) => `Pagar S/ ${amount}`,
-    payYapeLabel: (amount) => `Pagar S/ ${amount}`,
+    payLabel: 'Pagar',
     yapeInvalidPhone: 'Ingresa tu celular de 9 dígitos.',
     yapeInvalidOtp: 'Ingresa el código de 6 dígitos de Yape.',
     yapeInvalidDni: 'El DNI debe tener 8 dígitos.',
@@ -90,8 +89,8 @@ export const WEB_COPY = {
     portalUpdated: (portal) => `${portal} actualizado.`
   },
   landing: {
-    navAccount: 'Mi Cuenta',
-    ctaAccount: 'Ir a Mi Cuenta',
+    navAccount: 'Mi cuenta',
+    ctaAccount: 'Mi cuenta',
     previewModes: {
       single: {
         heading: 'Revisa cada pregunta antes de enviar',
@@ -155,7 +154,7 @@ export const WEB_COPY = {
         row2Label: 'Coordinador de Operaciones · Bumeran',
         row2Value: 'Enviada · Pretensión: S/ 4,200',
         footerNote: 'También puedes subir o actualizar tu CV aquí.',
-        ctaLabel: 'Ir a Mi Cuenta'
+        ctaLabel: 'Mi cuenta'
       }
     },
     pricing: {
@@ -164,7 +163,7 @@ export const WEB_COPY = {
       dailyLimitLabel: (n) => `Hasta ${n} al día`,
       freeCta: 'Empezar gratis',
       paidCta: 'Elegir plan',
-      accountCta: 'Ir a mi cuenta',
+      accountCta: 'Comprar',
       priceFree: 'S/ 0',
       pricePen: (n) => `S/ ${n}`,
       billingOnce: 'Pago único',

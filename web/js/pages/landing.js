@@ -37,8 +37,8 @@ function renderPricingCards(plans, isLoggedIn) {
       const billingText = isFree
         ? `${copy.creditsLabel(plan.credits)} · ${copy.dailyLimitLabel(plan.dailyLimit)}`
         : `${copy.creditsLabel(plan.credits)} · ${plan.billingType === 'monthly' ? copy.billingMonthly : copy.billingOnce} · ${copy.dailyLimitLabel(plan.dailyLimit)}`;
-      const ctaHref = isLoggedIn ? `${ROUTES.account}?tab=billing` : `${ROUTES.login}?mode=register`;
-      const ctaLabel = isLoggedIn ? copy.accountCta : (isFree ? copy.freeCta : copy.paidCta);
+      const ctaHref = isLoggedIn ? (isFree ? ROUTES.account : `${ROUTES.account}?tab=billing`) : `${ROUTES.login}?mode=register`;
+      const ctaLabel = isLoggedIn ? (isFree ? copy.accountFreeCta || WEB_COPY.landing.navAccount : copy.accountCta) : (isFree ? copy.freeCta : copy.paidCta);
 
       return `
         <article class="l-plan-card ${isFeatured ? 'featured' : ''}">

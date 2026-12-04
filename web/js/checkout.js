@@ -249,8 +249,8 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
     });
 
     if (titleEl) titleEl.textContent = WEB_COPY.billing.planSummary(plan.name, plan.pricePen);
-    if (yapeSubmitBtn) yapeSubmitBtn.textContent = WEB_COPY.billing.payYapeLabel(plan.pricePen);
-    if (cardSubmitBtn) cardSubmitBtn.textContent = WEB_COPY.billing.payCardLabel(plan.pricePen);
+    if (yapeSubmitBtn) yapeSubmitBtn.textContent = WEB_COPY.billing.payLabel;
+    if (cardSubmitBtn) cardSubmitBtn.textContent = WEB_COPY.billing.payLabel;
 
     panelEl?.classList.remove('hidden');
     updateMethodTabs();
