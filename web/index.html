@@ -4,25 +4,25 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google-site-verification" content="lmP1NtEmEEwMEUGg1lYhOHdlUQzDoJLtl6M4lGx2HTI" />
-  <title>Submitt | Postula en Computrabajo y Bumeran con tu CV en PDF</title>
-  <meta name="description" content="Extensión para Chrome que lee tu CV en PDF, filtra avisos por sueldo y responde los formularios de Computrabajo y Bumeran para cualquier cargo o país. Prueba 5 envíos gratis." />
+  <title>Submitt | Postula en Computrabajo y Bumeran con tu CV</title>
+  <meta name="description" content="Submitt es una extensión de Chrome que lee tu CV en PDF, filtra avisos por sueldo y responde formularios en Computrabajo y Bumeran mientras tú mantienes el control." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://submittcv.com/" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_LA" />
   <meta property="og:site_name" content="Submitt" />
-  <meta property="og:title" content="Submitt | Postula en Computrabajo y Bumeran con tu CV en PDF" />
-  <meta property="og:description" content="Funciona en cualquier sector y país de Computrabajo y Bumeran. Lee tu CV en PDF, filtra vacantes por salario y responde formularios desde Chrome." />
+  <meta property="og:title" content="Submitt | Tu asistente en Computrabajo y Bumeran" />
+  <meta property="og:description" content="Lee las ofertas donde ya iniciaste sesión, filtra por tu sueldo mínimo y responde las preguntas con tu CV en Chrome." />
   <meta property="og:url" content="https://submittcv.com/" />
   <meta property="og:image" content="https://submittcv.com/public/LogoSubmittBlue.png" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Submitt | Postula en Computrabajo y Bumeran con tu CV" />
-  <meta name="twitter:description" content="Extensión Chrome para filtrar avisos por sueldo y responder formularios en Computrabajo y Bumeran con tu PDF." />
+  <meta name="twitter:title" content="Submitt | Postula en Computrabajo y Bumeran" />
+  <meta name="twitter:description" content="Extensión Chrome para filtrar vacantes por salario y responder formularios en Computrabajo y Bumeran usando tu CV en PDF." />
   <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
   <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="styles.css?v=4" />
-  <link rel="stylesheet" href="landing.css?v=6" />
+  <link rel="stylesheet" href="landing.css?v=7" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -50,7 +50,7 @@
           "operatingSystem": "Chrome",
           "inLanguage": "es",
           "url": "https://submittcv.com/",
-          "description": "Extensión de Chrome para postular en Computrabajo y Bumeran a partir de tu CV en PDF, con filtro de sueldo, revisión por aviso y piloto programado.",
+          "description": "Extensión de Chrome para postular en Computrabajo y Bumeran a partir de tu CV en PDF, con filtro salarial, revisión previa y piloto programado.",
           "offers": [
             {
               "@type": "Offer",
@@ -85,7 +85,9 @@
       </a>
 
       <nav id="landingNavLinks" class="l-nav" aria-label="Navegación principal">
-        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#como-funciona">Cómo trabaja</a>
+        <a href="#tareas">Casos de uso</a>
+        <a href="#control">Control</a>
         <a href="#precios">Precios</a>
         <a href="#faq">Preguntas</a>
         <a id="navMobileAuthLink" href="/login" class="l-nav-mobile-only">Entrar</a>
@@ -120,13 +122,14 @@
   </header>
 
   <main>
+    <!-- 1. HERO -->
     <section id="inicio" class="l-hero">
-      <div class="l-wrap">
-        <div class="l-hero-center">
-          <h1 class="l-h1">Postula en Computrabajo y Bumeran sin llenar cada formulario</h1>
-
+      <div class="l-wrap l-hero-split">
+        <div class="l-hero-copy">
+          <p class="l-eyebrow">Submitt para Chrome</p>
+          <h1 class="l-h1">Una mano directa en cada postulación</h1>
           <p class="l-hero-lead">
-            Sube tu CV en PDF y fija tu sueldo mínimo. La extensión de Chrome descarta ofertas fuera de rango, completa las preguntas de cada aviso y guarda lo que enviaste.
+            Submitt lee las ofertas en las que ya iniciaste sesión en Computrabajo y Bumeran, filtra por sueldo y rellena cada formulario con tu CV mientras decides qué enviar.
           </p>
 
           <div class="l-hero-ctas">
@@ -134,66 +137,119 @@
             <a href="#precios" class="btn btn-secondary btn-lg">Ver planes</a>
           </div>
 
+          <p class="l-hero-note">
+            Incluye 5 postulaciones gratuitas al crear tu cuenta. Compatible con cualquier país y rubro.
+          </p>
+
           <div class="l-portals-inline">
-            <span>Compatible con</span>
             <span class="logo-pill"><img src="/public/logoct.svg" alt="Computrabajo" /></span>
             <span class="logo-pill"><img src="/public/bumeran.62951b60.svg" alt="Bumeran" /></span>
           </div>
         </div>
 
-        <div class="l-stage-wrap">
-          <div class="l-browser" aria-label="Vista de Submitt funcionando junto a un portal de empleo en Chrome">
+        <div class="l-hero-visual" aria-label="Vista previa de Chrome con Computrabajo y el panel lateral de Submitt">
+          <div class="l-chrome-canvas">
+            <div class="l-chrome-bar">
+              <div class="l-chrome-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div class="l-chrome-tab">computrabajo.com/ofertas</div>
+            </div>
+            <div class="l-chrome-body">
+              <div class="l-portal-surface">
+                <div class="l-portal-offer-head">
+                  <span class="l-portal-crumb">Oferta de empleo</span>
+                  <strong>Coordinador(a) Comercial</strong>
+                  <span class="muted small">Jornada completa · Salario acorde al mercado</span>
+                </div>
+                <div class="l-portal-fields">
+                  <div class="l-portal-mock-row">
+                    <span>Pretensión salarial</span>
+                    <span class="l-filled-val">Completado desde tus filtros</span>
+                  </div>
+                  <div class="l-portal-mock-row">
+                    <span>Experiencia en el área</span>
+                    <span class="l-filled-val">Completado desde tu CV en PDF</span>
+                  </div>
+                </div>
+              </div>
+              <div class="l-docked-panel">
+                <div class="l-docked-head">
+                  <span>Submitt</span>
+                  <span class="pill pill-accent">5 créd.</span>
+                </div>
+                <div class="l-docked-card">
+                  <div class="l-docked-match">
+                    <span>Afinidad</span>
+                    <span class="l-match-tag">90%</span>
+                  </div>
+                  <p>Campos listos en la pestaña actual.</p>
+                </div>
+                <span class="l-docked-btn">Postular a este aviso</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. MODOS INTERACTIVOS (Estilo Claude Showcase) -->
+    <section id="como-funciona" class="l-section l-section-surface">
+      <div class="l-wrap">
+        <div class="l-section-intro">
+          <h2 class="l-h2">Otra forma de buscar trabajo en la web</h2>
+          <p class="l-sec-sub">Se acabó copiar, pegar y repetir tus datos veinte veces.</p>
+        </div>
+
+        <div id="heroModeTabs" class="l-mode-tabs" role="tablist" aria-label="Modos de Submitt">
+          <button type="button" class="l-mode-tab active" data-preview-mode="single">1 aviso</button>
+          <button type="button" class="l-mode-tab" data-preview-mode="batch">Por página</button>
+          <button type="button" class="l-mode-tab" data-preview-mode="autopilot">Piloto programado</button>
+          <button type="button" class="l-mode-tab" data-preview-mode="account">Mi Cuenta</button>
+        </div>
+
+        <div class="l-showcase-grid">
+          <div class="l-showcase-copy">
+            <h3 id="showcaseHeading" class="l-h3">Revisa cada pregunta antes de enviar</h3>
+            <p id="showcaseSummary" class="l-showcase-text">
+              Abre una vacante en Computrabajo o Bumeran. Submitt lee la página, completa los campos con tu CV en PDF y se detiene si necesita confirmar algún requisito.
+            </p>
+            <a href="/login?mode=register" class="l-inline-link">Empezar con 5 envíos gratis</a>
+          </div>
+
+          <div class="l-browser">
             <div class="l-browser-top">
-              <div class="l-browser-left-bar">
-                <div class="l-browser-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-                <div id="mockBrowserUrl" class="l-url-bar">computrabajo.com/ofertas/analista-comercial</div>
-              </div>
-              <div id="heroModeTabs" class="l-stage-tabs" role="tablist" aria-label="Modos de uso">
-                <button type="button" class="l-stage-tab active" data-preview-mode="single">1 aviso</button>
-                <button type="button" class="l-stage-tab" data-preview-mode="batch">Por página</button>
-                <button type="button" class="l-stage-tab" data-preview-mode="autopilot">Programado</button>
-              </div>
+              <div class="l-browser-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div id="mockBrowserUrl" class="l-url-bar">computrabajo.com/ofertas/analista-comercial</div>
             </div>
 
             <div class="l-browser-split">
               <div class="l-portal-pane">
                 <div class="l-portal-head">
-                  <span id="mockPortalTag" class="l-portal-tag">Computrabajo</span>
-                  <h2 id="mockPortalTitle" class="l-portal-job-title">Analista Comercial · Tiempo completo</h2>
-                  <p id="mockPortalMeta" class="l-portal-job-meta">Modalidad híbrida · Salario publicado en aviso</p>
+                  <span id="mockPortalTag" class="l-portal-tag">Computrabajo · Oferta abierta</span>
+                  <h4 id="mockPortalTitle" class="l-portal-job-title">Analista Comercial</h4>
+                  <p id="mockPortalMeta" class="l-portal-job-meta">Modalidad híbrida · Jornada completa</p>
                 </div>
 
                 <div class="l-portal-form">
                   <div class="l-portal-field">
                     <span id="mockQ1Label" class="l-portal-q-label">Pretensión salarial</span>
-                    <div class="l-portal-input">
-                      <span id="mockQ1Value">Según tu mínimo configurado</span>
-                    </div>
+                    <div class="l-portal-input"><span id="mockQ1Value">Calculada con tu mínimo</span></div>
                   </div>
                   <div class="l-portal-field">
-                    <span id="mockQ2Label" class="l-portal-q-label">Disponibilidad</span>
-                    <div class="l-portal-input">
-                      <span id="mockQ2Value">Inmediata</span>
-                    </div>
+                    <span id="mockQ2Label" class="l-portal-q-label">Disponibilidad e idiomas</span>
+                    <div class="l-portal-input"><span id="mockQ2Value">Extraído de tu PDF</span></div>
                   </div>
                 </div>
               </div>
 
-              <aside class="l-sp-pane" aria-label="Panel lateral de Submitt en Chrome">
+              <aside class="l-sp-pane" aria-label="Panel lateral de Submitt">
                 <div class="l-sp-top">
                   <span class="l-sp-title">Submitt</span>
-                  <span class="pill pill-accent">25 créd.</span>
+                  <span id="mockMatchBadge" class="l-sp-match">88% afinidad</span>
                 </div>
-
                 <div class="l-sp-summary">
-                  <div class="l-sp-row">
-                    <span class="muted small">Afinidad con tu CV</span>
-                    <span id="mockMatchBadge" class="l-sp-match">88%</span>
-                  </div>
-                  <div id="mockStepState" class="l-sp-state">Formulario completado</div>
-                  <p id="mockFooterNote" class="l-sp-note">Revisa los campos en la pestaña o envía directo.</p>
+                  <div id="mockStepState" class="l-sp-state">Preguntas listas para revisar</div>
+                  <p id="mockFooterNote" class="l-sp-note">Puedes editar cualquier campo en la pestaña antes del envío.</p>
                 </div>
-
                 <span id="mockCtaLabel" class="btn btn-primary btn-full btn-sm">Postular a este aviso</span>
               </aside>
             </div>
@@ -202,98 +258,133 @@
       </div>
     </section>
 
-    <section id="como-funciona" class="l-section l-section-surface">
-      <div class="l-wrap l-feature-stack">
-        <div class="l-feature-row">
-          <div class="l-feature-copy">
-            <h2 class="l-h2">Filtra por sueldo antes de postular</h2>
-            <p class="l-feature-text">
-              Define tu pretensión mínima y los puestos que quieres evitar. Cuando recorres una lista de resultados, la extensión omite los avisos que no cumplen y solo abre los que te sirven.
-            </p>
-          </div>
-          <div class="l-feature-visual" aria-hidden="true">
-            <div class="l-list-preview">
-              <div class="l-list-item">
-                <div>
-                  <strong>Analista Contable</strong>
-                  <span>Tiempo completo · En rango salarial</span>
-                </div>
-                <span class="l-tag ok">92%</span>
-              </div>
-              <div class="l-list-item muted-item">
-                <div>
-                  <strong>Asistente en prácticas</strong>
-                  <span>Excluido por palabra clave</span>
-                </div>
-                <span class="l-tag">Omitido</span>
-              </div>
-              <div class="l-list-item muted-item">
-                <div>
-                  <strong>Ejecutivo Junior</strong>
-                  <span>Debajo de tu sueldo mínimo</span>
-                </div>
-                <span class="l-tag">Omitido</span>
-              </div>
-            </div>
-          </div>
+    <!-- 3. TAREAS COTIDIANAS (6 casos concretos sin relleno) -->
+    <section id="tareas" class="l-section">
+      <div class="l-wrap">
+        <div class="l-section-intro">
+          <h2 class="l-h2">Agiliza cada ronda de postulación</h2>
         </div>
 
-        <div class="l-feature-row reverse">
-          <div class="l-feature-copy">
-            <h2 class="l-h2">Usa tu CV real y te consulta si falta un dato</h2>
-            <p class="l-feature-text">
-              Responde las preguntas del portal leyendo tu PDF o lo que importaste desde tu perfil. Si aparece un requisito que no figura en tus datos, frena antes de enviar y guarda tu respuesta para después.
-            </p>
-          </div>
-          <div class="l-feature-visual" aria-hidden="true">
-            <div class="l-prompt-preview">
-              <div class="l-prompt-q">Pregunta del aviso: ¿Nivel de inglés?</div>
-              <div class="l-prompt-input">Intermedio (B1) — confirmado por ti</div>
-              <div class="l-prompt-foot">Se guardará para futuras postulaciones</div>
-            </div>
-          </div>
+        <div class="l-tasks-grid">
+          <article class="l-task-item">
+            <h3>Descartar ofertas por sueldo</h3>
+            <p>Fija un mínimo mensual en tus ajustes. Cuando recorres resultados, la extensión salta los avisos que pagan menos sin abrir el formulario.</p>
+          </article>
+
+          <article class="l-task-item">
+            <h3>Evitar puestos que no buscas</h3>
+            <p>Agrega palabras excluidas como prácticas o trainee, o incluye términos obligatorios para postular solo a cargos alineados contigo.</p>
+          </article>
+
+          <article class="l-task-item">
+            <h3>Importar tu perfil del portal</h3>
+            <p>Si ya llenaste tu experiencia y datos en Computrabajo o Bumeran, puedes traer esa información a Submitt con un clic.</p>
+          </article>
+
+          <article class="l-task-item">
+            <h3>Responder preguntas sin inventar</h3>
+            <p>Contesta usando únicamente tu PDF y lo que confirmaste. Si aparece un requisito nuevo, frena y guarda tu respuesta para después.</p>
+          </article>
+
+          <article class="l-task-item">
+            <h3>Recordar qué sueldo pediste</h3>
+            <p>Cada vacante enviada queda en Mi Cuenta junto con las respuestas del cuestionario para cuando recibas una llamada de entrevista.</p>
+          </article>
+
+          <article class="l-task-item">
+            <h3>Conservar créditos ante bloqueos</h3>
+            <p>Si el aviso ya cerró, ya habías postulado antes o decides cancelar frente a un CAPTCHA, el crédito reservado vuelve a tu saldo.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. CAPACIDADES BÁSICAS -->
+    <section class="l-section l-section-surface">
+      <div class="l-wrap">
+        <div class="l-section-intro">
+          <h2 class="l-h2">Capacidades básicas</h2>
         </div>
 
-        <div class="l-feature-row">
-          <div class="l-feature-copy">
-            <h2 class="l-h2">Un historial claro para cuando te llamen</h2>
-            <p class="l-feature-text">
-              Cada envío queda registrado en tu cuenta con la empresa, el portal y el sueldo que pusiste. Si un aviso cerró o cancelas ante un CAPTCHA, el crédito regresa a tu saldo.
-            </p>
+        <div class="l-cap-list">
+          <div class="l-cap-row">
+            <h3>Trabaja sobre tus sesiones ya abiertas</h3>
+            <p>No compartes tus contraseñas de Computrabajo o Bumeran. La extensión actúa directo en la pestaña donde ya iniciaste sesión.</p>
           </div>
-          <div class="l-feature-visual" aria-hidden="true">
-            <div class="l-table-preview">
-              <div class="l-tr head">
-                <span>Portal</span>
-                <span>Puesto</span>
-                <span>Estado</span>
-              </div>
-              <div class="l-tr">
-                <span>Computrabajo</span>
-                <span>Analista Comercial</span>
-                <span class="l-tag ok">Entrevista</span>
-              </div>
-              <div class="l-tr">
-                <span>Bumeran</span>
-                <span>Coordinador de Operaciones</span>
-                <span class="l-tag">Enviada</span>
-              </div>
-              <div class="l-tr">
-                <span>Computrabajo</span>
-                <span>Soporte de Sistemas</span>
-                <span class="l-tag ok">Vista</span>
-              </div>
-            </div>
+          <div class="l-cap-row">
+            <h3>Todo tu perfil vive en el panel lateral</h3>
+            <p>Sube o actualiza tu CV en PDF, ajusta tu salario esperado y gestiona tus respuestas aprendidas desde el mismo panel en Chrome.</p>
+          </div>
+          <div class="l-cap-row">
+            <h3>Tu historial viaja contigo</h3>
+            <p>Tus postulaciones, estado de seguimiento y preferencias se guardan en tu cuenta para consultarlas desde cualquier equipo.</p>
+          </div>
+          <div class="l-cap-row">
+            <h3>Todos los sectores y países de ambos portales</h3>
+            <p>Sirve para administración, ventas, sistemas, ingeniería, contabilidad o logística en México, Colombia, Perú, Chile, Argentina y más.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="precios" class="l-section">
+    <!-- 5. MANTÉN EL CONTROL (Seguridad y límites reales) -->
+    <section id="control" class="l-section">
       <div class="l-wrap">
-        <div class="l-sec-head center">
+        <div class="l-section-intro">
+          <h2 class="l-h2">Mantén el control en cada envío</h2>
+          <p class="l-sec-sub">Automatizar postulaciones no significa perder criterio sobre qué mandas y adónde.</p>
+        </div>
+
+        <div class="l-control-grid">
+          <div class="l-control-col">
+            <h3 class="l-col-label">Cómo protege tu cuenta</h3>
+            <ul class="l-clean-list">
+              <li>
+                <strong>Revisión previa opcional</strong>
+                <span>Deja activo "Revisar antes de enviar" si prefieres aprobar cada respuesta antes del clic final.</span>
+              </li>
+              <li>
+                <strong>Pausa automática ante CAPTCHA</strong>
+                <span>Nunca intenta evadir verificaciones de seguridad: detiene la ejecución para que tú decidas en la pestaña.</span>
+              </li>
+              <li>
+                <strong>Respuestas aprendidas editables</strong>
+                <span>Cualquier respuesta que confirmes queda visible en Ajustes para editarla o borrarla cuando quieras.</span>
+              </li>
+              <li>
+                <strong>Tope diario por plan</strong>
+                <span>Respeta límites diarios y pausas entre envíos para mantener un ritmo normal dentro del portal.</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="l-control-col">
+            <h3 class="l-col-label">Lo que recomendamos</h3>
+            <ul class="l-clean-list">
+              <li>
+                <strong>Empieza probando aviso por aviso</strong>
+                <span>Comprueba cómo interpreta tu CV en un par de ofertas reales antes de activar el envío por página o el piloto.</span>
+              </li>
+              <li>
+                <strong>Mantén tu CV en PDF actualizado</strong>
+                <span>Mientras más claras figuren tus fechas y habilidades en el archivo, menos preguntas te hará al postular.</span>
+              </li>
+              <li>
+                <strong>Deja el navegador abierto para el piloto</strong>
+                <span>Como funciona dentro de tu propio Chrome con tu sesión activa, requiere que tu PC esté encendida.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. PRECIOS -->
+    <section id="precios" class="l-section l-section-surface">
+      <div class="l-wrap">
+        <div class="l-section-intro center">
           <h2 class="l-h2">Precios</h2>
-          <p class="l-sec-sub">Cada crédito es una postulación completada. Pagas con Yape o tarjeta vía Mercado Pago.</p>
+          <p class="l-sec-sub">Cada crédito equivale a una postulación completada. Pagas con Yape o tarjeta vía Mercado Pago.</p>
         </div>
 
         <div id="landingPlansGrid" class="l-plans-grid">
@@ -331,7 +422,8 @@
       </div>
     </section>
 
-    <section id="faq" class="l-section l-section-surface">
+    <!-- 7. FAQ -->
+    <section id="faq" class="l-section">
       <div class="l-wrap l-faq-wrap">
         <div class="l-sec-head">
           <h2 class="l-h2">Preguntas frecuentes</h2>
@@ -341,7 +433,7 @@
         <div class="l-faq-list">
           <details class="l-faq-item">
             <summary>¿Funciona en todos los rubros y países de Computrabajo y Bumeran?</summary>
-            <p>Sí. Sirve para cualquier área o cargo (administración, ventas, ingeniería, tecnología, contabilidad, logística o atención al cliente) en México, Colombia, Perú, Chile, Argentina, Ecuador y el resto de países donde operan ambos portales.</p>
+            <p>Sí. Funciona para cualquier área o puesto en México, Colombia, Perú, Chile, Argentina, Ecuador y el resto de países donde operan Computrabajo y Bumeran.</p>
           </details>
 
           <details class="l-faq-item">
@@ -351,19 +443,30 @@
 
           <details class="l-faq-item">
             <summary>¿Qué pasa si sale un CAPTCHA o la oferta ya cerró?</summary>
-            <p>Pausa el envío para que lo resuelvas en la pestaña. Si decides cancelar o el aviso ya no estaba disponible, el crédito vuelve solo a tu cuenta.</p>
+            <p>Pausa el envío para que lo resuelvas en la pestaña. Si decides cancelar o la vacante ya estaba cerrada, el crédito vuelve solo a tu saldo.</p>
           </details>
 
           <details class="l-faq-item">
             <summary>¿El piloto programado funciona con la computadora apagada?</summary>
-            <p>No. Usa tu propia sesión de Chrome para evitar bloqueos en los portales, así que requiere que el navegador esté abierto en tu PC.</p>
+            <p>No. Corre dentro de tu Chrome usando tu propia sesión para evitar bloqueos en los portales, así que necesita el navegador abierto.</p>
           </details>
 
           <details class="l-faq-item">
             <summary>¿Los créditos del Pack 30 caducan?</summary>
-            <p>No, es un pago único y los usas cuando los necesites.</p>
+            <p>No, es pago único y los usas al ritmo que necesites.</p>
           </details>
         </div>
+      </div>
+    </section>
+
+    <!-- 8. CIERRE -->
+    <section class="l-section l-section-surface l-closing-strip">
+      <div class="l-wrap l-closing-inner">
+        <div>
+          <h2 class="l-h2">Empieza desde la pestaña en la que ya estás</h2>
+          <p class="l-sec-sub">Crea tu cuenta, sube tu CV en PDF y prueba tus primeras 5 postulaciones sin costo.</p>
+        </div>
+        <a href="/login?mode=register" class="btn btn-primary btn-lg">Crear cuenta gratis</a>
       </div>
     </section>
   </main>
@@ -377,7 +480,9 @@
         </a>
 
         <div class="l-footer-links">
-          <a href="#como-funciona">Cómo funciona</a>
+          <a href="#como-funciona">Cómo trabaja</a>
+          <a href="#tareas">Casos de uso</a>
+          <a href="#control">Control</a>
           <a href="#precios">Precios</a>
           <a href="#faq">Preguntas</a>
           <a href="/login">Entrar</a>

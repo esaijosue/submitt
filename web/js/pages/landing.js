@@ -9,16 +9,18 @@ function renderPreviewStage(modeKey) {
     const el = document.getElementById(id);
     if (el && typeof value === 'string') el.textContent = value;
   };
+  setText('showcaseHeading', data.heading);
+  setText('showcaseSummary', data.summary);
   setText('mockBrowserUrl', data.browserUrl);
   setText('mockPortalTag', data.portalTag);
   setText('mockPortalTitle', data.portalTitle);
   setText('mockPortalMeta', data.portalMeta);
   setText('mockMatchBadge', data.matchBadge);
   setText('mockStepState', data.stepState);
-  setText('mockQ1Label', data.q1Label);
-  setText('mockQ1Value', data.q1Value);
-  setText('mockQ2Label', data.q2Label);
-  setText('mockQ2Value', data.q2Value);
+  setText('mockQ1Label', data.row1Label);
+  setText('mockQ1Value', data.row1Value);
+  setText('mockQ2Label', data.row2Label);
+  setText('mockQ2Value', data.row2Value);
   setText('mockFooterNote', data.footerNote);
   setText('mockCtaLabel', data.ctaLabel);
 }
