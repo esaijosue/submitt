@@ -27,7 +27,13 @@ export const MESSAGES = {
     scannedPdfHeuristicDisabled: 'Tu PDF parece escaneado como imagen. Activa OpenRouter/Gemini para procesarlo.',
     pdfNotFound: 'No hay PDF cargado.',
     defaultFileName: 'cv.pdf',
-    manualFileName: 'manual'
+    manualFileName: 'manual',
+    portalDefaultName: 'portal',
+    insufficientPortalText: 'No hay suficiente texto de perfil en la pestaña actual.',
+    keptSalaryNote: (kept, portal) => `sueldo S/ ${kept} (en portal: S/ ${portal})`,
+    keptCityNote: (kept, portal) => `ciudad ${kept} (en portal: ${portal})`,
+    syncNoteKept: (notes) => `Se mantiene tu ${notes.join(' y ')} de Submitt.`,
+    defaultAvailability: 'Inmediata'
   },
   apply: {
     uploadCvFirst: 'Primero sube tu CV en PDF.',
@@ -102,7 +108,13 @@ export const MESSAGES = {
       salaryTipApprox: (gross, netApprox) =>
         `Referencia planilla Perú: S/ ${gross} brutos equivale aprox. a S/ ${netApprox} netos tras descuentos (~13%).`,
       summaryAnswer: (expTxt, skillsTxt, jobTitle) =>
-        `Cuento con ${expTxt}${skillsTxt ? ` en ${skillsTxt}` : ''}, alineada con lo que requieren para ${jobTitle || 'el puesto'}.`
+        `Cuento con ${expTxt}${skillsTxt ? ` en ${skillsTxt}` : ''}, alineada con lo que requieren para ${jobTitle || 'el puesto'}.`,
+      agentReadyToSubmitStatus: 'Listo para revisar y enviar',
+      agentProcessingStatus: 'Procesando aviso',
+      agentLocalThought: 'Modo heurístico local.',
+      agentQuestionFallback: 'Pregunta del portal',
+      agentLocalReason: 'Modo local',
+      agentCaptchaBlocked: 'CAPTCHA detectado'
     },
     cvSystemPrompt: [
       'Eres un extractor universal de datos de CV para cualquier profesion o industria en Peru y LATAM.',
@@ -131,7 +143,7 @@ export const MESSAGES = {
     applySystemPrompt: [
       'Asistes a un candidato en Peru/LATAM a responder formularios de postulacion.',
       'REGLAS ESTRICTAS:',
-      '1) Veracidad absoluta: nunca inventes anos de experiencia, licencias, certificaciones ni pretencion salarial si faltan en el perfil. Si falta el dato, devuelve value: null y needsUserInput: true.',
+      '1) Veracidad absoluta: nunca inventes anos de experiencia, licencias, certificaciones ni pretensión salarial si faltan en el perfil. Si falta el dato, devuelve value: null y needsUserInput: true.',
       '2) Redaccion humana y directa: escribe como un profesional peruano real. Prohibido usar muletillas de IA ("me apasiona profundamente", "sin duda", "no es solo X, es Y", "en un mundo cada vez mas", "entusiasmado por contribuir al exito"). Maximo 2 a 3 oraciones concretas en preguntas abiertas.',
       '3) Para campos select o radio, value debe coincidir exactamente con uno de los values de options.',
       '4) Para campos number o preguntas de sueldo / pretensión salarial / años de experiencia, devuelve únicamente dígitos enteros (ej. "3500", "4"), sin "S/", comas ni palabras, para evitar filtros automáticos de Computrabajo o Bumeran.',

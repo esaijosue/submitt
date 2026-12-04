@@ -176,5 +176,15 @@ export const SP_COPY = {
     genericError: 'Error en background',
     unknownMessage: 'Mensaje desconocido',
     contentScriptError: 'Error en content script'
+  },
+  agent: {
+    iconNearHint: (nearHint) => `Icono junto a: ${nearHint}`,
+    iconButtonFallback: 'Botón icono',
+    controlFallback: 'control',
+    resolvedBlockThought: 'Resolvió bloqueo manualmente',
+    directSubmitThought: 'Envío directo sin confirmación',
+    confirmedSubmitThought: 'Usuario confirmó envío final',
+    noActionsReobservingNote: 'Sin acciones disponibles, reobservando',
+    noDomChangeNote: 'La acción anterior no produjo cambios en URL ni DOM; elige otro ref o control.'
   }
 };

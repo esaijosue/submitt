@@ -106,7 +106,21 @@ export function createAgentProgressCard() {
   };
 }
 
-export function promptAgentUserInput({ question, reason, suggestedValue = '' }) {
+function bindAbortSettlement(card, signal, onAbortResolve) {
+  if (!signal) return () => {};
+  const handler = () => {
+    card.remove();
+    onAbortResolve();
+  };
+  if (signal.aborted) {
+    queueMicrotask(handler);
+    return () => {};
+  }
+  signal.addEventListener('abort', handler, { once: true });
+  return () => signal.removeEventListener('abort', handler);
+}
+
+export function promptAgentUserInput({ question, reason, suggestedValue = '', signal = null }) {
   return new Promise((resolve) => {
     clearTransientCards();
     const card = document.createElement('div');
@@ -128,6 +142,15 @@ export function promptAgentUserInput({ question, reason, suggestedValue = '' }) 
     const inputEl = card.querySelector('.agent-user-input');
     const contBtn = card.querySelector('.agent-continue-btn');
     const skipBtn = card.querySelector('.agent-skip-btn');
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      detachAbort();
+      card.remove();
+      resolve(result);
+    };
+    const detachAbort = bindAbortSettlement(card, signal, () => finish({ action: 'skip', value: '' }));
 
     contBtn.addEventListener('click', () => {
       const val = String(inputEl.value || '').trim();
@@ -135,21 +158,17 @@ export function promptAgentUserInput({ question, reason, suggestedValue = '' }) 
         inputEl.focus();
         return;
       }
-      card.remove();
-      resolve({ action: 'answer', value: val });
+      finish({ action: 'answer', value: val });
     });
 
-    skipBtn.addEventListener('click', () => {
-      card.remove();
-      resolve({ action: 'skip', value: '' });
-    });
+    skipBtn.addEventListener('click', () => finish({ action: 'skip', value: '' }));
 
     els.feedContainer.prepend(card);
     inputEl.focus();
   });
 }
 
-export function promptAgentBlocked({ reason }) {
+export function promptAgentBlocked({ reason, signal = null }) {
   return new Promise((resolve) => {
     clearTransientCards();
     const card = document.createElement('div');
@@ -164,20 +183,24 @@ export function promptAgentBlocked({ reason }) {
       </div>
     `;
 
-    card.querySelector('.agent-resume-btn').addEventListener('click', () => {
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      detachAbort();
       card.remove();
-      resolve('resume');
-    });
-    card.querySelector('.agent-cancel-btn').addEventListener('click', () => {
-      card.remove();
-      resolve('cancel');
-    });
+      resolve(result);
+    };
+    const detachAbort = bindAbortSettlement(card, signal, () => finish('cancel'));
+
+    card.querySelector('.agent-resume-btn').addEventListener('click', () => finish('resume'));
+    card.querySelector('.agent-cancel-btn').addEventListener('click', () => finish('cancel'));
 
     els.feedContainer.prepend(card);
   });
 }
 
-export function promptConfirmSubmit({ summary = '', title = '' }) {
+export function promptConfirmSubmit({ summary = '', title = '', signal = null }) {
   return new Promise((resolve) => {
     clearTransientCards();
     const card = document.createElement('div');
@@ -192,14 +215,18 @@ export function promptConfirmSubmit({ summary = '', title = '' }) {
       </div>
     `;
 
-    card.querySelector('.agent-confirm-send-btn').addEventListener('click', () => {
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      detachAbort();
       card.remove();
-      resolve('confirm');
-    });
-    card.querySelector('.agent-confirm-cancel-btn').addEventListener('click', () => {
-      card.remove();
-      resolve('cancel');
-    });
+      resolve(result);
+    };
+    const detachAbort = bindAbortSettlement(card, signal, () => finish('cancel'));
+
+    card.querySelector('.agent-confirm-send-btn').addEventListener('click', () => finish('confirm'));
+    card.querySelector('.agent-confirm-cancel-btn').addEventListener('click', () => finish('cancel'));
 
     els.feedContainer.prepend(card);
   });

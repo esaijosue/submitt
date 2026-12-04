@@ -55,7 +55,7 @@ function sanitizePrefsPatch(existing, patch) {
     next.expectedSalaryPen = sanitizeOptionalNumber(patch.expectedSalaryPen, { min: 0, max: 500_000 });
   }
   if ('district' in patch) next.district = String(patch.district || '').trim().slice(0, 120);
-  if ('availability' in patch) next.availability = String(patch.availability || 'Inmediata').trim().slice(0, 80);
+  if ('availability' in patch) next.availability = String(patch.availability || MESSAGES.profile.defaultAvailability).trim().slice(0, 80);
   if ('driverLicense' in patch) {
     next.driverLicense = patch.driverLicense ? String(patch.driverLicense).trim().slice(0, 40) : null;
   }
@@ -120,7 +120,7 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
     });
 
     const prev = await repo.getProfile(user.id);
-    const preferences = prev?.preferences || buildDefaultPreferences(config);
+    const preferences = { ...(prev?.preferences || buildDefaultPreferences(config)) };
     if (!preferences.district && (profile.district || profile.location)) {
       preferences.district = profile.district || profile.location;
     }
@@ -160,6 +160,7 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
     const pdfBuffer = Buffer.from(profileEntry.pdfBase64, 'base64');
     res.writeHead(200, {
       'Content-Type': 'application/pdf',
+      'X-Content-Type-Options': 'nosniff',
       'Content-Disposition': `inline; filename="${encodeURIComponent(profileEntry.fileName || MESSAGES.profile.defaultFileName)}"`,
       'Content-Length': pdfBuffer.length,
       ...corsHeadersFor(req, config)
@@ -203,11 +204,13 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
     const user = await getAuthUser(req, repo, config.jwtSecret);
     if (!user) throw httpError.unauthorized();
 
+    cvLimiter.consume(`merge:${user.id}`);
+
     const body = await readJsonBody(req, config.maxJsonBodyBytes);
     const portalText = String(body.portalText || '').trim();
-    const portalName = String(body.portalName || 'portal').trim().slice(0, 60);
+    const portalName = String(body.portalName || MESSAGES.profile.portalDefaultName).trim().slice(0, 60);
     if (portalText.length < 25) {
-      throw httpError.badRequest(MESSAGES.apply.readError || 'No hay suficiente texto de perfil en la pestaña actual.');
+      throw httpError.badRequest(MESSAGES.profile.insufficientPortalText);
     }
 
     const existing = (await repo.getProfile(user.id)) || {
@@ -240,13 +243,13 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
 
     const keptNotes = [];
     if (preferencesPatch.expectedSalaryPen && prevPrefs.expectedSalaryPen && Number(preferencesPatch.expectedSalaryPen) !== Number(prevPrefs.expectedSalaryPen)) {
-      keptNotes.push(`sueldo S/ ${prevPrefs.expectedSalaryPen} (en portal: S/ ${preferencesPatch.expectedSalaryPen})`);
+      keptNotes.push(MESSAGES.profile.keptSalaryNote(prevPrefs.expectedSalaryPen, preferencesPatch.expectedSalaryPen));
     }
     if (preferencesPatch.district && prevPrefs.district && preferencesPatch.district.toLowerCase() !== prevPrefs.district.toLowerCase()) {
-      keptNotes.push(`ciudad ${prevPrefs.district} (en portal: ${preferencesPatch.district})`);
+      keptNotes.push(MESSAGES.profile.keptCityNote(prevPrefs.district, preferencesPatch.district));
     }
     const syncNote = keptNotes.length
-      ? `Se mantiene tu ${keptNotes.join(' y ')} de Submitt.`
+      ? MESSAGES.profile.syncNoteKept(keptNotes)
       : '';
 
     const saved = await repo.upsertProfile(user.id, {

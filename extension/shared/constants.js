@@ -27,6 +27,7 @@ export const ENDPOINTS = {
   register: '/api/auth/register',
   me: '/api/auth/me',
   events: '/api/events',
+  eventsTicket: '/api/events/ticket',
   profile: '/api/profile',
   profileCv: '/api/profile/cv',
   profileMergePortal: '/api/profile/merge-portal',

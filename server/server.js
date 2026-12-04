@@ -70,6 +70,15 @@ export async function createAppServer() {
         return;
       }
 
+      if (req.method === 'POST' && pathname === '/api/events/ticket') {
+        const { getAuthUser } = await import('./auth/jwt.js');
+        const user = await getAuthUser(req, repo, config.jwtSecret);
+        if (!user) throw httpError.unauthorized();
+        telemetryLimiter.consume(`sse-ticket:${user.id}`);
+        sendJson(req, res, 200, { ticket: realtime.issueTicket(user.id) }, config);
+        return;
+      }
+
       if (req.method === 'GET' && pathname === '/api/events') {
         const handled = await realtime.handleSse({ req, res, url, repo, config });
         if (!handled) throw httpError.unauthorized();
@@ -109,6 +118,7 @@ export async function createAppServer() {
 
   server.repo = repo;
   server.realtime = realtime;
+  server.on('close', () => realtime.closeAll());
   return server;
 }
 

@@ -64,7 +64,7 @@ export function createSessionController({ onRefreshTabState }) {
     }
   }
 
-  function connectRealtimeStream() {
+  async function connectRealtimeStream() {
     if (!state.token || !state.apiBase || typeof EventSource !== 'function') {
       closeRealtimeStream();
       return;
@@ -73,13 +73,24 @@ export function createSessionController({ onRefreshTabState }) {
     if (sseSource && sseKey === nextKey && sseSource.readyState !== 2) return;
     closeRealtimeStream();
     sseKey = nextKey;
-    const streamUrl = `${state.apiBase.replace(/\/$/, '')}${ENDPOINTS.events}?token=${encodeURIComponent(state.token)}`;
-    sseSource = new EventSource(streamUrl);
-    sseSource.addEventListener('sync', () => {
-      if (!state.isRunning) {
-        loadSession({ skipWebPull: true, preserveView: true });
-      }
-    });
+    try {
+      const { ticket } = await apiFetch(state.apiBase, state.token, ENDPOINTS.eventsTicket, { method: 'POST' });
+      if (sseKey !== nextKey || !ticket) return;
+      const streamUrl = `${state.apiBase.replace(/\/$/, '')}${ENDPOINTS.events}?ticket=${encodeURIComponent(ticket)}`;
+      sseSource = new EventSource(streamUrl);
+      sseSource.addEventListener('sync', () => {
+        if (!state.isRunning) {
+          loadSession({ skipWebPull: true, preserveView: true });
+        }
+      });
+      sseSource.addEventListener('error', () => {
+        if (sseSource?.readyState === 2) {
+          sseKey = '';
+        }
+      });
+    } catch {
+      if (sseKey === nextKey) sseKey = '';
+    }
   }
 
   function setSpAuthMode(mode) {

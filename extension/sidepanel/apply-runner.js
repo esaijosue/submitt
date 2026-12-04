@@ -37,6 +37,7 @@ function abortableSleep(ms, signal) {
 async function navigateTabAndWait(tabId, url, signal) {
   if (signal?.aborted) return;
 
+  let sawLoading = false;
   const navComplete = new Promise((resolve) => {
     let settled = false;
     const cleanup = () => {
@@ -49,7 +50,9 @@ async function navigateTabAndWait(tabId, url, signal) {
     };
     const timer = setTimeout(cleanup, TIMINGS.tabNavigationTimeoutMs);
     function onUpdated(updatedTabId, info) {
-      if (updatedTabId === tabId && info.status === 'complete') {
+      if (updatedTabId !== tabId) return;
+      if (info.status === 'loading') sawLoading = true;
+      if (info.status === 'complete' && sawLoading) {
         cleanup();
       }
     }
@@ -169,6 +172,8 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
 
   let lastActionSig = '';
   let repeatSigCount = 0;
+  let interactiveRetries = 0;
+  const maxInteractiveRetries = 6;
 
   const waitWhilePaused = async () => {
     let didPause = false;
@@ -299,34 +304,44 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
 
       if (decision.status === 'blocked') {
         progress.setHidden(true);
-        const res = await promptAgentBlocked({ reason: decision.blockedReason || SP_COPY.apply.loginRequiredBody });
+        const res = await promptAgentBlocked({
+          reason: decision.blockedReason || SP_COPY.apply.loginRequiredBody,
+          signal: localAbortCtrl.signal
+        });
         progress.setHidden(false);
         if (res === 'cancel' || stoppedLocally || signal?.aborted || state.abortBatch) {
           await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'blocked_cancelled' });
           progress.finish(SP_COPY.apply.agentStoppedTitle, decision.blockedReason || SP_COPY.apply.agentStoppedBody, 'warn');
           return { status: 'blocked' };
         }
-        history.push({ step, thought: decision.thought, userAction: 'Resolvio bloqueo manualmente' });
+        history.push({ step, thought: decision.thought, userAction: SP_COPY.agent.resolvedBlockThought });
         continue;
       }
 
       if (decision.status === 'ready_to_submit') {
-        const shouldConfirmNow = Boolean(els.batchAutoSendCheck?.checked) && !userConfirmedSubmit;
+        const shouldConfirmNow = Boolean(els.batchAutoSendCheck ? els.batchAutoSendCheck.checked : true) && !userConfirmedSubmit;
         const pendingSubmitActions = Array.isArray(decision.actions) ? decision.actions : [];
         if (!shouldConfirmNow) {
           if (pendingSubmitActions.length) {
             progress.setProgress(SP_COPY.apply.agentRunningTitle, SP_COPY.apply.agentSubmittingBody);
             await agentActOnTab(tabId, pendingSubmitActions, obs.refs);
-            history.push({ step, thought: 'Envio directo sin confirmacion', actions: pendingSubmitActions });
+            history.push({ step, thought: SP_COPY.agent.directSubmitThought, actions: pendingSubmitActions });
             continue;
           }
-          step -= 1;
+          stallCount += 1;
+          if (stallCount >= 3) {
+            await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'agent_no_actions_stall' });
+            progress.finish(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
+            return { status: 'stalled' };
+          }
+          history.push({ step, thought: decision.thought, note: SP_COPY.agent.noActionsReobservingNote });
           continue;
         }
         progress.setHidden(true);
         const choice = await promptConfirmSubmit({
           title: lastJobMeta.title,
-          summary: SP_COPY.apply.confirmSubmitBody
+          summary: SP_COPY.apply.confirmSubmitBody,
+          signal: localAbortCtrl.signal
         });
         progress.setHidden(false);
         if (choice === 'cancel' || isAborted()) {
@@ -338,18 +353,29 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         userConfirmedSubmit = true;
         if (pendingSubmitActions.length) {
           await agentActOnTab(tabId, pendingSubmitActions, obs.refs);
-          history.push({ step, thought: 'Usuario confirmo envio final', actions: pendingSubmitActions });
+          history.push({ step, thought: SP_COPY.agent.confirmedSubmitThought, actions: pendingSubmitActions });
           continue;
         }
-        step -= 1;
+        if (interactiveRetries < maxInteractiveRetries) {
+          interactiveRetries += 1;
+          step -= 1;
+        }
         continue;
       }
 
       if (decision.status === 'ask_user' && decision.questionForUser) {
         progress.setHidden(true);
-        const reply = await promptAgentUserInput(decision.questionForUser);
+        const reply = await promptAgentUserInput({
+          ...decision.questionForUser,
+          signal: localAbortCtrl.signal
+        });
         progress.setHidden(false);
-        if (reply.action === 'skip' || stoppedLocally || signal?.aborted || state.abortBatch) {
+        if (isAborted()) {
+          await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'stopped_by_user' });
+          progress.finish(SP_COPY.apply.agentStoppedTitle, SP_COPY.apply.agentStoppedBody, 'warn');
+          return { status: 'stopped' };
+        }
+        if (reply.action === 'skip') {
           await refundUnusedReservation({ reservationId, portal, jobUrl, issue: 'user_skipped_question' });
           progress.finish(SP_COPY.apply.agentSkipTitle, lastJobMeta.title || SP_COPY.apply.agentStoppedBody, 'warn');
           return { status: 'skipped' };
@@ -364,7 +390,10 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
           questionAsked: decision.questionForUser.question,
           userReply: reply.value
         });
-        step -= 1; // No consumir presupuesto de pasos por respuestas interactivas al usuario
+        if (interactiveRetries < maxInteractiveRetries) {
+          interactiveRetries += 1;
+          step -= 1;
+        }
         continue;
       }
 
@@ -376,7 +405,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
           progress.finish(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
           return { status: 'stalled' };
         }
-        history.push({ step, thought: decision.thought, note: 'Sin acciones disponibles, reobservando' });
+        history.push({ step, thought: decision.thought, note: SP_COPY.agent.noActionsReobservingNote });
         continue;
       }
 
@@ -416,7 +445,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
         receipts: (actRes?.receipts || []).map((r) => ({ op: r.op, ref: r.ref, ok: r.ok, readBack: r.readBack })),
         urlChanged: Boolean(actRes?.evidence?.urlChanged),
         contentChanged: Boolean(actRes?.evidence?.contentChanged),
-        ...(!changed ? { note: 'La accion anterior no produjo cambios en URL ni DOM; elige otro ref o control.' } : {})
+        ...(!changed ? { note: SP_COPY.agent.noDomChangeNote } : {})
       });
 
       if (stallCount >= 3) {
@@ -478,18 +507,23 @@ export async function runBatchFromSearchList(tabId, portal) {
 
     for (let i = 0; i < limit; i++) {
       if (state.abortBatch || signal.aborted) {
-        appendFeedCard({ title: SP_COPY.batch.stoppedTitle, bodyHtml: `<p class="small">${SP_COPY.batch.stoppedBody}</p>`, tone: 'warn' });
+        appendFeedCard({ title: SP_COPY.batch.stoppedTitle, bodyHtml: `<p class="small">${escapeHtml(SP_COPY.batch.stoppedBody)}</p>`, tone: 'warn' });
         break;
       }
 
       const jobItem = filtered[i];
       els.batchTitle.textContent = SP_COPY.batch.evaluating(i + 1, limit);
-      await navigateTabAndWait(tabId, jobItem.url, signal);
-      if (state.abortBatch || signal.aborted) break;
+      try {
+        await navigateTabAndWait(tabId, jobItem.url, signal);
+        if (state.abortBatch || signal.aborted) break;
 
-      const out = await processSingleJobTab(tabId, portal, { strictMatch: true, signal });
-      if (out.status === 'blocked' || out.status === 'stopped') {
-        break;
+        const out = await processSingleJobTab(tabId, portal, { strictMatch: true, signal });
+        if (out.status === 'blocked' || out.status === 'stopped') {
+          break;
+        }
+      } catch (err) {
+        if (state.abortBatch || signal.aborted) break;
+        appendFeedCard({ title: SP_COPY.apply.actionFailedTitle, bodyHtml: `<p class="small">${escapeHtml(err?.message || SP_COPY.apply.readError)}</p>`, tone: 'error' });
       }
 
       if (i < limit - 1 && !state.abortBatch) {
@@ -502,8 +536,14 @@ export async function runBatchFromSearchList(tabId, portal) {
     if (!state.abortBatch && listRes?.nextPageUrl) {
       appendNextPageCard({
         onContinue: async () => {
-          await navigateTabAndWait(tabId, listRes.nextPageUrl, undefined);
-          await runBatchFromSearchList(tabId, portal);
+          try {
+            const nextCtrl = new AbortController();
+            state.batchAbortController = nextCtrl;
+            await navigateTabAndWait(tabId, listRes.nextPageUrl, nextCtrl.signal);
+            await runBatchFromSearchList(tabId, portal);
+          } catch (err) {
+            appendFeedCard({ title: SP_COPY.apply.actionFailedTitle, bodyHtml: `<p class="small">${escapeHtml(err?.message || SP_COPY.apply.readError)}</p>`, tone: 'error' });
+          }
         }
       });
     }

@@ -295,21 +295,31 @@ export function initAccountPage() {
   });
 
   let sseTimer = null;
-  const tok = getToken();
-  const sse = tok && typeof EventSource === 'function'
-    ? new EventSource(`${ENDPOINTS.events}?token=${encodeURIComponent(tok)}`)
-    : null;
-  sse?.addEventListener('sync', () => {
+  let sse = null;
+  let pageUnloaded = false;
+  if (getToken() && typeof EventSource === 'function') {
+    apiFetch(ENDPOINTS.eventsTicket, { method: 'POST' })
+      .then(({ ticket }) => {
+        if (pageUnloaded || !ticket) return;
+        sse = new EventSource(`${ENDPOINTS.events}?ticket=${encodeURIComponent(ticket)}`);
+        sse.addEventListener('sync', () => {
+          clearTimeout(sseTimer);
+          sseTimer = setTimeout(() => {
+            if (!document.activeElement || !document.getElementById('tab-profile')?.contains(document.activeElement)) {
+              refreshAccountData();
+            } else {
+              apiFetch(ENDPOINTS.me).then((me) => updateHeaderAndAvatar(me)).catch(() => {});
+            }
+          }, 120);
+        });
+      })
+      .catch(() => {});
+  }
+  window.addEventListener('beforeunload', () => {
+    pageUnloaded = true;
     clearTimeout(sseTimer);
-    sseTimer = setTimeout(() => {
-      if (!document.activeElement || !document.getElementById('tab-profile')?.contains(document.activeElement)) {
-        refreshAccountData();
-      } else {
-        apiFetch(ENDPOINTS.me).then((me) => updateHeaderAndAvatar(me)).catch(() => {});
-      }
-    }, 120);
-  });
-  window.addEventListener('beforeunload', () => sse?.close(), { once: true });
+    sse?.close();
+  }, { once: true });
 
   refreshAccountData();
 }

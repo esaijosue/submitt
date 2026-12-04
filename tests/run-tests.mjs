@@ -16,7 +16,7 @@ const { createAppServer } = await import('../server/server.js');
 const { timingSafeEqualHex } = await import('../server/auth/jwt.js');
 const { makePasswordHash, verifyPassword } = await import('../server/auth/password.js');
 const { buildPrepareCacheKey, normalizeOfferUrl } = await import('../server/routes/apply.routes.js');
-const { sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult, normalizeAgentStepResult } = await import('../server/llm-gateway.js');
+const { safeJsonParse, sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult, normalizeAgentStepResult } = await import('../server/llm-gateway.js');
 const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults } = await import('../server/db/defaults.js');
 const { escapeHtml, extractMaxOfferedSalaryPen, evaluateJobLocalFilters } = await import('../extension/shared/dom-utils.js');
 
@@ -69,8 +69,10 @@ assert.equal(await verifyPassword('clave1234', 'scrypt:malformed'), false);
 
 assert.equal(escapeHtml(`"a'b<c>&`), '&quot;a&#39;b&lt;c&gt;&amp;');
 assert.equal(sanitizeNumericFieldValue({ type: 'text', label: 'Pretensión salarial' }, 'S/ 4,500'), '4500');
+assert.equal(sanitizeNumericFieldValue({ type: 'text', label: 'Pretensión salarial' }, 'S/ 4,500.00'), '4500');
 assert.equal(sanitizeNumericFieldValue({ type: 'text', label: 'Años de experiencia' }, '7 años'), '7');
 assert.equal(sanitizeNumericFieldValue({ type: 'textarea', label: 'Sobre ti' }, '7 años'), '7 años');
+assert.throws(() => safeJsonParse('prefix {malformed json} suffix'), (err) => err?.status === 422);
 assert.ok(buildSalaryTip({ expectedSalaryPen: 4000 }, [{ label: 'Sueldo pretendido' }])?.includes('3480'));
 assert.deepEqual(mapFallbackTarget('gemini', 'gemini-2.5-flash-lite'), {
   provider: 'openrouter',
@@ -614,6 +616,35 @@ try {
   });
   assert.equal(mergedPortal.status, 200);
   assert.ok(mergedPortal.data.profile);
+
+  // Thought con palabra "sueldo" NO debe corromper campo de dirección abierta
+  const safeAddressAgent = normalizeAgentStepResult(
+    {
+      status: 'continue',
+      thought: 'Revisando sueldo y dirección del candidato.',
+      actions: [{ op: 'type', ref: 7, text: 'Av. Javier Prado 1234' }]
+    },
+    { 7: { ref: 7, role: 'textbox', name: 'Dirección actual' } },
+    {},
+    {}
+  );
+  assert.equal(safeAddressAgent.actions[0].text, 'Av. Javier Prado 1234');
+
+  // Ticket SSE efímero de un solo uso y rechazo de JWT directo en query
+  const ticketRes = await req('/api/events/ticket', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` }
+  });
+  assert.equal(ticketRes.status, 200);
+  assert.ok(ticketRes.data.ticket);
+  const sseRejectQueryJwt = await fetch(`${BASE}/api/events?token=${encodeURIComponent(userToken)}`);
+  assert.equal(sseRejectQueryJwt.status, 401);
+  const sseAc = new AbortController();
+  const sseOk = await fetch(`${BASE}/api/events?ticket=${encodeURIComponent(ticketRes.data.ticket)}`, { signal: sseAc.signal });
+  assert.equal(sseOk.status, 200);
+  sseAc.abort();
+  const sseReplay = await fetch(`${BASE}/api/events?ticket=${encodeURIComponent(ticketRes.data.ticket)}`);
+  assert.equal(sseReplay.status, 401);
 
   const overview = await req('/api/admin/overview', {
     headers: { Authorization: `Bearer ${adminToken}` }
