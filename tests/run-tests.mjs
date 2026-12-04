@@ -46,7 +46,9 @@ function collectJsFiles(dir, out = []) {
 // 1. Validar manifest.json, iconos y scope seguro de web_accessible_resources
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/manifest.json'), 'utf8'));
 assert.equal(manifest.manifest_version, 3);
-assert.equal(manifest.name, 'Submitt');
+assert.equal(manifest.short_name, 'Submitt');
+assert.ok(manifest.name.startsWith('Submitt'));
+assert.ok(manifest.description.length <= 132, 'La descripción no debe superar 132 caracteres para Chrome Web Store');
 assert.ok(manifest.permissions.includes('sidePanel'));
 assert.ok(manifest.permissions.includes('alarms'));
 for (const size of ['16', '32', '48', '128']) {
@@ -55,6 +57,7 @@ for (const size of ['16', '32', '48', '128']) {
 const warMatches = manifest.web_accessible_resources?.[0]?.matches || [];
 assert.ok(!warMatches.includes('<all_urls>'), 'web_accessible_resources no debe exponer <all_urls>');
 assert.ok(manifest.host_permissions.includes('https://submittcv.com/*'));
+assert.ok(!manifest.host_permissions.some((u) => u.includes('localhost') || u.includes('127.0.0.1')));
 
 // 2. Validar sintaxis JS de todos los archivos del proyecto automáticamente
 const allJsFiles = [
