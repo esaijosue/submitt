@@ -975,6 +975,7 @@ input[type="text"],
 input[type="email"],
 input[type="password"],
 input[type="number"],
+input[type="tel"],
 select,
 textarea {
   width: 100%;
@@ -1151,6 +1152,30 @@ tr:last-child td {
 
 .hidden {
   display: none !important;
+}
+
+.plan-card.selected {
+  border-color: var(--accent);
+}
+
+.checkout-panel {
+  max-width: 620px;
+}
+
+.mp-field-box {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+}
+
+.mp-field-box iframe {
+  width: 100%;
+  height: 100%;
 }
 
 @media (max-width: 820px) {

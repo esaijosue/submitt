@@ -52,7 +52,26 @@ export const MESSAGES = {
   billing: {
     invalidPlan: 'Plan inválido.',
     pendingReviewMessage: 'Solicitud registrada. Pendiente de aprobación.',
-    checkoutGatewayError: 'No se pudo iniciar el checkout en Mercado Pago.',
+    checkoutGatewayError: 'No se pudo procesar el pago con Mercado Pago.',
+    missingToken: 'Falta el token de pago generado por Mercado Pago.',
+    missingPaymentMethod: 'Selecciona un medio de pago válido.',
+    paymentApproved: '¡Pago aprobado! Tus créditos ya están disponibles en tu cuenta.',
+    paymentPending: 'Pago en proceso de validación. Tus créditos se acreditarán apenas se confirme.',
+    paymentRejectedDefault: 'El pago fue rechazado. Verifica los datos o intenta con otro medio.',
+    paymentRejectedByDetail: (detail) => {
+      const map = {
+        cc_rejected_insufficient_amount: 'Saldo insuficiente para completar el pago.',
+        cc_rejected_bad_filled_security_code: 'El código de seguridad (CVV) es incorrecto.',
+        cc_rejected_bad_filled_date: 'La fecha de vencimiento de la tarjeta es incorrecta.',
+        cc_rejected_bad_filled_card_number: 'El número de tarjeta ingresado no es válido.',
+        cc_rejected_call_for_authorize: 'Tu banco requiere autorizar este pago antes de procesarlo.',
+        cc_rejected_card_disabled: 'La tarjeta no está habilitada para compras por internet.',
+        cc_rejected_max_attempts: 'Alcanzaste el máximo de intentos con esta tarjeta.',
+        cc_rejected_duplicated_payment: 'Ya se procesó un pago idéntico hace unos instantes.',
+        cc_rejected_invalid_installments: 'La cantidad de cuotas no está permitida para esta tarjeta.'
+      };
+      return map[detail] || 'El pago fue rechazado. Verifica los datos o intenta con otro medio.';
+    },
     mpVerificationFailed: (status) => `No se pudo verificar el pago en Mercado Pago (${status}).`,
     missingPaymentId: 'Falta data.id',
     invalidWebhookSignature: 'Firma webhook inválida.',

@@ -95,8 +95,9 @@ export function getRuntimeConfig() {
     externalTimeoutMs: parsePositiveNumber(process.env.EXTERNAL_TIMEOUT_MS, 30000),
     pdftotextPath: process.env.PDFTOTEXT_PATH || '',
     mercadopago: {
-      accessToken: process.env.MP_ACCESS_TOKEN || '',
-      webhookSecret: process.env.MP_WEBHOOK_SECRET || ''
+      publicKey: String(process.env.MP_PUBLIC_KEY || '').trim(),
+      accessToken: String(process.env.MP_ACCESS_TOKEN || '').trim(),
+      webhookSecret: String(process.env.MP_WEBHOOK_SECRET || '').trim()
     },
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID || '',

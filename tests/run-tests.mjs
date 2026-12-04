@@ -13,6 +13,9 @@ process.env.LLM_MODEL = 'local_heuristic';
 process.env.GOOGLE_CLIENT_ID = '';
 process.env.GOOGLE_CLIENT_SECRET = '';
 process.env.GA_MEASUREMENT_ID = '';
+process.env.MP_PUBLIC_KEY = '';
+process.env.MP_ACCESS_TOKEN = '';
+process.env.MP_WEBHOOK_SECRET = '';
 delete process.env.DATABASE_URL;
 
 const { createAppServer } = await import('../server/server.js');
@@ -413,6 +416,11 @@ try {
   assert.equal(badStatusPatch.status, 400);
 
   // Pago + actualización de créditos Y dailyLimit al aprobar
+  const plansRes = await req('/api/billing/plans');
+  assert.equal(plansRes.status, 200);
+  assert.equal(plansRes.data.directCheckoutEnabled, false);
+  assert.equal(plansRes.data.mpPublicKey, '');
+
   const checkout = await req('/api/billing/checkout', {
     method: 'POST',
     headers: { Authorization: `Bearer ${userToken}` },

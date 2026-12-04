@@ -18,18 +18,19 @@ import {
   withButtonBusy
 } from '../dom.js';
 import { createPdfViewer } from '../pdf-viewer.js';
+import { createDirectCheckoutController } from '../checkout.js?v=4';
 
 function renderPlansHtml(plans) {
   return plans
     .filter((pl) => pl.pricePen > 0)
     .map((pl) => `
-      <div class="panel mb-0">
+      <div class="panel mb-0 plan-card" data-plan-card="${escapeHtml(pl.id)}">
         <div class="row between mb-xs">
           <strong>${escapeHtml(pl.name)}</strong>
           <span class="pill pill-accent">${WEB_COPY.common.currencyPrefix}${pl.pricePen}</span>
         </div>
         <p class="muted small plan-desc">${escapeHtml(pl.description)}</p>
-        <button class="btn btn-secondary btn-sm buy-plan-btn" data-plan="${escapeHtml(pl.id)}">
+        <button type="button" class="btn btn-secondary btn-sm buy-plan-btn" data-plan="${escapeHtml(pl.id)}">
           ${WEB_COPY.billing.payButton}
         </button>
       </div>
@@ -136,10 +137,16 @@ export function initAccountPage() {
   }
 
   let lastAccountData = null;
+  let availablePlans = [];
   let cvNoticeTimer = null;
   let pendingInitialPdfView = new URLSearchParams(window.location.search).get('view') === 'pdf';
   const pdfViewer = createPdfViewer({ getAccountData: () => lastAccountData });
   pdfViewer.bindEvents();
+
+  const directCheckout = createDirectCheckoutController({
+    getAccountData: () => lastAccountData,
+    onPaymentSuccess: () => refreshAccountData()
+  });
 
   const plansEl = document.getElementById('plansContainer');
   const tbody = document.getElementById('appsTableBody');
@@ -148,24 +155,8 @@ export function initAccountPage() {
   plansEl.addEventListener('click', (e) => {
     const btn = e.target.closest('.buy-plan-btn');
     if (!btn) return;
-    const msg = document.getElementById('billingMsg');
-    withButtonBusy(btn, async () => {
-      setNotice(msg, '');
-      try {
-        const out = await apiFetch(ENDPOINTS.billingCheckout, {
-          method: 'POST',
-          body: JSON.stringify({ planId: btn.dataset.plan, method: 'mercadopago' })
-        });
-        trackEvent('checkout_clicked', { plan_id: btn.dataset.plan });
-        if (out.checkoutUrl) {
-          window.location.href = out.checkoutUrl;
-          return;
-        }
-        setNotice(msg, out.message, 'ok');
-      } catch (err) {
-        setNotice(msg, err.message, 'err');
-      }
-    });
+    const plan = availablePlans.find((p) => p.id === btn.dataset.plan);
+    directCheckout.openForPlan(plan, btn);
   });
 
   tbody.addEventListener('change', async (e) => {
@@ -214,7 +205,12 @@ export function initAccountPage() {
         }
       }
 
-      plansEl.innerHTML = renderPlansHtml(plansRes.plans || []);
+      availablePlans = plansRes.plans || [];
+      directCheckout.configure({
+        mpPublicKey: plansRes.mpPublicKey,
+        directCheckoutEnabled: plansRes.directCheckoutEnabled
+      });
+      plansEl.innerHTML = renderPlansHtml(availablePlans);
       tbody.innerHTML = renderApplicationsRowsHtml(appsRes.applications || []);
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {

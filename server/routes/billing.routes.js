@@ -26,45 +26,72 @@ export function verifyMercadoPagoSignature(req, paymentId, config) {
   return timingSafeEqualHex(computed, parts.v1);
 }
 
-async function createMercadoPagoPreference({ plan, paymentId, userEmail, config }) {
-  const mpRes = await fetch('https://api.mercadopago.com/checkout/preferences', {
+async function createMercadoPagoDirectPayment({
+  plan,
+  paymentId,
+  token,
+  paymentMethodId,
+  issuerId,
+  installments,
+  payerEmail,
+  identificationType,
+  identificationNumber,
+  config
+}) {
+  const isYape = paymentMethodId === 'yape';
+  const safeInstallments = isYape ? 1 : Math.max(1, Math.min(36, Math.trunc(Number(installments || 1)) || 1));
+
+  const payload = {
+    transaction_amount: Number(plan.pricePen),
+    token,
+    description: `${MESSAGES.billing.checkoutTitlePrefix}${plan.name}`,
+    installments: safeInstallments,
+    payment_method_id: paymentMethodId,
+    external_reference: paymentId,
+    statement_descriptor: 'SUBMITT',
+    payer: {
+      email: payerEmail,
+      ...(identificationNumber
+        ? {
+            identification: {
+              type: identificationType || 'DNI',
+              number: identificationNumber
+            }
+          }
+        : {})
+    }
+  };
+
+  if (issuerId && !isYape) {
+    const parsedIssuer = Number(issuerId);
+    payload.issuer_id = Number.isFinite(parsedIssuer) ? parsedIssuer : String(issuerId);
+  }
+  if (config.appUrl.startsWith('https://')) {
+    payload.notification_url = `${config.appUrl}/api/billing/webhook/mercadopago`;
+  }
+
+  const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${config.mercadopago.accessToken}`
+      Authorization: `Bearer ${config.mercadopago.accessToken}`,
+      'X-Idempotency-Key': paymentId
     },
-    body: JSON.stringify({
-      items: [
-        {
-          id: plan.id,
-          title: `${MESSAGES.billing.checkoutTitlePrefix}${plan.name}`,
-          quantity: 1,
-          currency_id: 'PEN',
-          unit_price: plan.pricePen
-        }
-      ],
-      external_reference: paymentId,
-      payer: { email: userEmail },
-      back_urls: {
-        success: `${config.appUrl}/cuenta?payment=success`,
-        failure: `${config.appUrl}/cuenta?payment=failure`,
-        pending: `${config.appUrl}/cuenta?payment=pending`
-      },
-      auto_return: 'approved'
-    }),
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(config.externalTimeoutMs)
   });
 
   const mpData = await mpRes.json().catch(() => ({}));
-  if (!mpRes.ok || !mpData.init_point) {
-    throw new AppError(502, mpData.message || MESSAGES.billing.checkoutGatewayError, 'BAD_GATEWAY');
-  }
-  return mpData.init_point;
+  return { ok: mpRes.ok, status: mpRes.status, data: mpData };
 }
 
-export async function handleBillingRoutes({ req, res, pathname, repo, config, checkoutLimiter }) {
+export async function handleBillingRoutes({ req, res, pathname, repo, config, realtime, checkoutLimiter }) {
   if (req.method === 'GET' && pathname === '/api/billing/plans') {
-    sendJson(req, res, 200, { plans: await repo.getPlans() }, config);
+    sendJson(req, res, 200, {
+      plans: await repo.getPlans(),
+      mpPublicKey: config.mercadopago.publicKey || '',
+      directCheckoutEnabled: Boolean(config.mercadopago.publicKey && config.mercadopago.accessToken)
+    }, config);
     return true;
   }
 
@@ -80,12 +107,20 @@ export async function handleBillingRoutes({ req, res, pathname, repo, config, ch
     if (!plan) throw httpError.badRequest(MESSAGES.billing.invalidPlan);
 
     const paymentId = newId('pay');
-    const method = String(body.method || 'mercadopago').slice(0, 40);
-    const isLiveMp = Boolean(config.mercadopago.accessToken && method === 'mercadopago');
+    const isLiveMp = Boolean(config.mercadopago.accessToken);
+    const cleanToken = String(body.token || '').trim().slice(0, 160);
+    const cleanMethodId = String(body.paymentMethodId || '').trim().toLowerCase().slice(0, 40);
 
-    const checkoutUrl = isLiveMp
-      ? await createMercadoPagoPreference({ plan, paymentId, userEmail: user.email, config })
-      : null;
+    if (isLiveMp && !cleanToken) {
+      throw httpError.badRequest(MESSAGES.billing.missingToken);
+    }
+    if (isLiveMp && !cleanMethodId) {
+      throw httpError.badRequest(MESSAGES.billing.missingPaymentMethod);
+    }
+
+    const storedMethod = isLiveMp
+      ? (cleanMethodId === 'yape' ? 'yape' : `card:${cleanMethodId}`)
+      : String(body.method || 'mercadopago').slice(0, 40);
 
     const payment = await repo.createPayment({
       id: paymentId,
@@ -93,7 +128,7 @@ export async function handleBillingRoutes({ req, res, pathname, repo, config, ch
       userEmail: user.email,
       planId: plan.id,
       planName: plan.name,
-      method,
+      method: storedMethod,
       currency: 'PEN',
       amount: plan.pricePen,
       creditsGranted: plan.credits,
@@ -102,17 +137,72 @@ export async function handleBillingRoutes({ req, res, pathname, repo, config, ch
       createdAt: new Date().toISOString()
     });
 
-    if (checkoutUrl) {
-      sendJson(req, res, 200, { payment, checkoutUrl, mode: 'mercadopago_live' }, config);
+    if (!isLiveMp) {
+      sendJson(req, res, 200, {
+        payment,
+        mode: 'pending_review',
+        message: MESSAGES.billing.pendingReviewMessage
+      }, config);
       return true;
     }
 
-    sendJson(req, res, 200, {
-      payment,
-      mode: 'pending_review',
-      message: MESSAGES.billing.pendingReviewMessage
-    }, config);
-    return true;
+    const rawPayerEmail = String(body.payerEmail || user.email).trim().toLowerCase().slice(0, 254);
+    const safePayerEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawPayerEmail) ? rawPayerEmail : user.email;
+    const identificationType = String(body.identificationType || 'DNI').trim().toUpperCase().slice(0, 16);
+    const identificationNumber = String(body.identificationNumber || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
+
+    const mpResult = await createMercadoPagoDirectPayment({
+      plan,
+      paymentId,
+      token: cleanToken,
+      paymentMethodId: cleanMethodId,
+      issuerId: body.issuerId,
+      installments: body.installments,
+      payerEmail: safePayerEmail,
+      identificationType,
+      identificationNumber,
+      config
+    });
+
+    const mpData = mpResult.data || {};
+    if (!mpResult.ok) {
+      console.error('[MP Checkout Directo error HTTP]', mpResult.status, mpData.message || mpData.cause || mpData);
+      await repo.reviewPayment(paymentId, 'reject').catch(() => {});
+      const detail = mpData.cause?.[0]?.description || mpData.message || MESSAGES.billing.checkoutGatewayError;
+      throw new AppError(422, detail, 'PAYMENT_REJECTED');
+    }
+
+    if (mpData.status === 'approved') {
+      const approved = await repo.reviewPayment(paymentId, 'approve');
+      realtime?.emitSync(user.id, 'billing');
+      sendJson(req, res, 200, {
+        payment: approved.payment,
+        user: approved.user,
+        approved: true,
+        mpPaymentId: String(mpData.id || ''),
+        mpStatus: mpData.status,
+        mode: 'mercadopago_direct',
+        message: MESSAGES.billing.paymentApproved
+      }, config);
+      return true;
+    }
+
+    if (mpData.status === 'in_process' || mpData.status === 'pending') {
+      sendJson(req, res, 200, {
+        payment,
+        approved: false,
+        mpPaymentId: String(mpData.id || ''),
+        mpStatus: mpData.status,
+        mpStatusDetail: mpData.status_detail || '',
+        mode: 'mercadopago_direct',
+        message: MESSAGES.billing.paymentPending
+      }, config);
+      return true;
+    }
+
+    console.error('[MP Checkout Directo rechazado]', mpData.status, mpData.status_detail || '');
+    await repo.reviewPayment(paymentId, 'reject').catch(() => {});
+    throw new AppError(422, MESSAGES.billing.paymentRejectedByDetail(mpData.status_detail), 'PAYMENT_REJECTED');
   }
 
   if (req.method === 'POST' && pathname === '/api/billing/webhook/mercadopago') {
@@ -143,10 +233,12 @@ export async function handleBillingRoutes({ req, res, pathname, repo, config, ch
         const stored = await repo.findPaymentById(mpPay.external_reference);
         if (
           stored &&
+          stored.status !== 'approved' &&
           Number(mpPay.transaction_amount) >= stored.amount &&
           String(mpPay.currency_id || stored.currency) === stored.currency
         ) {
-          await repo.reviewPayment(mpPay.external_reference, 'approve');
+          const reviewed = await repo.reviewPayment(mpPay.external_reference, 'approve');
+          realtime?.emitSync(reviewed.user.id, 'billing');
         }
       }
     }

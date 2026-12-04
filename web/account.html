@@ -189,6 +189,96 @@
       </div>
 
       <div id="plansContainer" class="grid-2"></div>
+
+      <section id="directCheckoutPanel" class="panel checkout-panel hidden mt-md">
+        <div class="row between mb-md">
+          <div>
+            <div class="small muted">Plan seleccionado</div>
+            <strong id="checkoutPlanTitle"></strong>
+          </div>
+          <button type="button" id="closeCheckoutBtn" class="btn btn-ghost btn-sm">Cambiar</button>
+        </div>
+
+        <div class="segmented" role="tablist">
+          <button type="button" id="payTabYape" class="seg-btn active">Yape</button>
+          <button type="button" id="payTabCard" class="seg-btn">Tarjeta</button>
+        </div>
+
+        <form id="yapeCheckoutForm" class="stack">
+          <p class="small muted m-0">
+            En tu app Yape entra a <strong>Aprobar compras por internet</strong> para obtener tu código de 6 dígitos. No se abrirá ninguna ventana externa.
+          </p>
+          <div class="grid-2">
+            <label class="field">
+              <span>Celular registrado en Yape</span>
+              <input type="tel" id="yapePhoneInput" inputmode="numeric" maxlength="9" placeholder="999888777" required />
+            </label>
+            <label class="field">
+              <span>Código de aprobación (6 dígitos)</span>
+              <input type="text" id="yapeOtpInput" inputmode="numeric" maxlength="6" placeholder="123456" required />
+            </label>
+          </div>
+          <label class="field">
+            <span>DNI (opcional)</span>
+            <input type="text" id="yapeDniInput" inputmode="numeric" maxlength="12" placeholder="12345678" />
+          </label>
+          <button type="submit" id="yapePaySubmitBtn" class="btn btn-primary btn-full">Pagar con Yape</button>
+        </form>
+
+        <form id="cardCheckoutForm" class="stack hidden">
+          <div class="field">
+            <span>Número de tarjeta</span>
+            <div id="mpCardNumber" class="mp-field-box"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <span>Vencimiento (MM/AA)</span>
+              <div id="mpExpirationDate" class="mp-field-box"></div>
+            </div>
+            <div class="field">
+              <span>Código de seguridad (CVV)</span>
+              <div id="mpSecurityCode" class="mp-field-box"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>Titular de la tarjeta</span>
+              <input type="text" id="mpCardholderName" placeholder="Nombre como figura en la tarjeta" required />
+            </label>
+            <label class="field">
+              <span>Correo</span>
+              <input type="email" id="mpCardholderEmail" placeholder="tu@correo.com" required />
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>Tipo de documento</span>
+              <select id="mpIdentificationType"></select>
+            </label>
+            <label class="field">
+              <span>Número de documento</span>
+              <input type="text" id="mpIdentificationNumber" inputmode="numeric" placeholder="12345678" required />
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>Banco emisor</span>
+              <select id="mpIssuer"></select>
+            </label>
+            <label class="field">
+              <span>Cuotas</span>
+              <select id="mpInstallments"></select>
+            </label>
+          </div>
+
+          <button type="submit" id="cardPaySubmitBtn" class="btn btn-primary btn-full">Pagar con tarjeta</button>
+        </form>
+      </section>
+
       <p id="billingMsg" class="notice hidden mt-sm"></p>
     </section>
   </main>
