@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Política de privacidad — Submitt</title>
   <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
-  <link rel="stylesheet" href="styles.css?v=2" />
-  <link rel="stylesheet" href="landing.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="landing.css?v=3" />
 </head>
 <body class="landing-body" data-page="legal">
   <header class="l-header">
@@ -15,9 +15,29 @@
         <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
         <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
       </a>
+
+      <nav id="landingNavLinks" class="l-nav" aria-label="Navegación principal">
+        <a href="/#como-funciona">Cómo funciona</a>
+        <a href="/#funciones">Funciones</a>
+        <a href="/#precios">Precios</a>
+        <a href="/#faq">Preguntas</a>
+        <a href="/login.html" class="l-nav-mobile-only">Entrar</a>
+      </nav>
+
       <div class="l-header-actions">
-        <a href="/" class="btn btn-ghost btn-sm">Volver al inicio</a>
-        <a href="/login.html" class="btn btn-primary btn-sm">Entrar</a>
+        <button type="button" id="authThemeBtn" class="l-theme-btn" aria-label="Apariencia" title="Apariencia">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+        <div id="authThemePopover" class="popover-floating hidden" data-theme-switcher>
+          <button type="button" class="theme-menu-item" data-theme-val="light"><span class="row gap-sm"><span>Claro</span></span><span class="check-dot"></span></button>
+          <button type="button" class="theme-menu-item" data-theme-val="system"><span class="row gap-sm"><span>Sistema</span></span><span class="check-dot"></span></button>
+          <button type="button" class="theme-menu-item" data-theme-val="dark"><span class="row gap-sm"><span>Oscuro</span></span><span class="check-dot"></span></button>
+        </div>
+        <a id="navAuthLink" href="/login.html" class="btn btn-ghost btn-sm">Entrar</a>
+        <a href="/login.html?mode=register" class="btn btn-primary btn-sm">Probar gratis</a>
+        <button type="button" id="mobileNavBtn" class="l-mobile-toggle" aria-label="Menú" aria-expanded="false">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
       </div>
     </div>
   </header>
@@ -28,7 +48,7 @@
       <p class="l-doc-updated">Última actualización: diciembre de 2026</p>
 
       <h2>1. Qué datos recopilamos</h2>
-      <p>Al registrarte y usar Submitt tratamos únicamente los datos necesarios para prestar el servicio:</p>
+      <p>Al registrarte y usar Submitt tratamos únicamente los datos necesarios para el servicio:</p>
       <ul>
         <li>Correo electrónico y credenciales cifradas de acceso a tu cuenta.</li>
         <li>Tu currículum en PDF y el perfil estructurado extraído de él (experiencia, formación, habilidades y certificaciones).</li>
@@ -37,28 +57,41 @@
       </ul>
 
       <h2>2. Cómo usamos tu información</h2>
-      <p>Utilizamos tus datos exclusivamente para evaluar compatibilidad con ofertas en Computrabajo y Bumeran, completar formularios en tu navegador bajo tu sesión y mostrarte tu historial en Mi Cuenta. No vendemos ni alquilamos tu CV o tus datos de contacto a terceros ni reclutadores externos.</p>
+      <p>Utilizamos tus datos solo para evaluar avisos en Computrabajo y Bumeran, llenar formularios bajo tu sesión y mostrarte tu historial en Mi Cuenta. No vendemos ni compartimos tu CV con terceros ni reclutadores.</p>
 
       <h2>3. Qué lee la extensión Chrome</h2>
-      <p>La extensión actúa únicamente en los dominios compatibles configurados (Computrabajo, Bumeran y tu plataforma Submitt). Las búsquedas guardadas del Piloto automático en PC y la configuración local se almacenan dentro de Chrome en tu dispositivo.</p>
+      <p>La extensión opera solo en Computrabajo, Bumeran y tu plataforma Submitt. Las URLs guardadas del piloto en PC y la configuración local se almacenan dentro de Chrome en tu dispositivo.</p>
 
       <h2>4. Control y eliminación de datos</h2>
-      <p>Puedes actualizar tu CV, modificar preferencias o eliminar respuestas aprendidas directamente desde Ajustes en la extensión o desde Mi Cuenta. Si deseas solicitar la eliminación completa de tu cuenta y archivo PDF, escríbenos desde la <a href="/contacto.html">página de contacto</a>.</p>
+      <p>Puedes actualizar tu CV, modificar preferencias o borrar respuestas aprendidas desde Ajustes en la extensión o en Mi Cuenta. Para eliminar toda tu cuenta y PDF, escríbenos en <a href="/contacto.html">Contacto</a>.</p>
     </article>
   </main>
 
   <footer class="l-footer">
-    <div class="l-wrap l-footer-bottom">
-      <span>Submitt · Asistente de postulación en Chrome</span>
-      <div class="row gap-sm">
-        <a href="/privacidad.html">Privacidad</a>
-        <a href="/terminos.html">Términos</a>
-        <a href="/cookies.html">Cookies</a>
-        <a href="/contacto.html">Contacto</a>
+    <div class="l-wrap">
+      <div class="l-footer-top">
+        <a class="wordmark" href="/">
+          <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
+          <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+        </a>
+        <div class="l-footer-links">
+          <a href="/#como-funciona">Cómo funciona</a>
+          <a href="/#funciones">Funciones</a>
+          <a href="/#precios">Precios</a>
+          <a href="/login.html">Entrar</a>
+          <a href="/privacidad.html">Privacidad</a>
+          <a href="/terminos.html">Términos</a>
+          <a href="/cookies.html">Cookies</a>
+          <a href="/contacto.html">Contacto</a>
+        </div>
+      </div>
+      <div class="l-footer-bottom">
+        <span>Submitt</span>
+        <span>Extensión Chrome para Computrabajo y Bumeran</span>
       </div>
     </div>
   </footer>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=3"></script>
 </body>
 </html>

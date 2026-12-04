@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Submitt | Postula en Computrabajo y Bumeran con tu CV</title>
-  <meta name="description" content="Extensión Chrome para postular en Computrabajo y Bumeran a partir de tu CV en PDF, con filtro salarial, piloto automático en PC e historial de respuestas." />
+  <meta name="description" content="Extensión Chrome para postular en Computrabajo y Bumeran a partir de tu CV en PDF, con filtro salarial, piloto programado en PC e historial de respuestas." />
   <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
-  <link rel="stylesheet" href="styles.css?v=2" />
-  <link rel="stylesheet" href="landing.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="landing.css?v=3" />
 </head>
 <body class="landing-body" data-page="landing">
   <header class="l-header">
@@ -19,7 +19,7 @@
 
       <nav id="landingNavLinks" class="l-nav" aria-label="Navegación principal">
         <a href="#como-funciona">Cómo funciona</a>
-        <a href="#modos">Modos</a>
+        <a href="#funciones">Funciones</a>
         <a href="#precios">Precios</a>
         <a href="#faq">Preguntas</a>
         <a id="navMobileAuthLink" href="/login.html" class="l-nav-mobile-only">Entrar</a>
@@ -57,15 +57,15 @@
     <section id="inicio" class="l-hero">
       <div class="l-wrap l-hero-grid">
         <div>
-          <h1 class="l-h1">Postula en Computrabajo y Bumeran sin repetir tu CV</h1>
+          <h1 class="l-h1">Postula en Computrabajo y Bumeran sin llenar veinte formularios</h1>
 
           <p class="l-hero-lead">
-            Sube tu PDF una vez. Submitt filtra avisos por tu sueldo objetivo, llena las preguntas de selección y guarda lo que enviaste en cada oferta.
+            Submitt lee tu CV en PDF, responde las preguntas filtro con tus datos reales y guarda lo que contestaste en cada aviso.
           </p>
 
           <div class="l-hero-ctas">
             <a href="/login.html?mode=register" class="btn btn-primary btn-lg">Probar 5 envíos gratis</a>
-            <a href="#precios" class="btn btn-secondary btn-lg">Ver precios</a>
+            <a href="#precios" class="btn btn-secondary btn-lg">Ver planes</a>
           </div>
 
           <div class="l-portals-inline">
@@ -75,13 +75,13 @@
           </div>
         </div>
 
-        <div class="l-browser" aria-label="Vista previa del panel Submitt en Chrome">
+        <div class="l-browser" aria-label="Vista previa de Submitt en Chrome">
           <div class="l-browser-top">
             <div class="l-browser-dots" aria-hidden="true"><span></span><span></span><span></span></div>
             <div id="heroModeTabs" class="l-stage-tabs" role="tablist">
               <button type="button" class="l-stage-tab active" data-preview-mode="single">1 aviso</button>
-              <button type="button" class="l-stage-tab" data-preview-mode="batch">En lote</button>
-              <button type="button" class="l-stage-tab" data-preview-mode="autopilot">Piloto PC</button>
+              <button type="button" class="l-stage-tab" data-preview-mode="batch">Por página</button>
+              <button type="button" class="l-stage-tab" data-preview-mode="autopilot">Programado</button>
             </div>
           </div>
 
@@ -107,13 +107,13 @@
             <div class="l-sp-pane">
               <div>
                 <div class="l-sp-top">
-                  <span class="l-sp-portal-tag">Panel Submitt</span>
+                  <span class="l-sp-portal-tag">Submitt</span>
                   <span id="mockMatchBadge" class="l-sp-match">88%</span>
                 </div>
 
                 <div class="l-sp-card mt-sm">
                   <div id="mockStepState" class="l-sp-status">Preguntas listas</div>
-                  <p id="mockFooterNote" class="l-sp-detail">Puedes revisar antes de enviar o mandarlo directo.</p>
+                  <p id="mockFooterNote" class="l-sp-detail">Puedes revisar cada campo antes de enviar o mandarlo directo.</p>
                 </div>
               </div>
 
@@ -129,52 +129,51 @@
     <section id="como-funciona" class="l-section l-section-surface">
       <div class="l-wrap">
         <div class="l-sec-head">
-          <h2 class="l-h2">Cómo trabaja</h2>
-          <p class="l-sec-sub">Corre desde el panel lateral de Chrome usando tus propias sesiones abiertas en cada portal.</p>
+          <h2 class="l-h2">Cómo funciona</h2>
         </div>
 
         <div class="l-steps-row">
           <div class="l-step-col">
             <span class="l-step-index">01</span>
-            <h3 class="l-step-title">Lee tu CV en PDF</h3>
-            <p class="l-step-text">Extrae experiencia, certificaciones y habilidades. Si ya tienes perfil completo en Computrabajo o Bumeran, puedes fusionar esos datos en un clic.</p>
+            <h3 class="l-step-title">Sube tu PDF</h3>
+            <p class="l-step-text">Extrae experiencia, estudios, brevete y certificaciones. Si ya llenaste tu perfil en el portal, puedes jalar esos datos en un clic.</p>
           </div>
           <div class="l-step-col">
             <span class="l-step-index">02</span>
-            <h3 class="l-step-title">Descarta lo que no te sirve</h3>
-            <p class="l-step-text">Antes de abrir avisos, filtra ofertas que paguen debajo de tu sueldo mínimo o contengan palabras excluidas como prácticas o trainee.</p>
+            <h3 class="l-step-title">Pon tu sueldo y filtros</h3>
+            <p class="l-step-text">Descarta antes de abrir los avisos que paguen debajo de tu mínimo o pidan puestos que no buscas, como prácticas o trainee.</p>
           </div>
           <div class="l-step-col">
             <span class="l-step-index">03</span>
-            <h3 class="l-step-title">Envía o programa en tu PC</h3>
-            <p class="l-step-text">Postula con revisión manual previa, recorre una página entera en lote o deja búsquedas programadas por horas en tu computadora.</p>
+            <h3 class="l-step-title">Postula a tu ritmo</h3>
+            <p class="l-step-text">Revisa cada formulario antes de enviarlo, recorre una búsqueda completa o programa horarios automáticos en tu computadora.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="modos" class="l-section">
+    <section id="funciones" class="l-section">
       <div class="l-wrap">
         <div class="l-sec-head">
-          <h2 class="l-h2">Diseñado para no perder entrevistas ni saldo</h2>
+          <h2 class="l-h2">Qué hace en cada postulación</h2>
         </div>
 
         <div class="l-cap-grid">
           <div class="l-cap-item">
-            <h3>Tres modos según tu tiempo</h3>
-            <p>Usa envío individual para vacantes puntuales, lote sobre una página de resultados, o Piloto automático guardando hasta 10 URLs ya filtradas de Computrabajo o Bumeran.</p>
+            <h3>Individual, por página o programado</h3>
+            <p>Envía oferta por oferta revisando antes, recorre toda una página de resultados o guarda hasta 10 URLs filtradas para que corran solas por horas en Chrome.</p>
           </div>
           <div class="l-cap-item">
-            <h3>Pregunta antes de inventar</h3>
-            <p>Si el aviso pide un brevete o dato que no figura en tu CV, Submitt frena y te pide confirmarlo. Lo que respondes una vez se guarda y puedes borrarlo en Ajustes.</p>
+            <h3>Te pregunta cuando falta un dato</h3>
+            <p>Si una empresa pide una licencia o curso que no consta en tu CV, se detiene y te lo consulta. Tu respuesta queda guardada y puedes borrarla cuando quieras.</p>
           </div>
           <div class="l-cap-item">
-            <h3>Historial real por postulación</h3>
-            <p>Cuando te llamen para entrevistarte, revisa en Mi Cuenta qué monto salarial y qué respuestas envió Submitt en esa vacante exacta.</p>
+            <h3>Historial de lo que contestaste</h3>
+            <p>En Mi Cuenta queda guardado qué sueldo pretendido y qué respuestas filtro enviaste en cada vacante, útil cuando te llaman para entrevista.</p>
           </div>
           <div class="l-cap-item">
-            <h3>Créditos devueltos ante bloqueos</h3>
-            <p>Si el aviso ya cerró, ya habías postulado o aparece un CAPTCHA y decides cancelar, el crédito reservado vuelve automáticamente a tu cuenta.</p>
+            <h3>Crédito devuelto si hay bloqueo</h3>
+            <p>Si el aviso ya cerró, ya habías postulado o salta un CAPTCHA y decides cancelar, el crédito reservado vuelve solo a tu saldo.</p>
           </div>
         </div>
       </div>
@@ -183,8 +182,8 @@
     <section id="precios" class="l-section l-section-surface">
       <div class="l-wrap">
         <div class="l-sec-head center">
-          <h2 class="l-h2">Precios simples, en soles</h2>
-          <p class="l-sec-sub">Un crédito equivale a una postulación completada. Pagas por Yape o tarjeta vía Mercado Pago.</p>
+          <h2 class="l-h2">Precios</h2>
+          <p class="l-sec-sub">Cada crédito es un envío completado. Puedes pagar con Yape o tarjeta vía Mercado Pago.</p>
         </div>
 
         <div id="landingPlansGrid" class="l-plans-grid">
@@ -226,28 +225,28 @@
       <div class="l-wrap l-faq-wrap">
         <div class="l-sec-head">
           <h2 class="l-h2">Preguntas frecuentes</h2>
-          <p class="l-sec-sub">¿Otra duda? Escríbenos desde la <a href="/contacto.html">página de contacto</a>.</p>
+          <p class="l-sec-sub">¿Otra duda? Escríbenos desde <a href="/contacto.html">Contacto</a>.</p>
         </div>
 
         <div class="l-faq-list">
           <details class="l-faq-item">
-            <summary>¿Puede inventar experiencia o responder algo falso?</summary>
-            <p>No. Solo usa tu PDF, tus preferencias y las respuestas que tú confirmas. Cuando falta un dato obligatorio, se detiene y te pregunta.</p>
+            <summary>¿Puede inventar experiencia para pasar filtros?</summary>
+            <p>No. Responde solo con tu PDF, tus preferencias y los datos que confirmes. Si falta algo obligatorio, frena y te pregunta.</p>
           </details>
 
           <details class="l-faq-item">
-            <summary>¿Qué pasa si sale un CAPTCHA o el aviso ya cerró?</summary>
-            <p>Si hay CAPTCHA o sesión cerrada, frena para que lo resuelvas. Si la oferta no se completa o cancelas el envío, el crédito regresa solo a tu saldo.</p>
+            <summary>¿Qué pasa si sale un CAPTCHA?</summary>
+            <p>Se detiene para que lo resuelvas en la pestaña. Si prefieres cancelar, el crédito reservado vuelve a tu cuenta.</p>
           </details>
 
           <details class="l-faq-item">
-            <summary>¿El piloto automático funciona con la PC apagada?</summary>
-            <p>No. Corre en tu navegador Google Chrome mientras tu computadora esté encendida y tu sesión del portal siga abierta.</p>
+            <summary>¿El piloto automático sigue funcionando si apago mi PC?</summary>
+            <p>No. Corre dentro de Chrome en tu computadora usando tus sesiones abiertas mientras esté encendida.</p>
           </details>
 
           <details class="l-faq-item">
-            <summary>¿Los créditos del Pack 30 vencen?</summary>
-            <p>No caducan. Los usas a tu ritmo hasta agotarlos.</p>
+            <summary>¿Los créditos del Pack 30 caducan?</summary>
+            <p>No, los usas cuando los necesites.</p>
           </details>
         </div>
       </div>
@@ -264,7 +263,7 @@
 
         <div class="l-footer-links">
           <a href="#como-funciona">Cómo funciona</a>
-          <a href="#modos">Modos</a>
+          <a href="#funciones">Funciones</a>
           <a href="#precios">Precios</a>
           <a href="/login.html">Entrar</a>
           <a href="/privacidad.html">Privacidad</a>
@@ -281,6 +280,6 @@
     </div>
   </footer>
 
-  <script type="module" src="app.js?v=2"></script>
+  <script type="module" src="app.js?v=3"></script>
 </body>
 </html>

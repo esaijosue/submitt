@@ -1,4 +1,4 @@
-import { WEB_COPY } from '../copy.es.js';
+import { WEB_COPY } from '../copy.es.js?v=3';
 import { setNotice } from '../dom.js';
 
 const SUPPORT_EMAIL = 'hola@submitt.pe';

@@ -5,47 +5,54 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Entrar — Submitt</title>
   <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="landing.css?v=3" />
 </head>
-<body class="auth-page" data-page="auth">
-  <header class="row between rel">
-    <a class="wordmark" href="/">
-      <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
-      <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
-    </a>
-    <div class="row gap-sm">
-      <a class="btn btn-ghost btn-sm" href="/">Inicio</a>
-      <button type="button" id="authThemeBtn" class="popover-top-btn" aria-label="Apariencia" title="Apariencia">
-        <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-      </button>
+<body class="landing-body" data-page="auth">
+  <header class="l-header">
+    <div class="l-wrap l-header-inner">
+      <a class="wordmark" href="/">
+        <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
+        <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+      </a>
+
+      <nav id="landingNavLinks" class="l-nav" aria-label="Navegación principal">
+        <a href="/#como-funciona">Cómo funciona</a>
+        <a href="/#funciones">Funciones</a>
+        <a href="/#precios">Precios</a>
+        <a href="/#faq">Preguntas</a>
+        <a href="/login.html" class="l-nav-mobile-only">Entrar</a>
+      </nav>
+
+      <div class="l-header-actions">
+        <button type="button" id="authThemeBtn" class="l-theme-btn" aria-label="Apariencia" title="Apariencia">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+        <div id="authThemePopover" class="popover-floating hidden" data-theme-switcher>
+          <button type="button" class="theme-menu-item" data-theme-val="light">
+            <span class="row gap-sm"><span>Claro</span></span>
+            <span class="check-dot"></span>
+          </button>
+          <button type="button" class="theme-menu-item" data-theme-val="system">
+            <span class="row gap-sm"><span>Sistema</span></span>
+            <span class="check-dot"></span>
+          </button>
+          <button type="button" class="theme-menu-item" data-theme-val="dark">
+            <span class="row gap-sm"><span>Oscuro</span></span>
+            <span class="check-dot"></span>
+          </button>
+        </div>
+
+        <a id="navAuthLink" href="/" class="btn btn-ghost btn-sm">Inicio</a>
+        <a href="/login.html?mode=register" class="btn btn-primary btn-sm">Probar gratis</a>
+        <button type="button" id="mobileNavBtn" class="l-mobile-toggle" aria-label="Menú" aria-expanded="false">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
-  <div id="authThemePopover" class="popover-floating hidden" data-theme-switcher>
-    <button type="button" class="theme-menu-item" data-theme-val="light">
-      <span class="row gap-sm">
-        <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-        <span>Claro</span>
-      </span>
-      <span class="check-dot"></span>
-    </button>
-    <button type="button" class="theme-menu-item" data-theme-val="system">
-      <span class="row gap-sm">
-        <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-        <span>Sistema</span>
-      </span>
-      <span class="check-dot"></span>
-    </button>
-    <button type="button" class="theme-menu-item" data-theme-val="dark">
-      <span class="row gap-sm">
-        <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        <span>Oscuro</span>
-      </span>
-      <span class="check-dot"></span>
-    </button>
-  </div>
-
-  <main class="auth-center">
+  <main class="l-auth-main">
     <section class="auth-card">
       <h1 id="authHeading" class="auth-heading">Entra a tu cuenta</h1>
 
@@ -76,11 +83,33 @@
     </section>
   </main>
 
-  <footer class="auth-footer">
-    <span class="logo-pill"><img src="/public/logoct.svg" alt="Computrabajo" class="portal-logo-img" /></span>
-    <span class="logo-pill"><img src="/public/bumeran.62951b60.svg" alt="Bumeran" class="portal-logo-img" /></span>
+  <footer class="l-footer">
+    <div class="l-wrap">
+      <div class="l-footer-top">
+        <a class="wordmark" href="/">
+          <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
+          <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+        </a>
+
+        <div class="l-footer-links">
+          <a href="/#como-funciona">Cómo funciona</a>
+          <a href="/#funciones">Funciones</a>
+          <a href="/#precios">Precios</a>
+          <a href="/login.html">Entrar</a>
+          <a href="/privacidad.html">Privacidad</a>
+          <a href="/terminos.html">Términos</a>
+          <a href="/cookies.html">Cookies</a>
+          <a href="/contacto.html">Contacto</a>
+        </div>
+      </div>
+
+      <div class="l-footer-bottom">
+        <span>Submitt</span>
+        <span>Extensión Chrome para Computrabajo y Bumeran</span>
+      </div>
+    </div>
   </footer>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=3"></script>
 </body>
 </html>

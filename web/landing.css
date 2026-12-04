@@ -603,6 +603,15 @@
   color: var(--muted);
 }
 
+.l-auth-main {
+  min-height: calc(100vh - 196px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  background: radial-gradient(circle at 50% 0%, var(--auth-glow) 0%, var(--bg) 68%);
+}
+
 /* ---- LEGAL & CONTACT DOCS ---- */
 .l-doc-wrap {
   width: 100%;

@@ -1,5 +1,5 @@
 import { ENDPOINTS, ROUTES } from '../config.js';
-import { WEB_COPY } from '../copy.es.js?v=2';
+import { WEB_COPY } from '../copy.es.js?v=3';
 import { apiFetch, getToken } from '../api.js';
 import { escapeHtml } from '../dom.js';
 
@@ -66,19 +66,6 @@ export function initLandingPage() {
       navMobileAuthBtn.href = ROUTES.account;
     }
   }
-
-  const mobileToggle = document.getElementById('mobileNavBtn');
-  const navDrawer = document.getElementById('landingNavLinks');
-  mobileToggle?.addEventListener('click', () => {
-    const isOpen = navDrawer?.classList.toggle('open');
-    mobileToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-  });
-  navDrawer?.addEventListener('click', (e) => {
-    if (e.target.closest('a')) {
-      navDrawer.classList.remove('open');
-      mobileToggle?.setAttribute('aria-expanded', 'false');
-    }
-  });
 
   const tabsWrap = document.getElementById('heroModeTabs');
   if (tabsWrap) {

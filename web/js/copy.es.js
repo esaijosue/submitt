@@ -74,31 +74,31 @@ export const WEB_COPY = {
         q1Value: '4500',
         q2Label: 'Disponibilidad',
         q2Value: 'Inmediata',
-        footerNote: 'Puedes revisar antes de enviar o mandarlo directo.',
+        footerNote: 'Puedes revisar cada campo antes de enviar o mandarlo directo.',
         ctaLabel: 'Confirmar y enviar'
       },
       batch: {
         portalTitle: 'Búsqueda: HSE en Lima',
-        portalMeta: '14 avisos en pantalla',
+        portalMeta: '14 avisos en esta página',
         matchBadge: '9 aptos',
-        stepState: '3 de 9 · Pausa entre avisos',
+        stepState: '3 de 9 · En pausa entre avisos',
         q1Label: 'Filtro de sueldo',
         q1Value: '3 descartados por pagar menos de S/ 3,500',
         q2Label: 'Palabras excluidas',
         q2Value: '2 puestos de practicante omitidos',
-        footerNote: 'Abre solo las ofertas que pasan tus reglas.',
+        footerNote: 'Abre solo los avisos que cumplen tus filtros.',
         ctaLabel: 'Detener lote'
       },
       autopilot: {
-        portalTitle: 'Piloto automático en PC',
-        portalMeta: '2 búsquedas filtradas',
+        portalTitle: 'Piloto en PC',
+        portalMeta: '2 búsquedas filtradas guardadas',
         matchBadge: 'Cada 6 h',
         stepState: 'Meta diaria: 10 envíos',
         q1Label: 'Computrabajo · HSE Lima',
         q1Value: 'URL filtrada guardada',
         q2Label: 'Última ronda',
         q2Value: '7 enviadas · 2 omitidas',
-        footerNote: 'Frena al instante si el portal pide CAPTCHA.',
+        footerNote: 'Frena si el portal pide CAPTCHA.',
         ctaLabel: 'Ejecutar ahora'
       }
     },
