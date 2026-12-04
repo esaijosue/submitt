@@ -159,7 +159,7 @@ export function initAdminPage() {
         });
         setNotice(msg, WEB_COPY.common.updated, 'ok');
       } catch (err) {
-        setNotice(msg, err.message, 'err');
+        setNotice(msg, err.message || WEB_COPY.common.unexpectedError, 'err');
       }
     });
   });
@@ -177,7 +177,7 @@ export function initAdminPage() {
           });
           setNotice(msg, WEB_COPY.admin.portalUpdated(portal), 'ok');
         } catch (err) {
-          setNotice(msg, err.message, 'err');
+          setNotice(msg, err.message || WEB_COPY.common.unexpectedError, 'err');
         }
       });
     });

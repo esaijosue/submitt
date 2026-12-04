@@ -2,6 +2,7 @@ import { ALLOWED_LLM_PROVIDERS, MESSAGES } from '../constants/messages.es.js';
 import { httpError } from '../http/errors.js';
 
 const MODEL_RATES_USD_PER_1M = {
+  'google/gemini-3.5-flash': { input: 0.30, output: 2.50 },
   'google/gemini-3.5-flash-lite': { input: 0.30, output: 2.50 },
   'google/gemini-2.5-flash-lite': { input: 0.10, output: 0.40 },
   'google/gemini-2.5-flash': { input: 0.30, output: 2.50 },
@@ -65,16 +66,18 @@ async function postJsonWithTimeout(url, headers, body, label, timeoutMs = 30000)
       });
       const raw = await res.text();
       if (!res.ok) {
-        if (attempt === 1 && res.status >= 500) {
-          await new Promise((r) => setTimeout(r, 500));
+        if (attempt === 1 && (res.status === 429 || res.status >= 500)) {
+          await new Promise((r) => setTimeout(r, res.status === 429 ? 900 : 500));
           continue;
         }
         let errMessage = '';
-        try {
-          const errJson = raw ? JSON.parse(raw) : {};
-          errMessage = errJson.error?.message || '';
-        } catch {
-          errMessage = '';
+        if (res.status >= 400 && res.status < 500 && res.status !== 401 && res.status !== 403) {
+          try {
+            const errJson = raw ? JSON.parse(raw) : {};
+            errMessage = String(errJson.error?.message || '').slice(0, 160);
+          } catch {
+            errMessage = '';
+          }
         }
         throw httpError.unprocessable(errMessage || MESSAGES.llm.providerHttpError(label, res.status));
       }
@@ -161,7 +164,10 @@ const PROVIDER_HANDLERS = {
       timeoutMs
     );
 
-    const text = data.choices?.[0]?.message?.content || '{}';
+    const text = String(data.choices?.[0]?.message?.content || '').trim();
+    if (!text) {
+      throw httpError.unprocessable(MESSAGES.llm.invalidJsonResponse);
+    }
     return {
       parsed: safeJsonParse(text),
       inputTokens: data.usage?.prompt_tokens || estimateTokens(systemPrompt + userPrompt),
@@ -205,7 +211,10 @@ const PROVIDER_HANDLERS = {
     );
 
     const candidateParts = data.candidates?.[0]?.content?.parts || [];
-    const text = candidateParts.filter((p) => !p?.thought).map((p) => p?.text || '').join('') || '{}';
+    const text = candidateParts.filter((p) => !p?.thought).map((p) => p?.text || '').join('').trim();
+    if (!text) {
+      throw httpError.unprocessable(MESSAGES.llm.invalidJsonResponse);
+    }
     const metaUsage = data.usageMetadata || {};
     const outTokens = (metaUsage.candidatesTokenCount || 0) + (metaUsage.thoughtsTokenCount || 0);
     return {
@@ -249,7 +258,10 @@ const PROVIDER_HANDLERS = {
       timeoutMs
     );
 
-    const text = data.content?.map((c) => c.text || '').join('') || '{}';
+    const text = (data.content?.map((c) => c.text || '').join('') || '').trim();
+    if (!text) {
+      throw httpError.unprocessable(MESSAGES.llm.invalidJsonResponse);
+    }
     return {
       parsed: safeJsonParse(text),
       inputTokens: data.usage?.input_tokens || estimateTokens(systemPrompt + userPrompt),
@@ -307,7 +319,10 @@ const PROVIDER_HANDLERS = {
       timeoutMs
     );
 
-    const text = data.choices?.[0]?.message?.content || '{}';
+    const text = String(data.choices?.[0]?.message?.content || '').trim();
+    if (!text) {
+      throw httpError.unprocessable(MESSAGES.llm.invalidJsonResponse);
+    }
     return {
       parsed: safeJsonParse(text),
       inputTokens: data.usage?.prompt_tokens || estimateTokens(systemPrompt + userPrompt),

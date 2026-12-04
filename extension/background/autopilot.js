@@ -114,14 +114,26 @@ function computeNextScheduleMs(schedulePreset) {
   return { when: target.getTime(), periodInMinutes: 24 * 60 };
 }
 
-export async function syncAutopilotAlarm() {
+export async function syncAutopilotAlarm({ forceReset = false } = {}) {
   const { config } = await getAutopilotSnapshot();
-  await chrome.alarms.clear(AUTOPILOT_ALARM);
   if (!config.enabled || !config.urls.some((u) => u.enabled)) {
+    await chrome.alarms.clear(AUTOPILOT_ALARM);
     await updateAutopilotState({ nextRunAt: null });
     return null;
   }
   const { when, periodInMinutes } = computeNextScheduleMs(config.schedulePreset);
+  const existing = await chrome.alarms.get(AUTOPILOT_ALARM);
+  if (
+    !forceReset &&
+    existing &&
+    Math.round(existing.periodInMinutes || 0) === Math.round(periodInMinutes || 0) &&
+    existing.scheduledTime > Date.now() + 10_000
+  ) {
+    const existingIso = new Date(existing.scheduledTime).toISOString();
+    await updateAutopilotState({ nextRunAt: existingIso });
+    return existingIso;
+  }
+  await chrome.alarms.clear(AUTOPILOT_ALARM);
   await chrome.alarms.create(AUTOPILOT_ALARM, { when, periodInMinutes });
   const nextIso = new Date(when).toISOString();
   await updateAutopilotState({ nextRunAt: nextIso });
@@ -132,7 +144,7 @@ export async function saveAutopilotConfig(patch) {
   const current = await getAutopilotSnapshot();
   const merged = sanitizeConfig({ ...current.config, ...(patch || {}) });
   await chrome.storage.local.set({ [STORAGE_KEYS.autopilotConfig]: merged });
-  const nextRunAt = await syncAutopilotAlarm();
+  const nextRunAt = await syncAutopilotAlarm({ forceReset: true });
   const updated = await getAutopilotSnapshot();
   updated.state.nextRunAt = nextRunAt;
   broadcastAutopilotUpdate(updated);
@@ -209,10 +221,10 @@ export async function runAutopilotCycle({ trigger = 'manual', sendToTabSafe, obs
     return { started: false, error: SP_COPY.autopilot.needAuthOrCv };
   }
 
-  const dailyLimit = Number(me.user?.dailyLimit || 0);
+  const dailyLimit = Number(me.user?.dailyLimit ?? 0);
   const todayCount = Number(me.todayCount || 0);
   const creditsBalance = Number(me.user?.creditsBalance || 0);
-  const remainingDaily = dailyLimit > 0 ? Math.max(0, dailyLimit - todayCount) : snapshot.config.dailyGoal;
+  const remainingDaily = Math.max(0, dailyLimit - todayCount);
   const budget = Math.min(snapshot.config.dailyGoal, remainingDaily, creditsBalance);
 
   if (budget <= 0) {
@@ -264,7 +276,7 @@ export async function runAutopilotCycle({ trigger = 'manual', sendToTabSafe, obs
             running: true,
             statusText: SP_COPY.autopilot.evaluatingOffer(appliedCount, budget, item.title)
           });
-          await navigateTabAndWait(workerTabId, item.url, signal, 1000);
+          workerTabId = await openOrReuseWorkerTab(workerTabId, item.url);
           if (signal.aborted) break;
 
           const out = await runAgentJobLoop({

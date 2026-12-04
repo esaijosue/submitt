@@ -4,27 +4,31 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Política de privacidad | Submitt</title>
+  <meta name="description" content="Conoce qué datos trata Submitt para postular en Computrabajo y Bumeran con tu CV en PDF y cómo puedes eliminarlos." />
+  <meta property="og:title" content="Política de privacidad | Submitt" />
+  <meta property="og:image" content="https://submittcv.com/public/og-submitt.png" />
   <link rel="canonical" href="https://submittcv.com/privacidad" />
   <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
   <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="styles.css?v=4" />
-  <link rel="stylesheet" href="landing.css?v=4" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="landing.css" />
 </head>
 <body class="landing-body" data-page="legal">
   <header class="l-header">
     <div class="l-wrap l-header-inner">
       <a class="wordmark" href="/">
-        <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
-        <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+        <img src="/public/LogoSubmittBlue.png" alt="Submitt" width="84" height="17" class="brand-logo logo-light" />
+        <img src="/public/LogoSubmittWhite.png" alt="Submitt" width="84" height="17" class="brand-logo logo-dark" />
       </a>
 
       <nav id="landingNavLinks" class="l-nav" aria-label="Navegación principal">
-        <a href="/#como-funciona">Cómo funciona</a>
-        <a href="/#funciones">Funciones</a>
+        <a href="/#como-funciona">Cómo trabaja</a>
+        <a href="/#tareas">Casos de uso</a>
+        <a href="/#control">Control</a>
         <a href="/#precios">Precios</a>
         <a href="/#faq">Preguntas</a>
-        <a href="/login" class="l-nav-mobile-only">Entrar</a>
+        <a id="navMobileAuthLink" href="/login" class="l-nav-mobile-only">Entrar</a>
       </nav>
 
       <div class="l-header-actions">
@@ -59,8 +63,13 @@
         <li>Registro de postulaciones realizadas desde la extensión y las respuestas enviadas en cada aviso.</li>
       </ul>
 
-      <h2>2. Cómo usamos tu información</h2>
+      <h2>2. Cómo usamos tu información y proveedores técnicos</h2>
       <p>Utilizamos tus datos solo para evaluar avisos en Computrabajo y Bumeran, llenar formularios bajo tu sesión y mostrarte tu historial en Mi Cuenta. No vendemos ni compartimos tu CV con terceros ni reclutadores.</p>
+      <ul>
+        <li><strong>Procesamiento inteligente:</strong> el texto de tu CV y la vacante se envían por API cifrada únicamente para estructurar tu perfil y redactar respuestas de postulación.</li>
+        <li><strong>Pagos:</strong> las transacciones con tarjeta o Yape son tokenizadas directamente con Mercado Pago; Submitt no almacena números completos de tarjeta.</li>
+        <li><strong>Acceso y analítica:</strong> si eliges iniciar sesión con Google o si hay analítica web activa, se aplican las integraciones técnicas de Google OAuth y Google Analytics 4.</li>
+      </ul>
 
       <h2>3. Qué lee la extensión Chrome</h2>
       <p>La extensión opera solo en Computrabajo, Bumeran y tu plataforma Submitt. Las URLs guardadas del piloto en PC y la configuración local se almacenan dentro de Chrome en tu dispositivo.</p>
@@ -74,12 +83,13 @@
     <div class="l-wrap">
       <div class="l-footer-top">
         <a class="wordmark" href="/">
-          <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
-          <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+          <img src="/public/LogoSubmittBlue.png" alt="Submitt" width="84" height="17" class="brand-logo logo-light" />
+          <img src="/public/LogoSubmittWhite.png" alt="Submitt" width="84" height="17" class="brand-logo logo-dark" />
         </a>
         <div class="l-footer-links">
-          <a href="/#como-funciona">Cómo funciona</a>
-          <a href="/#funciones">Funciones</a>
+          <a href="/#como-funciona">Cómo trabaja</a>
+          <a href="/#tareas">Casos de uso</a>
+          <a href="/#control">Control</a>
           <a href="/#precios">Precios</a>
           <a href="/#faq">Preguntas</a>
           <a href="/login">Entrar</a>
@@ -97,6 +107,6 @@
     </div>
   </footer>
 
-  <script type="module" src="app.js?v=4"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

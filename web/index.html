@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google-site-verification" content="lmP1NtEmEEwMEUGg1lYhOHdlUQzDoJLtl6M4lGx2HTI" />
   <title>Submitt | Postula en Computrabajo y Bumeran con tu CV</title>
-  <meta name="description" content="Submitt es una extensión de Chrome que lee tu CV en PDF, filtra avisos por sueldo y responde formularios en Computrabajo y Bumeran mientras tú mantienes el control." />
+  <meta name="description" content="Extensión de Chrome para postular en Computrabajo y Bumeran con tu CV en PDF. Filtra por sueldo, responde preguntas y conserva el control." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://submittcv.com/" />
   <meta property="og:type" content="website" />
@@ -14,15 +14,18 @@
   <meta property="og:title" content="Submitt | Tu asistente en Computrabajo y Bumeran" />
   <meta property="og:description" content="Lee las ofertas donde ya iniciaste sesión, filtra por tu sueldo mínimo y responde las preguntas con tu CV en Chrome." />
   <meta property="og:url" content="https://submittcv.com/" />
-  <meta property="og:image" content="https://submittcv.com/public/LogoSubmittBlue.png" />
-  <meta name="twitter:card" content="summary" />
+  <meta property="og:image" content="https://submittcv.com/public/og-submitt.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Submitt | Postula en Computrabajo y Bumeran" />
   <meta name="twitter:description" content="Extensión Chrome para filtrar vacantes por salario y responder formularios en Computrabajo y Bumeran usando tu CV en PDF." />
+  <meta name="twitter:image" content="https://submittcv.com/public/og-submitt.png" />
   <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
   <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="styles.css?v=4" />
-  <link rel="stylesheet" href="landing.css?v=7" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="landing.css" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -46,10 +49,18 @@
         {
           "@type": "SoftwareApplication",
           "name": "Submitt",
+          "softwareVersion": "1.0.0",
           "applicationCategory": "BrowserApplication",
           "operatingSystem": "Chrome",
           "inLanguage": "es",
           "url": "https://submittcv.com/",
+          "screenshot": "https://submittcv.com/public/og-submitt.png",
+          "featureList": [
+            "Lectura de CV en PDF sin inventar experiencia",
+            "Filtro previo por salario mínimo y palabras clave",
+            "Llenado de formularios en Computrabajo y Bumeran desde Chrome",
+            "Revisión antes de enviar y piloto programado en navegador"
+          ],
           "description": "Extensión de Chrome para postular en Computrabajo y Bumeran a partir de tu CV en PDF, con filtro salarial, revisión previa y piloto programado.",
           "offers": [
             {
@@ -80,8 +91,8 @@
   <header class="l-header">
     <div class="l-wrap l-header-inner">
       <a class="wordmark" href="/">
-        <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
-        <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+        <img src="/public/LogoSubmittBlue.png" alt="Submitt" width="84" height="17" class="brand-logo logo-light" />
+        <img src="/public/LogoSubmittWhite.png" alt="Submitt" width="84" height="17" class="brand-logo logo-dark" />
       </a>
 
       <nav id="landingNavLinks" class="l-nav" aria-label="Navegación principal">
@@ -113,7 +124,7 @@
         </div>
 
         <a id="navAuthLink" href="/login" class="btn btn-ghost btn-sm">Entrar</a>
-        <a href="/login?mode=register" class="btn btn-primary btn-sm">Probar gratis</a>
+        <a href="/login?mode=register" class="btn btn-primary btn-sm" data-logged-cta>Probar gratis</a>
         <button type="button" id="mobileNavBtn" class="l-mobile-toggle" aria-label="Menú" aria-expanded="false">
           <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
         </button>
@@ -133,12 +144,12 @@
           </p>
 
           <div class="l-hero-ctas">
-            <a href="/login?mode=register" class="btn btn-primary btn-lg">Probar 5 envíos gratis</a>
+            <a href="/login?mode=register" class="btn btn-primary btn-lg" data-logged-cta>Probar 5 envíos gratis</a>
             <a href="#precios" class="btn btn-secondary btn-lg">Ver planes</a>
           </div>
 
           <p class="l-hero-note">
-            Incluye 5 postulaciones gratuitas al crear tu cuenta. Compatible con cualquier país y rubro.
+            Incluye 5 postulaciones gratuitas al registrarte, sin tarjeta. Compatible con cualquier país y rubro.
           </p>
 
           <div class="l-portals-inline">
@@ -200,10 +211,10 @@
         </div>
 
         <div id="heroModeTabs" class="l-mode-tabs" role="tablist" aria-label="Modos de Submitt">
-          <button type="button" class="l-mode-tab active" data-preview-mode="single">1 aviso</button>
-          <button type="button" class="l-mode-tab" data-preview-mode="batch">Por página</button>
-          <button type="button" class="l-mode-tab" data-preview-mode="autopilot">Piloto programado</button>
-          <button type="button" class="l-mode-tab" data-preview-mode="account">Mi Cuenta</button>
+          <button type="button" role="tab" aria-selected="true" class="l-mode-tab active" data-preview-mode="single">1 aviso</button>
+          <button type="button" role="tab" aria-selected="false" class="l-mode-tab" data-preview-mode="batch">Por página</button>
+          <button type="button" role="tab" aria-selected="false" class="l-mode-tab" data-preview-mode="autopilot">Piloto programado</button>
+          <button type="button" role="tab" aria-selected="false" class="l-mode-tab" data-preview-mode="account">Mi Cuenta</button>
         </div>
 
         <div class="l-showcase-grid">
@@ -384,7 +395,7 @@
       <div class="l-wrap">
         <div class="l-section-intro center">
           <h2 class="l-h2">Precios</h2>
-          <p class="l-sec-sub">Cada crédito equivale a una postulación completada. Pagas con Yape o tarjeta vía Mercado Pago.</p>
+          <p class="l-sec-sub">Cada crédito equivale a una postulación completada. Pagas con Yape o tarjeta internacional vía Mercado Pago.</p>
         </div>
 
         <div id="landingPlansGrid" class="l-plans-grid">
@@ -402,7 +413,7 @@
             <div class="l-plan-head">
               <h3 class="l-plan-name">Pack 30 postulaciones</h3>
             </div>
-            <div class="l-plan-price">S/ 15</div>
+            <div class="l-plan-price">S/ 15 (~USD 4)</div>
             <p class="l-plan-sub">30 postulaciones · Pago único · Hasta 20 al día</p>
             <p class="l-plan-desc">Pago único por Yape o tarjeta vía Mercado Pago. No caducan.</p>
             <a href="/login?mode=register" class="btn btn-secondary btn-full">Elegir plan</a>
@@ -413,9 +424,9 @@
               <h3 class="l-plan-name">Plan Activo (150/mes)</h3>
               <span class="pill pill-accent">Recomendado</span>
             </div>
-            <div class="l-plan-price">S/ 35</div>
+            <div class="l-plan-price">S/ 35 (~USD 9.5)</div>
             <p class="l-plan-sub">150 postulaciones · Mensual · Hasta 30 al día</p>
-            <p class="l-plan-desc">Pensado para quien postula todos los días en Computrabajo y Bumeran.</p>
+            <p class="l-plan-desc">Ideal si postulas a diario y quieres acelerar tus entrevistas.</p>
             <a href="/login?mode=register" class="btn btn-primary btn-full">Elegir plan</a>
           </article>
         </div>
@@ -466,7 +477,7 @@
           <h2 class="l-h2">Prueba 5 postulaciones gratis con tu CV</h2>
           <p class="l-sec-sub">Crea tu cuenta, sube tu PDF y prueba el primer envío antes de comprar créditos.</p>
         </div>
-        <a href="/login?mode=register" class="btn btn-primary btn-lg">Crear cuenta gratis</a>
+        <a href="/login?mode=register" class="btn btn-primary btn-lg" data-logged-cta>Crear cuenta gratis</a>
       </div>
     </section>
   </main>
@@ -475,8 +486,8 @@
     <div class="l-wrap">
       <div class="l-footer-top">
         <a class="wordmark" href="/">
-          <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
-          <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+          <img src="/public/LogoSubmittBlue.png" alt="Submitt" width="84" height="17" class="brand-logo logo-light" />
+          <img src="/public/LogoSubmittWhite.png" alt="Submitt" width="84" height="17" class="brand-logo logo-dark" />
         </a>
 
         <div class="l-footer-links">
@@ -501,6 +512,6 @@
     </div>
   </footer>
 
-  <script type="module" src="app.js?v=4"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

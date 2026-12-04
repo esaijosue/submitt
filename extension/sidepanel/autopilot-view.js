@@ -133,6 +133,13 @@ export function bindAutopilotEvents() {
 
   els.autopilotAddUrlBtn?.addEventListener('click', async () => {
     els.autopilotError?.classList.add('hidden');
+    if (currentSnapshot.config.urls.length >= 10) {
+      if (els.autopilotError) {
+        els.autopilotError.textContent = SP_COPY.autopilot.maxUrlsReached;
+        els.autopilotError.classList.remove('hidden');
+      }
+      return;
+    }
     const parsed = normalizePortalSearchUrl(els.autopilotManualUrl?.value || '');
     if (!parsed) {
       if (els.autopilotError) {

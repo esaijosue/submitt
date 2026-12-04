@@ -72,7 +72,9 @@ async function refreshActiveTabState() {
     const digest = snap?.digest || {};
     const searchCount = offerScan?.items?.length || 0;
     const contextUrl = digest.url || url;
-    if (!state.isRunning && state.lastContextUrl && contextUrl && state.lastContextUrl !== contextUrl) {
+    if (state.preserveFeedOnce) {
+      state.preserveFeedOnce = false;
+    } else if (!state.isRunning && state.lastContextUrl && contextUrl && state.lastContextUrl !== contextUrl) {
       clearFeedCards();
       els.workspaceView.scrollTop = 0;
     }
@@ -149,11 +151,13 @@ async function runAction(mode) {
   state.abortBatch = false;
   els.applyCurrentBtn.disabled = true;
   els.runListBtn.disabled = true;
+  let preserveOnFinish = false;
 
   try {
     await refreshActiveTabState();
     if (!state.activeTab?.id || !state.tabInfo) return;
     const portalId = state.tabInfo.portalId || 'web';
+    preserveOnFinish = true;
 
     if (mode === 'batch') {
       await runBatchFromSearchList(state.activeTab.id, portalId);
@@ -161,6 +165,7 @@ async function runAction(mode) {
       await processSingleJobTab(state.activeTab.id, portalId, { strictMatch: false });
     }
   } catch (err) {
+    preserveOnFinish = true;
     const isNetworkErr = !(err instanceof ApiError) && err instanceof TypeError;
     const message = isNetworkErr ? SP_COPY.offline.body(state.apiBase) : (err?.message || SP_COPY.apply.actionFailedTitle);
     appendFeedCard({
@@ -170,6 +175,7 @@ async function runAction(mode) {
     });
   } finally {
     state.isRunning = false;
+    state.preserveFeedOnce = preserveOnFinish;
     els.applyCurrentBtn.disabled = false;
     els.runListBtn.disabled = false;
     await refreshActiveTabState().catch(() => {});
@@ -235,7 +241,7 @@ document.addEventListener('visibilitychange', syncOnResume);
 window.addEventListener('focus', syncOnResume);
 
 chrome.tabs.onActivated.addListener(() => {
-  if (!els.workspaceView.classList.contains('hidden')) refreshActiveTabState();
+  if (!state.isRunning && !els.workspaceView.classList.contains('hidden')) refreshActiveTabState();
 });
 
 chrome.tabs.onUpdated.addListener((tabId, info) => {

@@ -24,6 +24,7 @@ const { signOAuthState, verifyOAuthState } = await import('../server/auth/google
 const { makePasswordHash, verifyPassword } = await import('../server/auth/password.js');
 const { buildPrepareCacheKey, normalizeOfferUrl } = await import('../server/routes/apply.routes.js');
 const { safeJsonParse, sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult, normalizeAgentStepResult } = await import('../server/llm-gateway.js');
+const { parseCvHeuristic, parseIntegerDigitsPreservingDecimals } = await import('../server/llm/heuristics.js');
 const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults } = await import('../server/db/defaults.js');
 const { getClientIp } = await import('../server/http/rate-limit.js');
 const { escapeHtml, extractMaxOfferedSalaryPen, evaluateJobLocalFilters, normalizePortalSearchUrl } = await import('../extension/shared/dom-utils.js');
@@ -729,6 +730,80 @@ try {
   });
   assert.equal(linkedUser.email, 'postulante@prueba.pe');
   assert.equal(linkedUser.googleSub, 'sub_1234567890');
+
+  // Regresión: parseCvHeuristic con límites de palabra y decimales con separador de miles
+  const boundaryCv = parseCvHeuristic('Contacto por whatsapp, relaciones interpersonales, javascript.');
+  assert.ok(!boundaryCv.skills.includes('sap'), 'whatsapp no debe detectar sap');
+  assert.ok(!boundaryCv.skills.includes('erp'), 'interpersonal no debe detectar erp');
+  assert.ok(!boundaryCv.skills.includes('java'), 'javascript no debe detectar java');
+  assert.equal(parseIntegerDigitsPreservingDecimals('S/ 4,500.5'), '4501');
+  assert.equal(parseIntegerDigitsPreservingDecimals('3500.00'), '3500');
+
+  // Regresión: PUT /api/profile debe permitir quitar habilidades eliminadas y guardar filtros
+  const replacedSkillsRes = await req('/api/profile', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({
+      profile: { skills: ['sql'] },
+      preferences: { excludedKeywords: ['practicas', 'trainee'], requiredKeywords: ['analista'], minMatchScore: 65 }
+    })
+  });
+  assert.equal(replacedSkillsRes.status, 200);
+  assert.deepEqual(replacedSkillsRes.data.profile.skills, ['sql']);
+  assert.deepEqual(replacedSkillsRes.data.preferences.excludedKeywords, ['practicas', 'trainee']);
+  assert.equal(replacedSkillsRes.data.preferences.minMatchScore, 65);
+
+  // Regresión: acciones en estados terminales se limpian automáticamente
+  const doneNorm = normalizeAgentStepResult(
+    { status: 'done', actions: [{ op: 'click', ref: 8 }] },
+    { 8: { ref: 8, role: 'button', name: 'Enviar' } }
+  );
+  assert.equal(doneNorm.actions.length, 0);
+
+  // Regresión: reviewPayment devuelve user y soporta refund revirtiendo créditos
+  const pendingPay = await server.repo.createPayment({
+    id: 'pay_reg_test',
+    userId: linkedUser.id,
+    userEmail: linkedUser.email,
+    planId: 'pack_30',
+    planName: 'Pack 30',
+    method: 'yape',
+    currency: 'PEN',
+    amount: 15,
+    creditsGranted: 30,
+    referenceCode: '',
+    status: 'pending',
+    createdAt: new Date().toISOString()
+  });
+  const approvedPay = await server.repo.reviewPayment(pendingPay.id, 'approve', { referenceCode: 'mp_12345' });
+  assert.ok(approvedPay.user?.id === linkedUser.id, 'reviewPayment debe incluir user para emitSync');
+  assert.equal(approvedPay.payment.referenceCode, 'mp_12345');
+  const dupPay = await server.repo.createPayment({
+    id: 'pay_reg_dup',
+    userId: linkedUser.id,
+    userEmail: linkedUser.email,
+    planId: 'pack_30',
+    planName: 'Pack 30',
+    method: 'yape',
+    currency: 'PEN',
+    amount: 15,
+    creditsGranted: 30,
+    referenceCode: 'mp_12345',
+    status: 'pending',
+    createdAt: new Date().toISOString()
+  });
+  const dupApproved = await server.repo.reviewPayment(dupPay.id, 'approve', { referenceCode: 'mp_12345' });
+  assert.equal(dupApproved.error, 'already_approved');
+  const refundedPay = await server.repo.reviewPayment(pendingPay.id, 'refund');
+  assert.equal(refundedPay.payment.status, 'refunded');
+  assert.equal(refundedPay.user.creditsBalance, approvedPay.user.creditsBalance - 30);
+  const dupRefunded = await server.repo.reviewPayment(pendingPay.id, 'refund');
+  assert.equal(dupRefunded.error, 'already_refunded');
+
+  // Regresión: imagen OG social 1200x630 servida en /public/og-submitt.png
+  const ogRes = await fetch(`${BASE}/public/og-submitt.png`);
+  assert.equal(ogRes.status, 200);
+  assert.equal(ogRes.headers.get('content-type'), 'image/png');
 
   console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Caché) verificado');
 } finally {

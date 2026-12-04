@@ -3,7 +3,7 @@ import { MESSAGES } from '../constants/messages.es.js';
 import { AppError, httpError } from '../http/errors.js';
 import { readJsonBody, sendJson } from '../http/response.js';
 import { newId } from '../auth/password.js';
-import { getAuthUser, timingSafeEqualHex } from '../auth/jwt.js';
+import { getAuthUser, sanitizeUser, timingSafeEqualHex } from '../auth/jwt.js';
 
 export function verifyMercadoPagoSignature(req, paymentId, config) {
   const secret = config.mercadopago.webhookSecret;
@@ -20,8 +20,13 @@ export function verifyMercadoPagoSignature(req, paymentId, config) {
       })
   );
   if (!parts.ts || !parts.v1) return false;
+  const tsNum = Number(parts.ts);
+  if (!Number.isFinite(tsNum) || tsNum <= 0) return false;
+  const tsMs = tsNum > 1e12 ? tsNum : tsNum * 1000;
+  if (Math.abs(Date.now() - tsMs) > 600_000) return false;
 
-  const manifest = `id:${paymentId};request-id:${reqId};ts:${parts.ts};`;
+  const normalizedId = /^[a-z0-9_-]+$/i.test(String(paymentId)) ? String(paymentId).toLowerCase() : String(paymentId);
+  const manifest = `id:${normalizedId};request-id:${reqId};ts:${parts.ts};`;
   const computed = crypto.createHmac('sha256', secret).update(manifest).digest('hex');
   return timingSafeEqualHex(computed, parts.v1);
 }
@@ -29,6 +34,7 @@ export function verifyMercadoPagoSignature(req, paymentId, config) {
 async function createMercadoPagoDirectPayment({
   plan,
   paymentId,
+  idempotencyKey,
   token,
   paymentMethodId,
   issuerId,
@@ -75,7 +81,7 @@ async function createMercadoPagoDirectPayment({
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${config.mercadopago.accessToken}`,
-      'X-Idempotency-Key': paymentId
+      'X-Idempotency-Key': idempotencyKey || paymentId
     },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(config.externalTimeoutMs)
@@ -151,35 +157,52 @@ export async function handleBillingRoutes({ req, res, pathname, repo, config, re
     const identificationType = String(body.identificationType || 'DNI').trim().toUpperCase().slice(0, 16);
     const identificationNumber = String(body.identificationNumber || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
 
-    const mpResult = await createMercadoPagoDirectPayment({
-      plan,
-      paymentId,
-      token: cleanToken,
-      paymentMethodId: cleanMethodId,
-      issuerId: body.issuerId,
-      installments: body.installments,
-      payerEmail: safePayerEmail,
-      identificationType,
-      identificationNumber,
-      config
-    });
+    let mpResult;
+    try {
+      mpResult = await createMercadoPagoDirectPayment({
+        plan,
+        paymentId,
+        idempotencyKey: paymentId,
+        token: cleanToken,
+        paymentMethodId: cleanMethodId,
+        issuerId: body.issuerId,
+        installments: body.installments,
+        payerEmail: safePayerEmail,
+        identificationType,
+        identificationNumber,
+        config
+      });
+    } catch (err) {
+      console.error('[MP Checkout Directo red/timeout]', err?.message || err);
+      await repo.reviewPayment(paymentId, 'reject').catch(() => {});
+      throw new AppError(502, MESSAGES.billing.checkoutGatewayError, 'BAD_GATEWAY');
+    }
 
     const mpData = mpResult.data || {};
+    const mpPayId = mpData.id ? String(mpData.id).slice(0, 100) : '';
+    if (mpPayId) {
+      await repo.updatePaymentReference(paymentId, mpPayId).catch(() => {});
+    }
+
     if (!mpResult.ok) {
       console.error('[MP Checkout Directo error HTTP]', mpResult.status, mpData.message || mpData.cause || mpData);
-      await repo.reviewPayment(paymentId, 'reject').catch(() => {});
-      const detail = mpData.cause?.[0]?.description || mpData.message || MESSAGES.billing.checkoutGatewayError;
-      throw new AppError(422, detail, 'PAYMENT_REJECTED');
+      await repo.reviewPayment(paymentId, 'reject', { referenceCode: mpPayId }).catch(() => {});
+      const rejectedMsg = mpData.status_detail
+        ? MESSAGES.billing.paymentRejectedByDetail(mpData.status_detail)
+        : MESSAGES.billing.checkoutGatewayError;
+      throw new AppError(422, rejectedMsg, 'PAYMENT_REJECTED');
     }
 
     if (mpData.status === 'approved') {
-      const approved = await repo.reviewPayment(paymentId, 'approve');
+      const approved = await repo.reviewPayment(paymentId, 'approve', { referenceCode: mpPayId });
+      const resolvedPayment = approved.payment || (await repo.findPaymentById(paymentId)) || payment;
+      const resolvedUser = sanitizeUser(approved.user || (await repo.findUserById(user.id)));
       realtime?.emitSync(user.id, 'billing');
       sendJson(req, res, 200, {
-        payment: approved.payment,
-        user: approved.user,
+        payment: resolvedPayment,
+        user: resolvedUser,
         approved: true,
-        mpPaymentId: String(mpData.id || ''),
+        mpPaymentId: mpPayId,
         mpStatus: mpData.status,
         mode: 'mercadopago_direct',
         message: MESSAGES.billing.paymentApproved
@@ -189,9 +212,9 @@ export async function handleBillingRoutes({ req, res, pathname, repo, config, re
 
     if (mpData.status === 'in_process' || mpData.status === 'pending') {
       sendJson(req, res, 200, {
-        payment,
+        payment: { ...payment, referenceCode: mpPayId || payment.referenceCode },
         approved: false,
-        mpPaymentId: String(mpData.id || ''),
+        mpPaymentId: mpPayId,
         mpStatus: mpData.status,
         mpStatusDetail: mpData.status_detail || '',
         mode: 'mercadopago_direct',
@@ -201,13 +224,14 @@ export async function handleBillingRoutes({ req, res, pathname, repo, config, re
     }
 
     console.error('[MP Checkout Directo rechazado]', mpData.status, mpData.status_detail || '');
-    await repo.reviewPayment(paymentId, 'reject').catch(() => {});
+    await repo.reviewPayment(paymentId, 'reject', { referenceCode: mpPayId }).catch(() => {});
     throw new AppError(422, MESSAGES.billing.paymentRejectedByDetail(mpData.status_detail), 'PAYMENT_REJECTED');
   }
 
   if (req.method === 'POST' && pathname === '/api/billing/webhook/mercadopago') {
+    const reqUrl = new URL(req.url, 'http://localhost');
     const body = await readJsonBody(req, config.maxJsonBodyBytes);
-    const paymentId = body.data?.id;
+    const paymentId = reqUrl.searchParams.get('data.id') || body.data?.id;
     if (!paymentId) throw httpError.badRequest(MESSAGES.billing.missingPaymentId);
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(paymentId))) {
       throw httpError.badRequest(MESSAGES.billing.invalidPaymentIdFormat);
@@ -229,16 +253,28 @@ export async function handleBillingRoutes({ req, res, pathname, repo, config, re
         throw new AppError(502, MESSAGES.billing.mpVerificationFailed(mpRes.status), 'BAD_GATEWAY');
       }
       const mpPay = await mpRes.json();
-      if (mpPay.status === 'approved' && mpPay.external_reference) {
+      if (mpPay.external_reference) {
         const stored = await repo.findPaymentById(mpPay.external_reference);
-        if (
-          stored &&
-          stored.status !== 'approved' &&
-          Number(mpPay.transaction_amount) >= stored.amount &&
-          String(mpPay.currency_id || stored.currency) === stored.currency
-        ) {
-          const reviewed = await repo.reviewPayment(mpPay.external_reference, 'approve');
-          realtime?.emitSync(reviewed.user.id, 'billing');
+        if (stored) {
+          const mpRef = mpPay.id ? String(mpPay.id).slice(0, 100) : String(paymentId);
+          if (
+            mpPay.status === 'approved' &&
+            stored.status !== 'approved' &&
+            stored.status !== 'refunded' &&
+            Number(mpPay.transaction_amount) >= stored.amount &&
+            String(mpPay.currency_id || '') === stored.currency
+          ) {
+            const reviewed = await repo.reviewPayment(mpPay.external_reference, 'approve', { referenceCode: mpRef });
+            if (reviewed.payment) {
+              realtime?.emitSync(reviewed.user?.id || stored.userId, 'billing');
+            }
+          } else if ((mpPay.status === 'rejected' || mpPay.status === 'cancelled') && stored.status === 'pending') {
+            await repo.reviewPayment(mpPay.external_reference, 'reject', { referenceCode: mpRef });
+            realtime?.emitSync(stored.userId, 'billing');
+          } else if ((mpPay.status === 'refunded' || mpPay.status === 'charged_back') && stored.status !== 'refunded') {
+            await repo.reviewPayment(mpPay.external_reference, 'refund', { referenceCode: mpRef });
+            realtime?.emitSync(stored.userId, 'billing');
+          }
         }
       }
     }

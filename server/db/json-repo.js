@@ -212,6 +212,20 @@ export async function createLocalJsonRepo(config) {
     async getProfile(userId) {
       return (await load()).profiles[userId] || null;
     },
+    async getProfileSummary(userId) {
+      const p = (await load()).profiles[userId];
+      return p ? { ...p, rawText: '', pdfBase64: '' } : null;
+    },
+    async updateProfilePreferences(userId, preferences) {
+      const s = await load();
+      if (!s.profiles[userId]) return;
+      s.profiles[userId] = {
+        ...s.profiles[userId],
+        preferences: preferences || {},
+        updatedAt: new Date().toISOString()
+      };
+      await persist();
+    },
     async upsertProfile(userId, profileData) {
       const s = await load();
       s.profiles[userId] = { ...profileData, updatedAt: new Date().toISOString() };
@@ -268,8 +282,11 @@ export async function createLocalJsonRepo(config) {
       };
       const keys = Object.keys(s.creditReservations);
       if (keys.length > MAX_PREPARE_CACHE_ENTRIES * 2) {
-        for (const k of keys.slice(0, keys.length - MAX_PREPARE_CACHE_ENTRIES * 2)) {
-          delete s.creditReservations[k];
+        for (const k of keys) {
+          if (Object.keys(s.creditReservations).length <= MAX_PREPARE_CACHE_ENTRIES * 2) break;
+          if (s.creditReservations[k]?.status !== 'reserved') {
+            delete s.creditReservations[k];
+          }
         }
       }
       await persist();
@@ -288,7 +305,7 @@ export async function createLocalJsonRepo(config) {
       if (!id) return false;
       const rsv = (await load()).creditReservations?.[id];
       if (!rsv || rsv.userId !== userId || rsv.status !== 'reserved') return false;
-      return !jobUrl || !rsv.jobUrl || rsv.jobUrl === jobUrl;
+      return Boolean(jobUrl && rsv.jobUrl) && rsv.jobUrl === jobUrl;
     },
     async refundCreditReservation(id, userId) {
       if (!id) return { error: 'not_found' };
@@ -330,17 +347,40 @@ export async function createLocalJsonRepo(config) {
     async findPaymentById(id) {
       return (await load()).payments.find((p) => p.id === id) || null;
     },
-    async reviewPayment(id, action) {
-      if (action !== 'approve' && action !== 'reject') {
+    async updatePaymentReference(id, referenceCode) {
+      const s = await load();
+      const pay = s.payments.find((p) => p.id === id);
+      if (!pay) return null;
+      pay.referenceCode = String(referenceCode || '').slice(0, 100);
+      await persist();
+      return pay;
+    },
+    async reviewPayment(id, action, opts = {}) {
+      if (action !== 'approve' && action !== 'reject' && action !== 'refund') {
         return { error: 'invalid_action' };
       }
       const s = await load();
       const pay = s.payments.find((p) => p.id === id);
       if (!pay) return { error: 'not_found' };
-      if (pay.status === 'approved') return { error: 'already_approved' };
+      if ((action === 'approve' || action === 'reject') && pay.status === 'approved') {
+        return { error: 'already_approved' };
+      }
+      if (action === 'approve' && pay.status === 'refunded') {
+        return { error: 'already_approved' };
+      }
+      if (action === 'refund' && pay.status === 'refunded') {
+        return { error: 'already_refunded' };
+      }
+      const nextRef = opts.referenceCode ? String(opts.referenceCode).slice(0, 100) : pay.referenceCode;
+      if (action === 'approve' && nextRef && s.payments.some((p) => p.id !== id && p.status === 'approved' && p.referenceCode === nextRef)) {
+        return { error: 'already_approved' };
+      }
+      if (nextRef) {
+        pay.referenceCode = nextRef;
+      }
+      const u = s.users.find((x) => x.id === pay.userId) || null;
       if (action === 'approve') {
         pay.status = 'approved';
-        const u = s.users.find((x) => x.id === pay.userId);
         if (u) {
           const plan = s.plans.find((p) => p.id === pay.planId);
           u.creditsBalance += pay.creditsGranted;
@@ -349,11 +389,16 @@ export async function createLocalJsonRepo(config) {
             u.dailyLimit = Math.max(u.dailyLimit || 0, plan.dailyLimit);
           }
         }
+      } else if (action === 'refund') {
+        if (pay.status === 'approved' && u) {
+          u.creditsBalance = Math.max(0, u.creditsBalance - pay.creditsGranted);
+        }
+        pay.status = 'refunded';
       } else {
         pay.status = 'rejected';
       }
       await persist();
-      return { payment: pay };
+      return { payment: pay, user: u ? { ...u } : null };
     },
     async addTelemetryAlert(alert) {
       const s = await load();

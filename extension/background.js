@@ -230,7 +230,11 @@ async function persistAndBroadcastTheme(theme, sourceTabId = null) {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     if (msg.type === MSG_TYPES.syncAuth) {
-      await chrome.storage.local.set({ [STORAGE_KEYS.authToken]: msg.token });
+      if (typeof msg.token !== 'string' || msg.token.trim().length < 10) {
+        sendResponse({ ok: false });
+        return;
+      }
+      await chrome.storage.local.set({ [STORAGE_KEYS.authToken]: msg.token.trim() });
       chrome.runtime.sendMessage({ type: MSG_TYPES.authUpdated }).catch(() => {});
       if (msg.closeAuthTab && sender.tab?.id) {
         setTimeout(() => {

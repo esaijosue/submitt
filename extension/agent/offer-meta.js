@@ -81,8 +81,9 @@ export function extractSelectedOfferMeta() {
   const isNodeRendered = (el) => Boolean(el && (el.offsetParent === undefined || el.offsetParent !== null));
 
   const hashId = (window.location.hash || '').replace(/^#/, '').trim();
-  const activeCard = /^[0-9a-f]{16,}$/i.test(hashId)
-    ? document.querySelector(`[data-id="${hashId}"], [id="${hashId}"]`)
+  const isOfferHash = /^(?:[0-9a-f]{16,}|[A-Za-z0-9_-]*\d[A-Za-z0-9_-]{7,})$/i.test(hashId);
+  const activeCard = isOfferHash
+    ? document.querySelector(`[data-id="${CSS.escape(hashId)}"], [id="${CSS.escape(hashId)}"]`)
     : document.querySelector('article.box_offer.sel, .box_offer.sel');
 
   const detailRoot = document.querySelector('.box_detail, [data-offers-grid-detail-container], [class*="offer-detail"], [class*="OfferDetail"]');
@@ -114,7 +115,7 @@ export function extractSelectedOfferMeta() {
     }
   }
 
-  const isOfferUrl = /^[0-9a-f]{16,}$/i.test(hashId)
+  const isOfferUrl = isOfferHash
     || /\/(ofertas?-de-trabajo|oferta-de-trabajo|empleos\/[a-z0-9-]+\d)/i.test(`${pathname}${window.location.search}`)
     || Boolean(detailRoot && cleanText(detailRoot.innerText || '').length > 60);
 
@@ -163,8 +164,9 @@ export function extractSelectedOfferMeta() {
 
   const rawDetailText = cleanText(detailRoot?.innerText || '').split(/ofertas similares/i)[0] || '';
   const topDetailText = rawDetailText.slice(0, 650);
-  const salaryMatch = topDetailText.match(/S\/\.?\s*\d[\d.,]*(?:\s*-\s*S\/\.?\s*\d[\d.,]*)?/i)
-    || cleanText(activeCard?.innerText || '').match(/S\/\.?\s*\d[\d.,]*(?:\s*-\s*S\/\.?\s*\d[\d.,]*)?/i);
+  const salaryRe = /(?:S\/\.?|US?\$|\$|MXN|COP|CLP|ARS|PEN)\s*\d[\d.,]*(?:\s*-\s*(?:S\/\.?|US?\$|\$|MXN|COP|CLP|ARS|PEN)?\s*\d[\d.,]*)?/i;
+  const salaryMatch = topDetailText.match(salaryRe)
+    || cleanText(activeCard?.innerText || '').match(salaryRe);
   const salary = salaryMatch ? salaryMatch[0].replace(/\s+/g, ' ').trim() : '';
 
   const visibleAppliedBadge = Array.from(activeCard?.querySelectorAll?.('.postulado, [class*="applied"], [class*="postulad"]') || [])
@@ -265,7 +267,7 @@ export function scanVisibleOfferLinks() {
     if (!['https:', 'http:'].includes(parsed.protocol) || parsed.origin !== window.location.origin) continue;
     const path = parsed.pathname.replace(/\/+$/, '').toLowerCase() || '/';
     if (path === currentPath && !cleanUrl.includes('#')) continue;
-    if (/login|registro|empresas\/|empresa\/|salarios|blog|ayuda|faq|terminos|privacidad|busqueda/i.test(path)) continue;
+    if (/(?:^|\/)(?:login|registro|empresas?|salarios|blog|ayuda|faq|terminos|privacidad|busqueda)(?:\/|$)/i.test(path)) continue;
 
     const hasHeadingInside = Boolean(a.querySelector('h1, h2, h3'));
     const hasOfferSlug = /\/(ofertas-de-trabajo\/|empleos\/[^/]+-\d+|trabajo-|job\/|vacante|position|aviso)/i.test(path);
@@ -307,7 +309,11 @@ export function scanVisibleOfferLinks() {
     }
   };
 
-  let nextPageUrl = isAllowedPortalNav(document.querySelector('link[rel="next"], a[rel="next"], a[aria-label*="Siguiente" i]')?.getAttribute?.('href') || '');
+  let nextPageUrl = isAllowedPortalNav(
+    document.querySelector(
+      'link[rel="next"], a[rel="next"], a[aria-label*="Siguiente" i], a[href*="page="][aria-label*="Siguiente" i], li.active + li a[href*="page="], a[aria-current="page"] + a[href]'
+    )?.getAttribute?.('href') || ''
+  );
   if (!nextPageUrl) {
     const nextEl = document.querySelector('[data-path][title="Siguiente"], a.b_next');
     const dataPath = nextEl?.getAttribute?.('data-path');

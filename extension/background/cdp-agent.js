@@ -1,4 +1,5 @@
 import { MSG_TYPES } from '../shared/constants.js';
+import { SP_COPY } from '../shared/copy.es.js';
 
 const MAX_REFS = 85;
 const MAX_OUTLINE_CHARS = 7800;
@@ -34,8 +35,16 @@ async function runInTopMainFrame(tabId, func, args = []) {
   }
 }
 
-function scanChildIframeControlsInMain(startRef) {
+function scanChildIframeControlsInMain(startRef, assignRefs = true) {
   if (window === window.top) return null;
+  try {
+    if (window.frameElement) return null;
+  } catch {
+    // Cross-origin frame: top window cannot inspect it, so handle here.
+  }
+  if (assignRefs) {
+    document.querySelectorAll('[data-submitt-ref]').forEach((el) => el.removeAttribute('data-submitt-ref'));
+  }
   const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const controls = [];
   const lines = [];
@@ -67,7 +76,9 @@ function scanChildIframeControlsInMain(startRef) {
       || el.value
     ).slice(0, 80);
     const ref = next++;
-    el.setAttribute('data-submitt-ref', String(ref));
+    if (assignRefs) {
+      el.setAttribute('data-submitt-ref', String(ref));
+    }
     const x = Math.round(rect.left + rect.width / 2);
     const y = Math.round(rect.top + rect.height / 2);
     controls.push({ ref, x, y, w: Math.round(rect.width), h: Math.round(rect.height), role, name, value: clean(el.value || '').slice(0, 60) });
@@ -97,20 +108,29 @@ export async function observeTab(tabId, sendToTabSafe) {
   }
 
   let extraFrameText = '';
-  const hasIframe = (pageSnap?.digest?.textDigest || '').length >= 0;
-  if (hasIframe && Object.keys(refsMap).length < MAX_REFS) {
-    const childResults = await runInAllMainFrames(tabId, scanChildIframeControlsInMain, [Object.keys(refsMap).length + 1]);
+  if (Object.keys(refsMap).length < MAX_REFS) {
+    const childProbes = await runInAllMainFrames(tabId, scanChildIframeControlsInMain, [Object.keys(refsMap).length + 1, false]);
     const extraParts = [];
-    for (const frameRes of childResults) {
+    for (const frameRes of childProbes) {
       if (!frameRes?.frameId || !frameRes?.result?.controls?.length) continue;
-      for (const ctrl of frameRes.result.controls) {
+      if (Object.keys(refsMap).length >= MAX_REFS) break;
+      const frameBaseRef = Object.keys(refsMap).length + 1;
+      const assigned = await chrome.scripting.executeScript({
+        target: { tabId, frameIds: [frameRes.frameId] },
+        world: 'MAIN',
+        func: scanChildIframeControlsInMain,
+        args: [frameBaseRef, true]
+      }).catch(() => []);
+      const finalRes = assigned?.[0]?.result;
+      if (!finalRes?.controls?.length) continue;
+      for (const ctrl of finalRes.controls) {
         if (Object.keys(refsMap).length >= MAX_REFS) break;
         refsMap[ctrl.ref] = ctrl;
       }
-      if (frameRes.result.text) extraParts.push(frameRes.result.text);
+      if (finalRes.text) extraParts.push(finalRes.text);
     }
     if (extraParts.length) {
-      extraFrameText = `\n--- Marco incrustado ---\n${extraParts.join('\n')}`;
+      extraFrameText = `\n${SP_COPY.agent.embeddedFrameHeader}\n${extraParts.join('\n')}`;
     }
   }
 
@@ -281,17 +301,44 @@ function actOnElementInMain(op, ref, payload, useCoordFallback) {
 function clickOpenDropdownOptionInMain(optionStr) {
   const want = String(optionStr || '').trim().toLowerCase();
   if (!want) return false;
-  const candidates = [...document.querySelectorAll('[role="option"], [role="listbox"] li, [role="listbox"] button, ul li')];
-  for (const el of candidates) {
-    const rect = el.getBoundingClientRect();
-    if (rect.width < 8 || rect.height < 8) continue;
-    const txt = (el.innerText || el.textContent || '').trim().toLowerCase();
-    if (txt === want || txt.includes(want)) {
-      el.click?.();
-      return true;
+  const collectVisible = (selector) => {
+    const nodes = [];
+    const walk = (root) => {
+      for (const el of root.querySelectorAll?.(selector) || []) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width >= 8 && rect.height >= 8) nodes.push(el);
+      }
+      for (const host of root.querySelectorAll?.('*') || []) {
+        if (host.shadowRoot) walk(host.shadowRoot);
+      }
+    };
+    walk(document);
+    return nodes;
+  };
+  const scopedSelectors = [
+    '[role="option"]',
+    '[role="listbox"] li',
+    '[role="listbox"] button',
+    '[role="menu"] [role="menuitem"]',
+    '[role="menu"] li',
+    '.select2-results__option',
+    '[class*="dropdown"] li',
+    '[class*="popover"] li',
+    '[class*="Select"] [class*="option"]'
+  ].join(', ');
+  const candidates = collectVisible(scopedSelectors);
+  const matchPass = (list, exactOnly) => {
+    for (const el of list) {
+      const txt = (el.innerText || el.textContent || '').trim().toLowerCase();
+      if (exactOnly ? txt === want : txt.includes(want)) {
+        el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        el.click?.();
+        return true;
+      }
     }
-  }
-  return false;
+    return false;
+  };
+  return matchPass(candidates, true) || matchPass(candidates, false);
 }
 
 async function dispatchElementAction(tabId, op, target, payload) {

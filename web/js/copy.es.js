@@ -27,7 +27,10 @@ export const WEB_COPY = {
     viewPdf: 'Ver CV',
     viewCv: 'Ver CV',
     loadedTitle: 'CV cargado',
-    skillsCount: (count) => `${count} habilidades extraídas`,
+    skillsCount: (count, updatedAt = '') =>
+      updatedAt
+        ? `${count} habilidades extraídas · Actualizado el ${updatedAt}`
+        : `${count} habilidades extraídas`,
     noExtractedText: 'Sin texto extraído.',
     uploadingBtn: 'Cargando...',
     uploadBtn: 'Cargar CV',
@@ -49,6 +52,14 @@ export const WEB_COPY = {
       skipped: 'Omitida'
     }
   },
+  onboarding: {
+    extConnected: 'Conectada',
+    extMissing: 'Pendiente',
+    cvReady: 'CV listo',
+    cvMissing: 'Falta PDF',
+    firstAppDone: 'Enviada',
+    firstAppPending: 'Sin envíos'
+  },
   billing: {
     payButton: 'Elegir plan',
     selectedButton: 'Seleccionado',
@@ -56,6 +67,7 @@ export const WEB_COPY = {
     payYapeLabel: (amount) => `Pagar S/ ${amount} con Yape`,
     yapeInvalidPhone: 'Ingresa un número de celular Yape de 9 dígitos.',
     yapeInvalidOtp: 'Ingresa el código de aprobación de 6 dígitos generado en tu app Yape.',
+    yapeInvalidDni: 'Si ingresas DNI, debe tener 8 dígitos.',
     yapeTokenError: 'No se pudo validar tu código de Yape. Genera uno nuevo en tu app e intenta otra vez.',
     cardTokenError: 'Verifica los datos de tu tarjeta e intenta nuevamente.',
     sdkLoadError: 'No se pudo cargar el procesador de pagos. Recarga la página e intenta de nuevo.',
@@ -79,6 +91,7 @@ export const WEB_COPY = {
   },
   landing: {
     navAccount: 'Mi Cuenta',
+    ctaAccount: 'Ir a Mi Cuenta',
     previewModes: {
       single: {
         heading: 'Revisa cada pregunta antes de enviar',
@@ -153,6 +166,7 @@ export const WEB_COPY = {
       paidCta: 'Elegir plan',
       accountCta: 'Ir a mi cuenta',
       priceFree: 'S/ 0',
+      pricePenWithUsd: (pen, usd) => (usd ? `S/ ${pen} (~USD ${usd})` : `S/ ${pen}`),
       pricePen: (n) => `S/ ${n}`,
       billingOnce: 'Pago único',
       billingMonthly: 'Mensual'

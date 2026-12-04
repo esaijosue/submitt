@@ -77,3 +77,12 @@ export const ADMIN_CREDIT_DELTAS = [
   { delta: 30, label: '+30', variant: 'btn-secondary' },
   { delta: -5, label: '-5', variant: 'btn-ghost' }
 ];
+
+export const SUPPORT_EMAIL = 'hola@submittcv.com';
+
+export const EXTENSION_STORE_URL = 'https://chromewebstore.google.com/detail/dcinjcbdnocoimebcfdcepoholcjblin';
+
+export const PORTAL_ENTRY_URLS = {
+  computrabajo: 'https://www.computrabajo.com/',
+  bumeran: 'https://www.bumeran.com.pe/'
+};

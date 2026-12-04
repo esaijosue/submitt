@@ -4,27 +4,31 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Política de cookies | Submitt</title>
+  <meta name="description" content="Información sobre almacenamiento técnico, sesión local y medición de uso en Submitt." />
+  <meta property="og:title" content="Política de cookies | Submitt" />
+  <meta property="og:image" content="https://submittcv.com/public/og-submitt.png" />
   <link rel="canonical" href="https://submittcv.com/cookies" />
   <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
   <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="styles.css?v=4" />
-  <link rel="stylesheet" href="landing.css?v=4" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="landing.css" />
 </head>
 <body class="landing-body" data-page="legal">
   <header class="l-header">
     <div class="l-wrap l-header-inner">
       <a class="wordmark" href="/">
-        <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
-        <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+        <img src="/public/LogoSubmittBlue.png" alt="Submitt" width="84" height="17" class="brand-logo logo-light" />
+        <img src="/public/LogoSubmittWhite.png" alt="Submitt" width="84" height="17" class="brand-logo logo-dark" />
       </a>
 
       <nav id="landingNavLinks" class="l-nav" aria-label="Navegación principal">
-        <a href="/#como-funciona">Cómo funciona</a>
-        <a href="/#funciones">Funciones</a>
+        <a href="/#como-funciona">Cómo trabaja</a>
+        <a href="/#tareas">Casos de uso</a>
+        <a href="/#control">Control</a>
         <a href="/#precios">Precios</a>
         <a href="/#faq">Preguntas</a>
-        <a href="/login" class="l-nav-mobile-only">Entrar</a>
+        <a id="navMobileAuthLink" href="/login" class="l-nav-mobile-only">Entrar</a>
       </nav>
 
       <div class="l-header-actions">
@@ -51,11 +55,12 @@
       <p class="l-doc-updated">Última actualización: diciembre de 2026</p>
 
       <h2>1. Almacenamiento funcional</h2>
-      <p>Submitt no usa cookies publicitarias ni rastreadores entre sitios. Empleamos únicamente almacenamiento técnico del navegador para operar:</p>
+      <p>Submitt no vende perfiles ni usa cookies publicitarias de terceros. Empleamos almacenamiento técnico y medición propia de tráfico para operar:</p>
       <ul>
-        <li><strong>Sesión de usuario (`localStorage`):</strong> token autenticado para sincronizar tu cuenta web con el panel lateral en Chrome.</li>
+        <li><strong>Sesión de usuario (<code>localStorage</code>):</strong> token autenticado para sincronizar tu cuenta web con el panel lateral en Chrome.</li>
         <li><strong>Preferencias visuales:</strong> tema elegido (Sistema, Claro u Oscuro) y estado de la barra lateral.</li>
-        <li><strong>Configuración local de la extensión (`chrome.storage.local`):</strong> búsquedas del piloto automático en PC y caché temporal de selectores de portal.</li>
+        <li><strong>Configuración local de la extensión (<code>chrome.storage.local</code>):</strong> búsquedas del piloto automático en PC y caché temporal de selectores de portal.</li>
+        <li><strong>Analítica de sitio (Google Analytics 4):</strong> cookies propias estadísticas (<code>_ga</code>) para medir visitas y funcionamiento general del sitio web.</li>
       </ul>
 
       <h2>2. Cómo borrarlo</h2>
@@ -67,12 +72,13 @@
     <div class="l-wrap">
       <div class="l-footer-top">
         <a class="wordmark" href="/">
-          <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
-          <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+          <img src="/public/LogoSubmittBlue.png" alt="Submitt" width="84" height="17" class="brand-logo logo-light" />
+          <img src="/public/LogoSubmittWhite.png" alt="Submitt" width="84" height="17" class="brand-logo logo-dark" />
         </a>
         <div class="l-footer-links">
-          <a href="/#como-funciona">Cómo funciona</a>
-          <a href="/#funciones">Funciones</a>
+          <a href="/#como-funciona">Cómo trabaja</a>
+          <a href="/#tareas">Casos de uso</a>
+          <a href="/#control">Control</a>
           <a href="/#precios">Precios</a>
           <a href="/#faq">Preguntas</a>
           <a href="/login">Entrar</a>
@@ -90,6 +96,6 @@
     </div>
   </footer>
 
-  <script type="module" src="app.js?v=4"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

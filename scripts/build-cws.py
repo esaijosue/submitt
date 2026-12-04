@@ -166,32 +166,36 @@ def generate_small_promo() -> None:
     img.save(out, format="PNG")
 
 
-def generate_marquee_promo() -> None:
-    img = Image.new("RGB", (1400, 560), BG_DARK)
+def generate_wide_banner(width: int, height: int, out_path: Path) -> None:
+    img = Image.new("RGB", (width, height), BG_DARK)
     draw = ImageDraw.Draw(img)
 
-    paste_rgba(img, EXT_DIR / "icons" / "LogoSubmittWhite.png", (76, 68), target_h=34)
+    compact = width < 1300
+    pad_x = 64 if compact else 76
+    panel_w = 460 if compact else 514
+    y_off = (height - 560) // 2
 
-    f_h = load_font(FONT_DISPLAY, 52, 600)
-    f_sub = load_font(FONT_SANS, 21, 400)
+    paste_rgba(img, EXT_DIR / "icons" / "LogoSubmittWhite.png", (pad_x, 68 + y_off), target_h=34)
+
+    f_h = load_font(FONT_DISPLAY, 44 if compact else 52, 600)
+    f_sub = load_font(FONT_SANS, 18 if compact else 21, 400)
     f_btn = load_font(FONT_SANS, 16, 600)
     f_m = load_font(FONT_SANS, 14, 500)
     f_card_t = load_font(FONT_SANS, 18, 600)
 
-    draw.text((76, 134), "Postula en Computrabajo y", font=f_h, fill=TEXT_DARK)
-    draw.text((76, 194), "Bumeran con tu CV en PDF", font=f_h, fill=TEXT_DARK)
-    draw.text((76, 276), "Filtra ofertas por sueldo mínimo, responde formularios", font=f_sub, fill=MUTED_DARK)
-    draw.text((76, 306), "y guarda todo lo que enviaste desde tu Chrome.", font=f_sub, fill=MUTED_DARK)
+    draw.text((pad_x, 134 + y_off), "Postula en Computrabajo y", font=f_h, fill=TEXT_DARK)
+    draw.text((pad_x, 188 + y_off), "Bumeran con tu CV en PDF", font=f_h, fill=TEXT_DARK)
+    draw.text((pad_x, 266 + y_off), "Filtra ofertas por sueldo mínimo, responde formularios", font=f_sub, fill=MUTED_DARK)
+    draw.text((pad_x, 296 + y_off), "y guarda todo lo que enviaste desde tu Chrome.", font=f_sub, fill=MUTED_DARK)
 
-    draw.rounded_rectangle([76, 376, 294, 424], radius=10, fill=ACCENT_BRIGHT)
-    draw.text((100, 390), "5 envíos gratis al iniciar", font=f_btn, fill=WHITE)
+    draw.rounded_rectangle([pad_x, 366 + y_off, pad_x + 218, 414 + y_off], radius=10, fill=ACCENT_BRIGHT)
+    draw.text((pad_x + 24, 380 + y_off), "5 envíos gratis al iniciar", font=f_btn, fill=WHITE)
 
-    # Panel derecho tipo Chrome Sidepanel
-    px1, py1, px2, py2 = 810, 62, 1324, 498
+    px1, py1, px2, py2 = width - pad_x - panel_w, 62 + y_off, width - pad_x, height - 62 - y_off
     draw.rounded_rectangle([px1, py1, px2, py2], radius=18, fill=SURFACE_DARK, outline=BORDER_DARK, width=2)
     draw.rounded_rectangle([px1 + 22, py1 + 22, px1 + 132, py1 + 50], radius=8, fill=WHITE)
     draw.text((px1 + 34, py1 + 28), "Computrabajo", font=load_font(FONT_SANS, 12, 600), fill=TEXT_LIGHT)
-    draw_pill(draw, (px1 + 394, py1 + 22), "25 créd.", load_font(FONT_SANS, 12, 600), HIGHLIGHT_BG, HIGHLIGHT_TEXT)
+    draw_pill(draw, (px2 - 110, py1 + 22), "25 créd.", load_font(FONT_SANS, 12, 600), HIGHLIGHT_BG, HIGHLIGHT_TEXT)
 
     draw.rounded_rectangle([px1 + 22, py1 + 74, px2 - 22, py1 + 228], radius=12, fill=BG_DARK, outline=BORDER_DARK)
     draw.text((px1 + 40, py1 + 92), "Analista Comercial", font=f_card_t, fill=TEXT_DARK)
@@ -200,15 +204,24 @@ def generate_marquee_promo() -> None:
     draw.text((px1 + 40, py1 + 162), "Pretensión salarial: Completada con tu filtro", font=f_m, fill=TEXT_DARK)
     draw.text((px1 + 40, py1 + 188), "Experiencia y disponibilidad: Listas desde PDF", font=f_m, fill=OK_COLOR)
 
+    btn_mid = px1 + (px2 - px1) // 2 - 78
     draw.rounded_rectangle([px1 + 22, py1 + 250, px2 - 22, py1 + 300], radius=10, fill=ACCENT_BRIGHT)
-    draw.text((px1 + 178, py1 + 265), "Postular a este aviso", font=f_btn, fill=WHITE)
+    draw.text((btn_mid, py1 + 265), "Postular a este aviso", font=f_btn, fill=WHITE)
 
     draw.rounded_rectangle([px1 + 22, py1 + 322, px2 - 22, py2 - 22], radius=12, fill=BG_DARK, outline=BORDER_DARK)
     draw.text((px1 + 40, py1 + 340), "Piloto programado", font=f_card_t, fill=TEXT_DARK)
     draw.text((px1 + 40, py1 + 370), "2 búsquedas filtradas · Cada 6 h · Tope 10 al día", font=f_m, fill=MUTED_DARK)
 
-    out = ASSETS_DIR / "promo-marquee-1400x560.png"
-    img.save(out, format="PNG")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out_path, format="PNG")
+
+
+def generate_marquee_promo() -> None:
+    generate_wide_banner(1400, 560, ASSETS_DIR / "promo-marquee-1400x560.png")
+
+
+def generate_og_banner() -> None:
+    generate_wide_banner(1200, 630, ROOT / "public" / "og-submitt.png")
 
 
 def generate_screenshot_1() -> None:
@@ -445,6 +458,7 @@ def main() -> None:
     build_zip(manifest["version"])
     generate_small_promo()
     generate_marquee_promo()
+    generate_og_banner()
     generate_screenshot_1()
     generate_screenshot_2()
     generate_screenshot_3()

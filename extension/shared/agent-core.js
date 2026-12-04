@@ -176,6 +176,7 @@ export async function runAgentJobLoop({
   let lastActionSig = '';
   let repeatSigCount = 0;
   let interactiveRetries = 0;
+  let applicationSubmitted = false;
   const maxInteractiveRetries = 6;
 
   const isAborted = () => Boolean(signal?.aborted || callbacks.isAborted?.());
@@ -213,7 +214,9 @@ export async function runAgentJobLoop({
       }
       if (isAborted()) return handleStop();
 
-      jobUrl = jobUrl || obs.digest?.url || obs.digest?.fullUrl || '';
+      if (!jobUrl || (!reservationId && obs.digest?.pageKind === 'job_offer' && obs.digest?.url)) {
+        jobUrl = obs.digest?.url || obs.digest?.fullUrl || jobUrl;
+      }
       lastJobMeta.url = jobUrl;
       if (!cachedJobContext && obs.digest?.pageKind === 'job_offer') {
         cachedJobContext = {
@@ -297,20 +300,46 @@ export async function runAgentJobLoop({
       }
 
       if (decision.status === 'done') {
-        await logApplicationRecord({
-          apiBase,
-          token,
-          portal,
-          detail: lastJobMeta,
-          matchScore: lastJobMeta.matchScore || 75,
-          status: 'applied',
-          usage: usageTotal,
-          reservationId,
-          answers: capturedAnswers,
-          onCredits: callbacks.onCredits,
-          onApplied: callbacks.onApplied
-        });
-        callbacks.onDone?.(lastJobMeta, decision.doneSummary, capturedAnswers.length);
+        applicationSubmitted = true;
+        let logSaved = true;
+        try {
+          await logApplicationRecord({
+            apiBase,
+            token,
+            portal,
+            detail: lastJobMeta,
+            matchScore: lastJobMeta.matchScore || 75,
+            status: 'applied',
+            usage: usageTotal,
+            reservationId,
+            answers: capturedAnswers,
+            onCredits: callbacks.onCredits,
+            onApplied: callbacks.onApplied
+          });
+        } catch {
+          try {
+            await abortableSleep(500, signal);
+            await logApplicationRecord({
+              apiBase,
+              token,
+              portal,
+              detail: lastJobMeta,
+              matchScore: lastJobMeta.matchScore || 75,
+              status: 'applied',
+              usage: usageTotal,
+              reservationId,
+              answers: capturedAnswers,
+              onCredits: callbacks.onCredits,
+              onApplied: callbacks.onApplied
+            });
+          } catch {
+            logSaved = false;
+          }
+        }
+        const summary = logSaved
+          ? decision.doneSummary
+          : `${decision.doneSummary ? `${decision.doneSummary} · ` : ''}${SP_COPY.agent.logSyncWarning}`;
+        callbacks.onDone?.(lastJobMeta, summary, capturedAnswers.length);
         return { status: 'applied', jobMeta: lastJobMeta, answerCount: capturedAnswers.length };
       }
 
@@ -474,7 +503,9 @@ export async function runAgentJobLoop({
     if (err?.name === 'AbortError' || isAborted()) {
       return handleStop();
     }
-    await refundNow(err?.message || 'agent_error');
+    if (!applicationSubmitted) {
+      await refundNow(err?.message || 'agent_error');
+    }
     callbacks.onFinish?.(SP_COPY.apply.actionFailedTitle, err?.message || SP_COPY.apply.readError, 'error');
     throw err;
   }

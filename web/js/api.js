@@ -9,17 +9,22 @@ export class ApiError extends Error {
   }
 }
 
+export function consumeHashToken(prefix) {
+  if (!window.location.hash.startsWith(prefix)) return '';
+  let value = '';
+  try {
+    value = decodeURIComponent(window.location.hash.slice(prefix.length));
+  } catch {
+    value = '';
+  }
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+  return value;
+}
+
 export function getToken() {
-  if (window.location.hash.startsWith('#ext_token=')) {
-    try {
-      const tokenFromHash = decodeURIComponent(window.location.hash.slice('#ext_token='.length));
-      if (tokenFromHash) {
-        localStorage.setItem(STORAGE_KEYS.token, tokenFromHash);
-      }
-    } catch {
-      // Ignorar hash malformado
-    }
-    history.replaceState(null, '', window.location.pathname + window.location.search);
+  const tokenFromHash = consumeHashToken('#ext_token=');
+  if (tokenFromHash) {
+    localStorage.setItem(STORAGE_KEYS.token, tokenFromHash);
   }
   return localStorage.getItem(STORAGE_KEYS.token);
 }

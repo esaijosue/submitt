@@ -196,7 +196,18 @@ export async function createPostgresRepo(config) {
       const { rows } = await pool.query(`SELECT * FROM portal_configs`);
       const out = {};
       for (const r of rows) out[r.portal] = mapPortalConfig(r);
-      return mergePortalConfigDefaults(out).merged;
+      const { merged, changed } = mergePortalConfigDefaults(out);
+      if (changed) {
+        await Promise.all(
+          Object.values(merged).map((cfg) =>
+            pool.query(
+              `UPDATE portal_configs SET label = $1, version = $2, selectors = $3::jsonb, updated_at = NOW() WHERE portal = $4`,
+              [cfg.label, cfg.version, JSON.stringify(cfg.selectors), cfg.portal]
+            )
+          )
+        ).catch(() => {});
+      }
+      return merged;
     },
     async updatePortalConfig(portal, { selectors, enabled }) {
       const client = await pool.connect();
@@ -347,6 +358,23 @@ export async function createPostgresRepo(config) {
       const { rows } = await pool.query(`SELECT * FROM candidate_profiles WHERE user_id = $1`, [userId]);
       return mapProfile(rows[0]);
     },
+    async getProfileSummary(userId) {
+      const { rows } = await pool.query(
+        `SELECT file_name, extraction_method, structured, preferences, updated_at
+         FROM candidate_profiles WHERE user_id = $1`,
+        [userId]
+      );
+      if (!rows[0]) return null;
+      return {
+        fileName: rows[0].file_name,
+        extractionMethod: rows[0].extraction_method,
+        rawText: '',
+        pdfBase64: '',
+        structured: rows[0].structured,
+        preferences: rows[0].preferences,
+        updatedAt: rows[0].updated_at instanceof Date ? rows[0].updated_at.toISOString() : rows[0].updated_at
+      };
+    },
     async upsertProfile(userId, profileData) {
       const { rows } = await pool.query(
         `INSERT INTO candidate_profiles (user_id, file_name, extraction_method, raw_text, pdf_base64, structured, preferences, updated_at)
@@ -372,11 +400,17 @@ export async function createPostgresRepo(config) {
       );
       return mapProfile(rows[0]);
     },
+    async updateProfilePreferences(userId, preferences) {
+      await pool.query(
+        `UPDATE candidate_profiles SET preferences = $1::jsonb, updated_at = NOW() WHERE user_id = $2`,
+        [JSON.stringify(preferences || {}), userId]
+      );
+    },
     async countApplicationsToday(userId) {
       const { rows } = await pool.query(
         `SELECT COUNT(*)::int AS c FROM applications
          WHERE user_id = $1
-           AND (applied_at AT TIME ZONE 'UTC')::date = (NOW() AT TIME ZONE 'UTC')::date
+           AND applied_at >= (date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
            AND status <> 'skipped'`,
         [userId]
       );
@@ -434,6 +468,12 @@ export async function createPostgresRepo(config) {
          VALUES ($1, $2, $3, 'reserved') RETURNING *`,
         [id, userId, String(jobUrl || '')]
       );
+      if (Math.random() < 0.02) {
+        await pool.query(
+          `DELETE FROM credit_reservations
+           WHERE status <> 'reserved' AND created_at < NOW() - INTERVAL '14 days'`
+        ).catch(() => {});
+      }
       return rows[0];
     },
     async consumeCreditReservation(id, userId) {
@@ -452,7 +492,7 @@ export async function createPostgresRepo(config) {
         [id, userId]
       );
       if (!rows[0]) return false;
-      return !jobUrl || !rows[0].job_url || rows[0].job_url === jobUrl;
+      return Boolean(jobUrl && rows[0].job_url) && rows[0].job_url === jobUrl;
     },
     async refundCreditReservation(id, userId) {
       if (!id) return { error: 'not_found' };
@@ -524,8 +564,15 @@ export async function createPostgresRepo(config) {
       const { rows } = await pool.query(`SELECT * FROM payments WHERE id = $1`, [id]);
       return rows[0] ? mapPayment(rows[0]) : null;
     },
-    async reviewPayment(id, action) {
-      if (action !== 'approve' && action !== 'reject') {
+    async updatePaymentReference(id, referenceCode) {
+      const { rows } = await pool.query(
+        `UPDATE payments SET reference_code = $1 WHERE id = $2 RETURNING *`,
+        [String(referenceCode || '').slice(0, 100), id]
+      );
+      return rows[0] ? mapPayment(rows[0]) : null;
+    },
+    async reviewPayment(id, action, opts = {}) {
+      if (action !== 'approve' && action !== 'reject' && action !== 'refund') {
         return { error: 'invalid_action' };
       }
       const client = await pool.connect();
@@ -534,24 +581,57 @@ export async function createPostgresRepo(config) {
         const { rows: payRows } = await client.query(`SELECT * FROM payments WHERE id = $1 FOR UPDATE`, [id]);
         const pay = payRows[0];
         if (!pay) { await client.query('ROLLBACK'); return { error: 'not_found' }; }
-        if (pay.status === 'approved') { await client.query('ROLLBACK'); return { error: 'already_approved' }; }
+        if (action === 'approve' && (pay.status === 'approved' || pay.status === 'refunded')) {
+          await client.query('ROLLBACK');
+          return { error: 'already_approved' };
+        }
+        if (action === 'reject' && pay.status === 'approved') {
+          await client.query('ROLLBACK');
+          return { error: 'already_approved' };
+        }
+        if (action === 'refund' && pay.status === 'refunded') {
+          await client.query('ROLLBACK');
+          return { error: 'already_refunded' };
+        }
 
-        const nextStatus = action === 'approve' ? 'approved' : 'rejected';
-        const { rows: updRows } = await client.query(`UPDATE payments SET status = $1 WHERE id = $2 RETURNING *`, [nextStatus, id]);
+        const nextStatus = action === 'approve' ? 'approved' : (action === 'refund' ? 'refunded' : 'rejected');
+        const nextRef = opts.referenceCode ? String(opts.referenceCode).slice(0, 100) : pay.reference_code;
+        if (action === 'approve' && nextRef) {
+          const { rows: dupRows } = await client.query(
+            `SELECT id FROM payments WHERE reference_code = $1 AND status = 'approved' AND id <> $2 LIMIT 1`,
+            [nextRef, id]
+          );
+          if (dupRows[0]) {
+            await client.query('ROLLBACK');
+            return { error: 'already_approved' };
+          }
+        }
+        const { rows: updRows } = await client.query(
+          `UPDATE payments SET status = $1, reference_code = $2 WHERE id = $3 RETURNING *`,
+          [nextStatus, nextRef, id]
+        );
+        let updatedUser = null;
         if (action === 'approve') {
           const { rows: planRows } = await client.query(`SELECT daily_limit FROM plans WHERE id = $1`, [pay.plan_id]);
           const planDailyLimit = planRows[0]?.daily_limit ?? null;
-          await client.query(
+          const { rows: userRows } = await client.query(
             `UPDATE users
              SET credits_balance = credits_balance + $1,
                  plan_id = $2,
                  daily_limit = COALESCE(GREATEST(daily_limit, $3), daily_limit)
-             WHERE id = $4`,
+             WHERE id = $4 RETURNING *`,
             [pay.credits_granted, pay.plan_id, planDailyLimit, pay.user_id]
           );
+          updatedUser = userRows[0] ? mapUser(userRows[0]) : null;
+        } else if (action === 'refund' && pay.status === 'approved') {
+          const { rows: userRows } = await client.query(
+            `UPDATE users SET credits_balance = GREATEST(0, credits_balance - $1) WHERE id = $2 RETURNING *`,
+            [pay.credits_granted, pay.user_id]
+          );
+          updatedUser = userRows[0] ? mapUser(userRows[0]) : null;
         }
         await client.query('COMMIT');
-        return { payment: mapPayment(updRows[0]) };
+        return { payment: mapPayment(updRows[0]), user: updatedUser };
       } catch (err) {
         await client.query('ROLLBACK');
         throw err;
@@ -579,9 +659,9 @@ export async function createPostgresRepo(config) {
         pool.query(`
           SELECT
             COUNT(*)::int AS total_applications,
-            COALESCE(SUM(COALESCE((usage->>'inputTokens')::bigint, 0)), 0)::bigint AS total_input_tokens,
-            COALESCE(SUM(COALESCE((usage->>'outputTokens')::bigint, 0)), 0)::bigint AS total_output_tokens,
-            COALESCE(SUM(COALESCE((usage->>'costUsd')::double precision, 0)), 0)::double precision AS total_cost_usd
+            COALESCE(SUM(CASE WHEN (usage->>'inputTokens') ~ '^[0-9]+$' THEN (usage->>'inputTokens')::bigint ELSE 0 END), 0)::bigint AS total_input_tokens,
+            COALESCE(SUM(CASE WHEN (usage->>'outputTokens') ~ '^[0-9]+$' THEN (usage->>'outputTokens')::bigint ELSE 0 END), 0)::bigint AS total_output_tokens,
+            COALESCE(SUM(CASE WHEN (usage->>'costUsd') ~ '^[0-9]+(\\.[0-9]+)?$' THEN (usage->>'costUsd')::double precision ELSE 0 END), 0)::double precision AS total_cost_usd
           FROM applications
         `),
         pool.query(`SELECT COALESCE(SUM(amount) FILTER (WHERE status = 'approved'), 0)::double precision AS revenue_pen FROM payments`),

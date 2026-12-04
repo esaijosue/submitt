@@ -6,26 +6,30 @@
   <title>Contacto | Submitt</title>
   <meta name="description" content="Soporte y consultas sobre Submitt, la extensión Chrome para postular en Computrabajo y Bumeran." />
   <link rel="canonical" href="https://submittcv.com/contacto" />
+  <meta property="og:title" content="Contacto | Submitt" />
+  <meta property="og:description" content="Soporte y consultas sobre Submitt, la extensión Chrome para postular en Computrabajo y Bumeran." />
+  <meta property="og:image" content="https://submittcv.com/public/og-submitt.png" />
   <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
   <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="styles.css?v=4" />
-  <link rel="stylesheet" href="landing.css?v=4" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="landing.css" />
 </head>
 <body class="landing-body" data-page="contact">
   <header class="l-header">
     <div class="l-wrap l-header-inner">
       <a class="wordmark" href="/">
-        <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
-        <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+        <img src="/public/LogoSubmittBlue.png" alt="Submitt" width="84" height="17" class="brand-logo logo-light" />
+        <img src="/public/LogoSubmittWhite.png" alt="Submitt" width="84" height="17" class="brand-logo logo-dark" />
       </a>
 
       <nav id="landingNavLinks" class="l-nav" aria-label="Navegación principal">
-        <a href="/#como-funciona">Cómo funciona</a>
-        <a href="/#funciones">Funciones</a>
+        <a href="/#como-funciona">Cómo trabaja</a>
+        <a href="/#tareas">Casos de uso</a>
+        <a href="/#control">Control</a>
         <a href="/#precios">Precios</a>
         <a href="/#faq">Preguntas</a>
-        <a href="/login" class="l-nav-mobile-only">Entrar</a>
+        <a id="navMobileAuthLink" href="/login" class="l-nav-mobile-only">Entrar</a>
       </nav>
 
       <div class="l-header-actions">
@@ -69,7 +73,7 @@
 
       <p id="contactStatus" class="notice hidden mt-sm"></p>
 
-      <p class="small muted mt-sm">Soporte directo: <strong>hola@submittcv.com</strong></p>
+      <p class="small muted mt-sm">Soporte directo: <a href="mailto:hola@submittcv.com"><strong>hola@submittcv.com</strong></a></p>
     </article>
   </main>
 
@@ -77,12 +81,13 @@
     <div class="l-wrap">
       <div class="l-footer-top">
         <a class="wordmark" href="/">
-          <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
-          <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+          <img src="/public/LogoSubmittBlue.png" alt="Submitt" width="84" height="17" class="brand-logo logo-light" />
+          <img src="/public/LogoSubmittWhite.png" alt="Submitt" width="84" height="17" class="brand-logo logo-dark" />
         </a>
         <div class="l-footer-links">
-          <a href="/#como-funciona">Cómo funciona</a>
-          <a href="/#funciones">Funciones</a>
+          <a href="/#como-funciona">Cómo trabaja</a>
+          <a href="/#tareas">Casos de uso</a>
+          <a href="/#control">Control</a>
           <a href="/#precios">Precios</a>
           <a href="/#faq">Preguntas</a>
           <a href="/login">Entrar</a>
@@ -100,6 +105,6 @@
     </div>
   </footer>
 
-  <script type="module" src="app.js?v=4"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

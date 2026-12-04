@@ -20,7 +20,10 @@ export function parseCvHeuristic(rawText) {
   const yearsMatch = text.match(/(\d{1,2})\s*\+?\s*a[ñn]os\s+de\s+experiencia/i);
 
   const lower = text.toLowerCase();
-  const skills = SKILL_DICTIONARY.filter((s) => lower.includes(s));
+  const skills = SKILL_DICTIONARY.filter((skill) => {
+    const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?:^|[^a-z0-9+.#])${escaped}(?:$|[^a-z0-9+.#])`, 'i').test(lower);
+  });
   const nameCandidate = lines[0] && lines[0].length <= 60 && !lines[0].includes('@') ? lines[0] : '';
 
   return {
@@ -40,15 +43,17 @@ export function parseCvHeuristic(rawText) {
   };
 }
 
-function parseIntegerDigitsPreservingDecimals(rawText) {
+export function parseIntegerDigitsPreservingDecimals(rawText) {
   const cleaned = String(rawText || '').trim().replace(/^s\/\.?\s*/i, '');
-  // Drop trailing decimal cents/fraction (e.g. "3500.00", "4,500.00", "1.5 años")
   const match = cleaned.match(/\d[\d.,\s]*/);
   if (!match) return '';
-  let token = match[0].replace(/\s+/g, '');
-  if (/^\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?$/.test(token)) {
-    token = token.replace(/([.,]\d{2})$/, '').replace(/[^\d]/g, '');
-    return token;
+  const token = match[0].replace(/\s+/g, '');
+  const groupedMatch = token.match(/^(\d{1,3}(?:[.,]\d{3})+)(?:[.,](\d{1,2}))?$/);
+  if (groupedMatch) {
+    const intPart = groupedMatch[1].replace(/[^\d]/g, '');
+    const decPart = groupedMatch[2] || '';
+    const num = decPart ? Math.round(Number(`${intPart}.${decPart}`)) : Number(intPart);
+    return Number.isFinite(num) ? String(num) : intPart;
   }
   const decimalMatch = token.match(/^(\d+)[.,](\d{1,2})$/);
   if (decimalMatch) {
@@ -346,8 +351,8 @@ export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {},
           if (op === 'type') {
             const labelHints = `${refMeta.name || ''} ${refMeta.placeholder || ''}`;
             const rawText = String(a.text ?? '').trim();
-            const isShortQty = /^\d+(?:[.,]\d+)?(?:\s*(?:años?|meses?|soles|pen|s\/))?$/i.test(rawText);
-            const sanitizedText = (SALARY_OR_YEARS_RE.test(labelHints) || isShortQty) && /\d/.test(rawText) && rawText.length <= 24
+            const hasUnitQty = /^\d+(?:[.,]\d+)?\s*(?:años?|meses?|soles|pen|s\/)$/i.test(rawText);
+            const sanitizedText = (SALARY_OR_YEARS_RE.test(labelHints) || hasUnitQty) && /\d/.test(rawText) && rawText.length <= 24
               ? (parseIntegerDigitsPreservingDecimals(rawText) || rawText)
               : String(a.text ?? '');
             return [{ op, ref: refKey, text: sanitizedText.slice(0, 900) }];
@@ -367,6 +372,7 @@ export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {},
   if (status === 'ready_to_submit' && (!opts.reviewBeforeSubmit || opts.userConfirmedSubmit)) {
     status = 'continue';
   }
+  const terminalActions = ['done', 'blocked', 'skip'].includes(status) ? [] : cleanActions;
   const offeredRaw = Number(rawJob.offeredSalaryPen);
 
   return {
@@ -379,7 +385,7 @@ export function normalizeAgentStepResult(raw, refs = {}, profile = {}, job = {},
       ...meta
     },
     thought: String(data.thought || '').slice(0, 320),
-    actions: cleanActions,
+    actions: terminalActions,
     questionForUser: qRaw?.question
       ? {
           question: String(qRaw.question).slice(0, 220),

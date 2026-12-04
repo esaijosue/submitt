@@ -30,7 +30,7 @@ function hydratePrefsUI() {
   const skills = (state.profile?.skills || []).slice(0, 4).join(', ');
   els.spCvFileName.textContent = state.cvFileName || SP_COPY.cv.loadedLabel;
   els.spCvSummary.textContent = state.profile?.headline || (skills ? SP_COPY.cv.skillsSummary(skills) : SP_COPY.cv.profileReady);
-  els.spViewPdfBtn.classList.remove('hidden');
+  els.spViewPdfBtn.classList.toggle('hidden', !state.hasPdf);
   els.spViewPdfBtn.textContent = pdfLabel;
 
   if (els.learnedFactsBlock && els.learnedFactsList) {
@@ -68,13 +68,19 @@ export function createSessionController({ onRefreshTabState }) {
   let prefsMsgTimer = null;
   let sseSource = null;
   let sseKey = '';
+  let sseRetryTimer = null;
+  let sseRetryAttempt = 0;
 
   function closeRealtimeStream() {
+    if (sseRetryTimer) {
+      clearTimeout(sseRetryTimer);
+      sseRetryTimer = null;
+    }
     if (sseSource) {
       sseSource.close();
       sseSource = null;
-      sseKey = '';
     }
+    sseKey = '';
   }
 
   async function connectRealtimeStream() {
@@ -91,14 +97,28 @@ export function createSessionController({ onRefreshTabState }) {
       if (sseKey !== nextKey || !ticket) return;
       const streamUrl = `${state.apiBase.replace(/\/$/, '')}${ENDPOINTS.events}?ticket=${encodeURIComponent(ticket)}`;
       sseSource = new EventSource(streamUrl);
+      sseSource.addEventListener('open', () => {
+        sseRetryAttempt = 0;
+      });
       sseSource.addEventListener('sync', () => {
         if (!state.isRunning) {
           loadSession({ skipWebPull: true, preserveView: true });
         }
       });
       sseSource.addEventListener('error', () => {
-        if (sseSource?.readyState === 2) {
-          sseKey = '';
+        // Tickets are single-use; close and fetch a fresh ticket with backoff instead of letting EventSource spin on a dead ticket.
+        if (sseSource) {
+          sseSource.close();
+          sseSource = null;
+        }
+        sseKey = '';
+        if (state.token && !sseRetryTimer) {
+          const delayMs = Math.min(30_000, 2000 * Math.pow(2, sseRetryAttempt));
+          sseRetryAttempt = Math.min(4, sseRetryAttempt + 1);
+          sseRetryTimer = setTimeout(() => {
+            sseRetryTimer = null;
+            connectRealtimeStream();
+          }, delayMs);
         }
       });
     } catch {
@@ -174,10 +194,10 @@ export function createSessionController({ onRefreshTabState }) {
         showView('auth');
         return;
       }
-      if (!(err instanceof ApiError)) {
+      if (!(err instanceof ApiError) || err.status >= 500) {
         els.creditsPill.classList.add('hidden');
         if (els.offlineDesc) {
-          els.offlineDesc.textContent = SP_COPY.offline.body(state.apiBase);
+          els.offlineDesc.textContent = err instanceof ApiError ? err.message : SP_COPY.offline.body(state.apiBase);
         }
         showView('offline');
         return;

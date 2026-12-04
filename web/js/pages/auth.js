@@ -1,8 +1,8 @@
-import { ENDPOINTS, ROUTES } from '../config.js?v=4';
-import { WEB_COPY } from '../copy.es.js?v=4';
-import { apiFetch, setToken } from '../api.js?v=4';
-import { trackEvent } from '../analytics.js?v=4';
-import { setNotice, withButtonBusy } from '../dom.js?v=4';
+import { ENDPOINTS, ROUTES } from '../config.js';
+import { WEB_COPY } from '../copy.es.js';
+import { apiFetch, consumeHashToken, getToken, setToken } from '../api.js';
+import { trackEvent } from '../analytics.js';
+import { setNotice, withButtonBusy } from '../dom.js';
 
 const GOOGLE_ERROR_COPY = {
   google_not_configured: () => WEB_COPY.auth.googleNotConfigured,
@@ -34,7 +34,9 @@ export function initAuthPage() {
   const setAuthMode = (mode) => {
     authMode = mode;
     tabLogin.classList.toggle('active', mode === 'login');
+    tabLogin.setAttribute('aria-selected', mode === 'login' ? 'true' : 'false');
     tabRegister.classList.toggle('active', mode === 'register');
+    tabRegister.setAttribute('aria-selected', mode === 'register' ? 'true' : 'false');
     authHeading.textContent = mode === 'login' ? WEB_COPY.auth.loginHeading : WEB_COPY.auth.registerHeading;
   };
 
@@ -54,14 +56,7 @@ export function initAuthPage() {
   }
 
   if (window.location.hash.startsWith('#oauth_token=')) {
-    const rawHash = window.location.hash.slice('#oauth_token='.length);
-    let oauthToken = '';
-    try {
-      oauthToken = decodeURIComponent(rawHash);
-    } catch {
-      oauthToken = '';
-    }
-    history.replaceState(null, '', window.location.pathname + window.location.search);
+    const oauthToken = consumeHashToken('#oauth_token=');
     if (oauthToken) {
       setToken(oauthToken);
       trackEvent('login', { method: 'google', ext_auth: isExtAuth });
@@ -78,6 +73,14 @@ export function initAuthPage() {
       }
       return;
     }
+  } else if (!isExtAuth && getToken()) {
+    apiFetch(ENDPOINTS.me)
+      .then((me) => {
+        if (me?.user) {
+          window.location.href = me.user.role === 'admin' ? ROUTES.admin : ROUTES.account;
+        }
+      })
+      .catch(() => {});
   }
 
   loginForm.addEventListener('submit', (e) => {
@@ -104,7 +107,7 @@ export function initAuthPage() {
         }
         setNotice(extNotice, WEB_COPY.auth.extConnectedNotice, 'ok');
       } catch (err) {
-        setNotice(msgEl, err.message, 'err');
+        setNotice(msgEl, err.message || WEB_COPY.common.unexpectedError, 'err');
       }
     });
   });

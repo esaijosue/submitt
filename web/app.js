@@ -1,18 +1,27 @@
-import { ROUTES } from './js/config.js?v=4';
-import { clearToken } from './js/api.js?v=4';
-import { initAnalytics } from './js/analytics.js?v=4';
-import { initThemeSwitcher } from './js/theme.js?v=4';
-import { initSidebarCollapse, initTabs } from './js/sidebar.js?v=4';
-import { initAuthPage } from './js/pages/auth.js?v=4';
-import { initAccountPage } from './js/pages/account.js?v=4';
-import { initAdminPage } from './js/pages/admin.js?v=4';
-import { initLandingPage } from './js/pages/landing.js?v=4';
-import { initContactPage } from './js/pages/contact.js?v=4';
+import { ROUTES } from './js/config.js';
+import { WEB_COPY } from './js/copy.es.js';
+import { clearToken, getToken } from './js/api.js';
+import { initAnalytics } from './js/analytics.js';
+import { initThemeSwitcher } from './js/theme.js';
+import { initSidebarCollapse, initTabs } from './js/sidebar.js';
+import { initAuthPage } from './js/pages/auth.js';
+import { initAccountPage } from './js/pages/account.js';
+import { initAdminPage } from './js/pages/admin.js';
+import { initLandingPage } from './js/pages/landing.js';
+import { initContactPage } from './js/pages/contact.js';
 
 initAnalytics();
 initThemeSwitcher();
 initSidebarCollapse();
 initTabs();
+
+if (getToken()) {
+  [document.getElementById('navAuthLink'), document.getElementById('navMobileAuthLink')].forEach((el) => {
+    if (!el) return;
+    el.textContent = WEB_COPY.landing.navAccount;
+    el.href = ROUTES.account;
+  });
+}
 
 const logoutBtn = document.getElementById('logoutBtn');
 if (logoutBtn) {

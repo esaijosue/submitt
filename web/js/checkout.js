@@ -1,8 +1,8 @@
-import { ENDPOINTS, MSG_TYPES } from './config.js?v=4';
-import { WEB_COPY } from './copy.es.js?v=4';
-import { apiFetch } from './api.js?v=4';
-import { trackEvent } from './analytics.js?v=4';
-import { setNotice, withButtonBusy } from './dom.js?v=4';
+import { ENDPOINTS, MSG_TYPES } from './config.js';
+import { WEB_COPY } from './copy.es.js';
+import { apiFetch } from './api.js';
+import { trackEvent } from './analytics.js';
+import { setNotice, withButtonBusy } from './dom.js';
 
 const MP_SDK_URL = 'https://sdk.mercadopago.com/js/v2';
 
@@ -83,9 +83,18 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
   function updateMethodTabs() {
     const isYape = activeMethod === 'yape';
     payTabYape?.classList.toggle('active', isYape);
+    payTabYape?.setAttribute('aria-selected', isYape ? 'true' : 'false');
     payTabCard?.classList.toggle('active', !isYape);
+    payTabCard?.setAttribute('aria-selected', !isYape ? 'true' : 'false');
     yapeForm?.classList.toggle('hidden', !isYape);
     cardFormEl?.classList.toggle('hidden', isYape);
+  }
+
+  function showBillingNotice(message = '', tone = '') {
+    setNotice(msgEl, message, tone);
+    if (message) {
+      msgEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   }
 
   async function ensureMpInstance() {
@@ -99,7 +108,13 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
     unmountCardForm();
     if (!plan || activeMethod !== 'card' || !publicKey) return;
 
-    const mp = await ensureMpInstance();
+    let mp;
+    try {
+      mp = await ensureMpInstance();
+    } catch {
+      showBillingNotice(WEB_COPY.billing.sdkLoadError, 'err');
+      return;
+    }
     const userEmail = getAccountData()?.user?.email || '';
     const emailInput = document.getElementById('mpCardholderEmail');
     if (emailInput && !emailInput.value && userEmail) {
@@ -112,53 +127,66 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
       fontSize: '13.5px'
     };
 
-    activeCardForm = mp.cardForm({
-      amount: String(Number(plan.pricePen)),
-      iframe: true,
-      form: {
-        id: 'cardCheckoutForm',
-        cardNumber: { id: 'mpCardNumber', placeholder: '0000 0000 0000 0000', style: fieldStyle },
-        expirationDate: { id: 'mpExpirationDate', placeholder: 'MM/AA', style: fieldStyle },
-        securityCode: { id: 'mpSecurityCode', placeholder: 'CVV', style: fieldStyle },
-        cardholderName: { id: 'mpCardholderName' },
-        issuer: { id: 'mpIssuer' },
-        installments: { id: 'mpInstallments' },
-        identificationType: { id: 'mpIdentificationType' },
-        identificationNumber: { id: 'mpIdentificationNumber' },
-        cardholderEmail: { id: 'mpCardholderEmail' }
-      },
-      callbacks: {
-        onFormMounted: (error) => {
-          if (error) {
-            setNotice(msgEl, WEB_COPY.billing.sdkLoadError, 'err');
-          }
+    try {
+      activeCardForm = mp.cardForm({
+        amount: String(Number(plan.pricePen)),
+        iframe: true,
+        form: {
+          id: 'cardCheckoutForm',
+          cardNumber: { id: 'mpCardNumber', placeholder: '0000 0000 0000 0000', style: fieldStyle },
+          expirationDate: { id: 'mpExpirationDate', placeholder: 'MM/AA', style: fieldStyle },
+          securityCode: { id: 'mpSecurityCode', placeholder: 'CVV', style: fieldStyle },
+          cardholderName: { id: 'mpCardholderName' },
+          issuer: { id: 'mpIssuer' },
+          installments: { id: 'mpInstallments' },
+          identificationType: { id: 'mpIdentificationType' },
+          identificationNumber: { id: 'mpIdentificationNumber' },
+          cardholderEmail: { id: 'mpCardholderEmail' }
         },
-        onSubmit: (event) => {
-          event.preventDefault();
-          if (!selectedPlan || !activeCardForm) return;
-          withButtonBusy(cardSubmitBtn, async () => {
-            setNotice(msgEl, '');
-            const data = activeCardForm.getCardFormData();
-            const paymentMethodId = data?.paymentMethodId || data?.payment_method_id;
-            const issuerId = data?.issuerId || data?.issuer_id;
-            if (!data?.token || !paymentMethodId) {
-              setNotice(msgEl, WEB_COPY.billing.cardTokenError, 'err');
-              return;
+        callbacks: {
+          onFormMounted: (error) => {
+            if (error) {
+              showBillingNotice(WEB_COPY.billing.sdkLoadError, 'err');
             }
-            await submitDirectPayment({
-              planId: selectedPlan.id,
-              token: data.token,
-              paymentMethodId,
-              issuerId,
-              installments: Number(data.installments || 1),
-              payerEmail: data.cardholderEmail,
-              identificationType: data.identificationType,
-              identificationNumber: data.identificationNumber
+          },
+          onError: () => {
+            showBillingNotice(WEB_COPY.billing.cardTokenError, 'err');
+          },
+          onSubmit: (event) => {
+            event.preventDefault();
+            if (!selectedPlan || !activeCardForm) return;
+            withButtonBusy(cardSubmitBtn, async () => {
+              showBillingNotice('');
+              let data;
+              try {
+                data = activeCardForm.getCardFormData();
+              } catch {
+                showBillingNotice(WEB_COPY.billing.cardTokenError, 'err');
+                return;
+              }
+              const paymentMethodId = data?.paymentMethodId || data?.payment_method_id;
+              const issuerId = data?.issuerId || data?.issuer_id;
+              if (!data?.token || !paymentMethodId) {
+                showBillingNotice(WEB_COPY.billing.cardTokenError, 'err');
+                return;
+              }
+              await submitDirectPayment({
+                planId: selectedPlan.id,
+                token: data.token,
+                paymentMethodId,
+                issuerId,
+                installments: Number(data.installments || 1),
+                payerEmail: data.cardholderEmail,
+                identificationType: data.identificationType,
+                identificationNumber: data.identificationNumber
+              });
             });
-          });
+          }
         }
-      }
-    });
+      });
+    } catch {
+      showBillingNotice(WEB_COPY.billing.sdkLoadError, 'err');
+    }
   }
 
   async function submitDirectPayment(payload) {
@@ -177,16 +205,16 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
           currency: 'PEN'
         });
         closePanel();
-        setNotice(msgEl, out.message || WEB_COPY.billing.paymentApproved, 'ok');
+        showBillingNotice(out.message || WEB_COPY.billing.paymentApproved, 'ok');
         window.postMessage({ type: MSG_TYPES.profileUpdated }, window.location.origin);
         await onPaymentSuccess?.();
         return;
       }
 
-      setNotice(msgEl, out.message || WEB_COPY.billing.paymentPending, 'ok');
+      showBillingNotice(out.message || WEB_COPY.billing.paymentPending, 'ok');
       closePanel();
     } catch (err) {
-      setNotice(msgEl, err.message, 'err');
+      showBillingNotice(err.message || WEB_COPY.common.unexpectedError, 'err');
     }
   }
 
@@ -209,7 +237,7 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
           trackEvent('checkout_clicked', { plan_id: plan.id });
           setNotice(msgEl, out.message || WEB_COPY.billing.paymentPending, 'ok');
         } catch (err) {
-          setNotice(msgEl, err.message, 'err');
+          setNotice(msgEl, err.message || WEB_COPY.common.unexpectedError, 'err');
         }
       });
       return;
@@ -258,28 +286,32 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
     const dni = document.getElementById('yapeDniInput')?.value.replace(/\D+/g, '') || '';
 
     if (phoneNumber.length !== 9) {
-      setNotice(msgEl, WEB_COPY.billing.yapeInvalidPhone, 'err');
+      showBillingNotice(WEB_COPY.billing.yapeInvalidPhone, 'err');
       return;
     }
     if (otp.length !== 6) {
-      setNotice(msgEl, WEB_COPY.billing.yapeInvalidOtp, 'err');
+      showBillingNotice(WEB_COPY.billing.yapeInvalidOtp, 'err');
+      return;
+    }
+    if (dni && dni.length !== 8) {
+      showBillingNotice(WEB_COPY.billing.yapeInvalidDni, 'err');
       return;
     }
 
     withButtonBusy(yapeSubmitBtn, async () => {
-      setNotice(msgEl, '');
+      showBillingNotice('');
       let tokenRes;
       try {
         const mp = await ensureMpInstance();
         const yape = mp.yape({ phoneNumber, otp });
         tokenRes = await yape.create();
       } catch {
-        setNotice(msgEl, WEB_COPY.billing.yapeTokenError, 'err');
+        showBillingNotice(WEB_COPY.billing.yapeTokenError, 'err');
         return;
       }
 
       if (!tokenRes?.id) {
-        setNotice(msgEl, WEB_COPY.billing.yapeTokenError, 'err');
+        showBillingNotice(WEB_COPY.billing.yapeTokenError, 'err');
         return;
       }
 

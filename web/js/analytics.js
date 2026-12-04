@@ -1,4 +1,4 @@
-import { ENDPOINTS } from './config.js?v=4';
+import { ENDPOINTS } from './config.js';
 
 const GA_MEASUREMENT_ID_RE = /^G-[A-Z0-9]{6,20}$/;
 

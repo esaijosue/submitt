@@ -14,8 +14,8 @@
     <div>
       <div class="sidebar-top">
         <a class="wordmark" href="/cuenta">
-          <img src="/public/LogoSubmittBlue.png" alt="Submitt" class="brand-logo logo-light" />
-          <img src="/public/LogoSubmittWhite.png" alt="Submitt" class="brand-logo logo-dark" />
+          <img src="/public/LogoSubmittBlue.png" alt="Submitt" width="84" height="17" class="brand-logo logo-light" />
+          <img src="/public/LogoSubmittWhite.png" alt="Submitt" width="84" height="17" class="brand-logo logo-dark" />
         </a>
         <button type="button" id="sidebarToggleBtn" class="sidebar-toggle-btn" title="Contraer barra lateral" aria-label="Contraer barra lateral">
           <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="14" y2="6"/><line x1="3" y1="12" x2="11" y2="12"/><line x1="3" y1="18" x2="14" y2="18"/><polyline class="sidebar-chevron" points="19 8 15 12 19 16"/></svg>
@@ -96,6 +96,46 @@
         <h1 class="pane-title">Postulaciones</h1>
       </div>
 
+      <section id="accountOnboardingCard" class="panel onboard-card hidden">
+        <div class="onboard-head">
+          <div>
+            <strong>Empieza en 3 pasos</strong>
+            <div class="small muted">Conecta Chrome, carga tu PDF y abre una oferta para tu primera postulación gratis.</div>
+          </div>
+        </div>
+        <div class="onboard-steps">
+          <div id="onboardStepExt" class="onboard-step">
+            <div class="onboard-step-top">
+              <strong>1. Instala la extensión</strong>
+              <span id="onboardExtBadge" class="pill pill-warn">Pendiente</span>
+            </div>
+            <p class="small muted m-0">Agrega Submitt a tu navegador Chrome.</p>
+            <a id="onboardExtLink" href="https://chromewebstore.google.com/detail/dcinjcbdnocoimebcfdcepoholcjblin" target="_blank" rel="noreferrer" class="btn btn-secondary btn-sm">Ir a Chrome Web Store</a>
+          </div>
+          <div id="onboardStepCv" class="onboard-step">
+            <div class="onboard-step-top">
+              <strong>2. Sube tu CV y sueldo</strong>
+              <span id="onboardCvBadge" class="pill pill-warn">Falta PDF</span>
+            </div>
+            <p class="small muted m-0">Extrae tu perfil y fija tu mínimo salarial.</p>
+            <button type="button" id="onboardGoProfileBtn" class="btn btn-secondary btn-sm">Configurar Perfil y CV</button>
+          </div>
+          <div id="onboardStepApp" class="onboard-step">
+            <div class="onboard-step-top">
+              <strong>3. Abre tu portal</strong>
+              <span id="onboardAppBadge" class="pill pill-neutral">Sin envíos</span>
+            </div>
+            <p class="small muted m-0">Abre una oferta o búsqueda y pulsa la extensión.</p>
+            <div class="row gap-sm">
+              <a id="onboardCtLink" href="https://www.computrabajo.com/" target="_blank" rel="noreferrer" class="btn btn-ghost btn-sm">Computrabajo</a>
+              <a id="onboardBumLink" href="https://www.bumeran.com.pe/" target="_blank" rel="noreferrer" class="btn btn-ghost btn-sm">Bumeran</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p id="appsMsg" class="notice hidden mb-md"></p>
+
       <div class="panel panel-table">
         <table>
           <thead>
@@ -116,7 +156,7 @@
     <!-- TAB: PERFIL Y CV -->
     <section id="tab-profile" class="hidden">
       <div class="pane-head">
-        <h1 class="pane-title">Perfil y CV</h1>
+        <h2 class="pane-title">Perfil y CV</h2>
       </div>
 
       <div class="cv-banner">
@@ -134,7 +174,7 @@
           <button type="button" id="togglePdfPreviewBtn" class="btn btn-ghost btn-sm hidden">Ver CV</button>
           <a id="pdfDownloadLink" href="#" download="cv.pdf" class="btn btn-ghost btn-sm hidden">Descargar</a>
           <label id="webCvLabel" class="btn btn-secondary btn-sm">
-            <input type="file" id="webCvInput" accept=".pdf,application/pdf" hidden />
+            <input type="file" id="webCvInput" accept=".pdf,application/pdf" class="sr-only" />
             <span id="webCvBtnText">Cargar CV</span>
           </label>
         </div>
@@ -175,6 +215,22 @@
           <input type="text" id="profSkills" placeholder="Excel, SAP, Power BI" />
         </label>
 
+        <div class="grid-2">
+          <label class="field">
+            <span>Palabras obligatorias en ofertas (opcional)</span>
+            <input type="text" id="profRequired" placeholder="analista, remoto, ventas" />
+          </label>
+          <label class="field">
+            <span>Excluir ofertas con estas palabras</span>
+            <input type="text" id="profExcluded" placeholder="prácticas, trainee, ad honorem" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Afinidad mínima para lote y piloto automática (%)</span>
+          <input type="number" id="profMinMatch" min="0" max="100" placeholder="55" />
+        </label>
+
         <div class="row">
           <button id="saveProfileBtn" class="btn btn-primary">Guardar cambios</button>
           <p id="profileMsg" class="notice ok hidden m-0"></p>
@@ -185,10 +241,12 @@
     <!-- TAB: CRÉDITOS -->
     <section id="tab-billing" class="hidden">
       <div class="pane-head">
-        <h1 class="pane-title">Créditos</h1>
+        <h2 class="pane-title">Créditos</h2>
       </div>
 
       <div id="plansContainer" class="grid-2"></div>
+
+      <p id="billingMsg" class="notice hidden mt-sm"></p>
 
       <section id="directCheckoutPanel" class="panel checkout-panel hidden mt-md">
         <div class="row between mb-md">
@@ -200,8 +258,8 @@
         </div>
 
         <div class="segmented" role="tablist">
-          <button type="button" id="payTabYape" class="seg-btn active">Yape</button>
-          <button type="button" id="payTabCard" class="seg-btn">Tarjeta</button>
+          <button type="button" id="payTabYape" role="tab" aria-selected="true" class="seg-btn active">Yape</button>
+          <button type="button" id="payTabCard" role="tab" aria-selected="false" class="seg-btn">Tarjeta</button>
         </div>
 
         <form id="yapeCheckoutForm" class="stack">
@@ -211,16 +269,16 @@
           <div class="grid-2">
             <label class="field">
               <span>Celular registrado en Yape</span>
-              <input type="tel" id="yapePhoneInput" inputmode="numeric" maxlength="9" placeholder="999888777" required />
+              <input type="tel" id="yapePhoneInput" autocomplete="tel" inputmode="numeric" maxlength="9" placeholder="999888777" required />
             </label>
             <label class="field">
               <span>Código de aprobación (6 dígitos)</span>
-              <input type="text" id="yapeOtpInput" inputmode="numeric" maxlength="6" placeholder="123456" required />
+              <input type="text" id="yapeOtpInput" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="123456" required />
             </label>
           </div>
           <label class="field">
             <span>DNI (opcional)</span>
-            <input type="text" id="yapeDniInput" inputmode="numeric" maxlength="12" placeholder="12345678" />
+            <input type="text" id="yapeDniInput" inputmode="numeric" maxlength="8" placeholder="12345678" />
           </label>
           <button type="submit" id="yapePaySubmitBtn" class="btn btn-primary btn-full">Pagar con Yape</button>
         </form>
@@ -278,8 +336,6 @@
           <button type="submit" id="cardPaySubmitBtn" class="btn btn-primary btn-full">Pagar con tarjeta</button>
         </form>
       </section>
-
-      <p id="billingMsg" class="notice hidden mt-sm"></p>
     </section>
   </main>
 

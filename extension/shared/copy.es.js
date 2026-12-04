@@ -195,7 +195,9 @@ export const SP_COPY = {
     directSubmitThought: 'Envío directo sin confirmación',
     confirmedSubmitThought: 'Usuario confirmó envío final',
     noActionsReobservingNote: 'Sin acciones disponibles, reobservando',
-    noDomChangeNote: 'La acción anterior no produjo cambios en URL ni DOM; elige otro ref o control.'
+    noDomChangeNote: 'La acción anterior no produjo cambios en URL ni DOM; elige otro ref o control.',
+    embeddedFrameHeader: '--- Marco incrustado ---',
+    logSyncWarning: 'La postulación se envió en el portal, pero hubo un fallo temporal al guardar el historial.'
   },
   autopilot: {
     eyebrow: 'Piloto automático',

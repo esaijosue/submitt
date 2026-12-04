@@ -78,6 +78,7 @@ export const MESSAGES = {
     invalidPaymentIdFormat: 'Identificador de pago inválido.',
     paymentNotFound: 'Pago no encontrado.',
     paymentAlreadyApproved: 'Ese pago ya fue aprobado.',
+    paymentAlreadyRefunded: 'Ese pago ya fue reembolsado.',
     invalidReviewAction: 'Acción de revisión inválida (usa approve o reject).',
     checkoutTitlePrefix: 'Submitt - '
   },

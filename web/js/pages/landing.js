@@ -1,5 +1,5 @@
 import { ENDPOINTS, MSG_TYPES, ROUTES } from '../config.js';
-import { WEB_COPY } from '../copy.es.js?v=4';
+import { WEB_COPY } from '../copy.es.js';
 import { apiFetch, getToken } from '../api.js';
 import { escapeHtml } from '../dom.js';
 
@@ -34,6 +34,9 @@ function renderPricingCards(plans, isLoggedIn) {
     .map((plan) => {
       const isFree = Number(plan.pricePen || 0) <= 0;
       const isFeatured = plan.id === 'pro_150';
+      const priceLabel = isFree
+        ? copy.priceFree
+        : copy.pricePenWithUsd(plan.pricePen, plan.priceUsd);
       const billingText = isFree
         ? `${copy.creditsLabel(plan.credits)} · ${copy.dailyLimitLabel(plan.dailyLimit)}`
         : `${copy.creditsLabel(plan.credits)} · ${plan.billingType === 'monthly' ? copy.billingMonthly : copy.billingOnce} · ${copy.dailyLimitLabel(plan.dailyLimit)}`;
@@ -46,7 +49,7 @@ function renderPricingCards(plans, isLoggedIn) {
             <h3 class="l-plan-name">${escapeHtml(plan.name)}</h3>
             ${isFeatured ? `<span class="pill pill-accent">${escapeHtml(copy.recommendedTag)}</span>` : ''}
           </div>
-          <div class="l-plan-price">${escapeHtml(isFree ? copy.priceFree : copy.pricePen(plan.pricePen))}</div>
+          <div class="l-plan-price">${escapeHtml(priceLabel)}</div>
           <p class="l-plan-sub">${escapeHtml(billingText)}</p>
           <p class="l-plan-desc">${escapeHtml(plan.description)}</p>
           <a href="${escapeHtml(ctaHref)}" class="btn ${isFeatured ? 'btn-primary' : 'btn-secondary'} btn-full">${escapeHtml(ctaLabel)}</a>
@@ -61,6 +64,10 @@ function syncNavAuthLinks(isLoggedIn) {
   [document.getElementById('navAuthLink'), document.getElementById('navMobileAuthLink')].forEach((el) => {
     if (!el) return;
     el.textContent = WEB_COPY.landing.navAccount;
+    el.href = ROUTES.account;
+  });
+  document.querySelectorAll('a[data-logged-cta]').forEach((el) => {
+    el.textContent = WEB_COPY.landing.ctaAccount;
     el.href = ROUTES.account;
   });
 }
@@ -88,7 +95,9 @@ export function initLandingPage() {
       const btn = e.target.closest('[data-preview-mode]');
       if (!btn) return;
       tabsWrap.querySelectorAll('[data-preview-mode]').forEach((item) => {
-        item.classList.toggle('active', item === btn);
+        const isCurrent = item === btn;
+        item.classList.toggle('active', isCurrent);
+        item.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
       });
       renderPreviewStage(btn.dataset.previewMode);
     });

@@ -129,6 +129,8 @@
     }
 
     if (matchesLocalWebOrigin(window.location.origin, apiUrl, WEB_APP_ORIGINS)) {
+      document.documentElement.dataset.submittExtInstalled = '1';
+      window.postMessage({ type: 'SUBMITT_EXT_READY' }, window.location.origin);
       window.addEventListener('message', (event) => {
         if (event.source !== window || event.origin !== window.location.origin) return;
         if (event.data?.type === BRIDGE_EVENTS.authSync) {
@@ -202,7 +204,8 @@
       const emitChange = () => {
         clearTimeout(notifyTimer);
         notifyTimer = setTimeout(() => {
-          const h1 = (document.querySelector('h1')?.textContent || '').trim().slice(0, 80);
+          const headingEl = document.querySelector('h1') || document.querySelector('.box_detail h2');
+          const h1 = (headingEl?.textContent || '').trim().slice(0, 80);
           const sig = `${window.location.href}|${h1}`;
           if (sig !== lastSig) {
             lastSig = sig;

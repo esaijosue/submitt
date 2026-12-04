@@ -23,26 +23,40 @@ function sanitizeOptionalNumber(raw, { min = 0, max = 1_000_000 } = {}) {
   return Math.max(min, Math.min(max, num));
 }
 
-function sanitizeProfilePatch(existing, patch) {
+function sanitizeProfilePatch(existing, patch, { replaceAll = false } = {}) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return existing;
   const next = { ...existing };
-  if ('fullName' in patch && patch.fullName) next.fullName = String(patch.fullName).trim().slice(0, 140);
-  if ('headline' in patch && patch.headline) next.headline = String(patch.headline).trim().slice(0, 160);
-  if ('phone' in patch && patch.phone) next.phone = String(patch.phone).trim().slice(0, 40);
-  if ('location' in patch && patch.location) next.location = String(patch.location).trim().slice(0, 120);
-  if ('district' in patch && patch.district) next.district = String(patch.district).trim().slice(0, 120);
-  if ('driverLicense' in patch && patch.driverLicense) {
-    next.driverLicense = String(patch.driverLicense).trim().slice(0, 40);
+  const textFields = [
+    ['fullName', 140],
+    ['headline', 160],
+    ['phone', 40],
+    ['location', 120],
+    ['district', 120],
+    ['driverLicense', 40],
+    ['education', 420],
+    ['recentExperience', 650]
+  ];
+  for (const [field, maxLen] of textFields) {
+    if (!(field in patch)) continue;
+    const cleaned = String(patch[field] || '').trim().slice(0, maxLen);
+    if (cleaned || replaceAll) {
+      next[field] = cleaned;
+    }
   }
-  if ('education' in patch && patch.education) next.education = String(patch.education).trim().slice(0, 420);
-  if ('recentExperience' in patch && patch.recentExperience) next.recentExperience = String(patch.recentExperience).trim().slice(0, 650);
-  if ('yearsExperience' in patch && patch.yearsExperience !== null && patch.yearsExperience !== undefined) {
-    const val = sanitizeOptionalNumber(patch.yearsExperience, { min: 0, max: 70 });
-    if (val !== null) next.yearsExperience = val;
+  if ('yearsExperience' in patch) {
+    if (patch.yearsExperience === null || patch.yearsExperience === '') {
+      if (replaceAll) next.yearsExperience = null;
+    } else if (patch.yearsExperience !== undefined) {
+      const val = sanitizeOptionalNumber(patch.yearsExperience, { min: 0, max: 70 });
+      if (val !== null) next.yearsExperience = val;
+    }
   }
   for (const [key, limit] of [['skills', 35], ['certifications', 20], ['keyFacts', 10], ['languages', 8]]) {
     const list = sanitizeStringArray(patch[key], { maxItems: limit });
-    if (list && list.length) {
+    if (list === undefined) continue;
+    if (replaceAll) {
+      next[key] = [...new Set(list)].slice(0, limit);
+    } else if (list.length) {
       next[key] = [...new Set([...(existing[key] || []), ...list])].slice(0, limit);
     }
   }
@@ -167,11 +181,12 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
     }
 
     const fileName = profileEntry?.fileName || MESSAGES.profile.defaultFileName;
+    const asciiName = fileName.replace(/[^A-Za-z0-9._-]/g, '_');
     res.writeHead(200, {
       'Content-Type': 'application/pdf',
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, no-store',
-      'Content-Disposition': `inline; filename="${encodeURIComponent(fileName)}"`,
+      'Content-Disposition': `inline; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
       'Content-Length': pdfBuffer.length,
       ...corsHeadersFor(req, config)
     });
@@ -198,7 +213,7 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
       extractionMethod: existing.extractionMethod,
       rawText: existing.rawText,
       pdfBase64: existing.pdfBase64 || '',
-      structured: sanitizeProfilePatch(existing.structured, body.profile),
+      structured: sanitizeProfilePatch(existing.structured || {}, body.profile, { replaceAll: true }),
       preferences: sanitizePrefsPatch(existing.preferences, body.preferences)
     });
 

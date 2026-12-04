@@ -9,7 +9,7 @@ export async function handlePortalsRoutes({ req, res, pathname, repo, config, te
   }
 
   if (req.method === 'POST' && pathname === '/api/portals/telemetry') {
-    telemetryLimiter.consume(`telemetry:${getClientIp(req)}`);
+    telemetryLimiter.consume(`telemetry:${getClientIp(req, config)}`);
     const body = await readJsonBody(req, config.maxJsonBodyBytes);
     await repo.addTelemetryAlert({
       id: newId('alrt'),

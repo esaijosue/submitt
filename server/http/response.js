@@ -28,10 +28,11 @@ export function corsHeadersFor(req, config) {
   };
 }
 
-export function sendJson(req, res, status, data, config) {
+export function sendJson(req, res, status, data, config, extraHeaders = {}) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
-    ...corsHeadersFor(req, config)
+    ...corsHeadersFor(req, config),
+    ...extraHeaders
   });
   res.end(JSON.stringify(data));
 }
@@ -39,7 +40,8 @@ export function sendJson(req, res, status, data, config) {
 export function handleRouteError(req, res, err, config) {
   if (res.headersSent) return;
   if (err instanceof AppError) {
-    return sendJson(req, res, err.status, { error: err.message }, config);
+    const extra = err.status === 413 ? { Connection: 'close' } : {};
+    return sendJson(req, res, err.status, { error: err.message }, config, extra);
   }
   console.error('[submitt:error]', req.method, req.url, err);
   const msg = config.isProd ? MESSAGES.server.internalError : (err?.message || MESSAGES.server.internalError);

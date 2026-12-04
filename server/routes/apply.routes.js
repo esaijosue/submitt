@@ -7,6 +7,7 @@ import { readJsonBody, sendJson } from '../http/response.js';
 import { newId } from '../auth/password.js';
 import { getAuthUser } from '../auth/jwt.js';
 import { agentStepWithGateway, prepareApplicationWithGateway, visionAssistWithGateway } from '../llm-gateway.js';
+import { parseIntegerDigitsPreservingDecimals } from '../llm/heuristics.js';
 
 const inFlightPrepares = new Map();
 
@@ -47,7 +48,7 @@ function learnFactIntoPreferences(prefs = {}, learnedFact) {
   let changed = false;
 
   if (/(sueldo|salario|pretensi[oó]n|remuneraci[oó]n|expectativa)/i.test(q)) {
-    const digits = ans.replace(/[^\d]/g, '');
+    const digits = parseIntegerDigitsPreservingDecimals(ans);
     const num = Number(digits);
     if (Number.isFinite(num) && num >= 300 && num <= 500_000 && next.expectedSalaryPen !== num) {
       next.expectedSalaryPen = num;
@@ -149,7 +150,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
     const user = await getAuthUser(req, repo, config.jwtSecret);
     if (!user) throw httpError.unauthorized();
 
-    const profileEntry = await repo.getProfile(user.id);
+    const profileEntry = await repo.getProfileSummary(user.id);
     if (!profileEntry?.structured) {
       throw httpError.badRequest(MESSAGES.apply.uploadCvFirst);
     }
@@ -192,7 +193,11 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
 
     if (inFlightPrepares.has(cacheKey)) {
       const sharedPayload = await inFlightPrepares.get(cacheKey);
-      sendJson(req, res, 200, { ...sharedPayload, cached: true }, config);
+      sendJson(req, res, 200, {
+        cached: true,
+        result: sharedPayload.result,
+        creditsBalance: user.creditsBalance
+      }, config);
       return true;
     }
 
@@ -231,7 +236,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
     const user = await getAuthUser(req, repo, config.jwtSecret);
     if (!user) throw httpError.unauthorized();
 
-    const profileEntry = await repo.getProfile(user.id);
+    const profileEntry = await repo.getProfileSummary(user.id);
     if (!profileEntry?.structured) {
       throw httpError.badRequest(MESSAGES.apply.uploadCvFirst);
     }
@@ -291,7 +296,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
     const user = await getAuthUser(req, repo, config.jwtSecret);
     if (!user) throw httpError.unauthorized();
 
-    const profileEntry = await repo.getProfile(user.id);
+    const profileEntry = await repo.getProfileSummary(user.id);
     if (!profileEntry?.structured) {
       throw httpError.badRequest(MESSAGES.apply.uploadCvFirst);
     }
@@ -299,7 +304,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
     const body = await readJsonBody(req, config.maxJsonBodyBytes);
     const observation = body.observation && typeof body.observation === 'object' ? body.observation : {};
     const imageBase64 = typeof observation.imageBase64 === 'string' ? observation.imageBase64.trim() : '';
-    if (!imageBase64 && !observation.outlineText) {
+    if ((!imageBase64 && !observation.outlineText) || imageBase64.length > 3_200_000) {
       throw httpError.badRequest(MESSAGES.apply.missingScreenshot);
     }
 
@@ -322,22 +327,6 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
       }
     }
 
-    if (body.learnedFact) {
-      const updatedPrefs = learnFactIntoPreferences(profileEntry.preferences, body.learnedFact);
-      if (updatedPrefs) {
-        profileEntry.preferences = updatedPrefs;
-        await repo.upsertProfile(user.id, {
-          fileName: profileEntry.fileName,
-          extractionMethod: profileEntry.extractionMethod,
-          rawText: profileEntry.rawText,
-          pdfBase64: profileEntry.pdfBase64 || '',
-          structured: profileEntry.structured,
-          preferences: updatedPrefs
-        });
-        realtime?.emitSync(user.id, 'profile');
-      }
-    }
-
     const payload = await runWithReservedCredit({
       repo,
       user,
@@ -357,8 +346,15 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
           runtimeConfig: config
         })
     });
+
     if (body.learnedFact) {
-      payload.updatedPreferences = profileEntry.preferences;
+      const updatedPrefs = learnFactIntoPreferences(profileEntry.preferences, body.learnedFact);
+      if (updatedPrefs) {
+        profileEntry.preferences = updatedPrefs;
+        await repo.updateProfilePreferences(user.id, updatedPrefs);
+        realtime?.emitSync(user.id, 'profile');
+        payload.updatedPreferences = updatedPrefs;
+      }
     }
 
     if (!config.isProd && config.enableAgentTrace) {
@@ -457,6 +453,7 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
       });
     }
 
+    realtime?.emitSync(user.id, 'billing');
     sendJson(req, res, 200, { ok: true, refunded: 1, creditsBalance: out.creditsBalance }, config);
     return true;
   }

@@ -1,7 +1,6 @@
-import { WEB_COPY } from '../copy.es.js?v=4';
+import { SUPPORT_EMAIL } from '../config.js';
+import { WEB_COPY } from '../copy.es.js';
 import { setNotice } from '../dom.js';
-
-const SUPPORT_EMAIL = 'hola@submittcv.com';
 
 export function initContactPage() {
   const form = document.getElementById('contactForm');

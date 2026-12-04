@@ -1,13 +1,15 @@
 import {
   APP_STATUS_OPTIONS,
   ENDPOINTS,
+  EXTENSION_STORE_URL,
   MSG_TYPES,
+  PORTAL_ENTRY_URLS,
   PORTAL_LOGOS,
   ROUTES
 } from '../config.js';
 import { WEB_COPY } from '../copy.es.js';
 import { ApiError, apiFetch, clearToken, getToken } from '../api.js';
-import { trackEvent } from '../analytics.js?v=4';
+import { trackEvent } from '../analytics.js';
 import {
   escapeHtml,
   formatDatePe,
@@ -18,7 +20,7 @@ import {
   withButtonBusy
 } from '../dom.js';
 import { createPdfViewer } from '../pdf-viewer.js';
-import { createDirectCheckoutController } from '../checkout.js?v=4';
+import { createDirectCheckoutController } from '../checkout.js';
 
 function renderPlansHtml(plans) {
   return plans
@@ -109,10 +111,50 @@ function hydrateProfileForm(me) {
   document.getElementById('profAvailability').value = prefs.availability || WEB_COPY.common.defaultAvailability;
   document.getElementById('profLicense').value = prefs.driverLicense || '';
   document.getElementById('profSkills').value = (p.skills || []).join(', ');
+  const exclEl = document.getElementById('profExcluded');
+  if (exclEl) exclEl.value = (prefs.excludedKeywords || []).join(', ');
+  const reqEl = document.getElementById('profRequired');
+  if (reqEl) reqEl.value = (prefs.requiredKeywords || []).join(', ');
+  const matchEl = document.getElementById('profMinMatch');
+  if (matchEl) matchEl.value = prefs.minMatchScore ?? 55;
 
   if (me.profile) {
     document.getElementById('cvFileNameLabel').textContent = me.cvFileName || WEB_COPY.cv.loadedTitle;
-    document.getElementById('cvUpdatedLabel').textContent = WEB_COPY.cv.skillsCount((p.skills || []).length);
+    const updatedLabel = me.cvUpdatedAt ? formatDatePe(me.cvUpdatedAt) : '';
+    document.getElementById('cvUpdatedLabel').textContent = WEB_COPY.cv.skillsCount((p.skills || []).length, updatedLabel);
+  }
+}
+
+function syncOnboardingCard(me, applications) {
+  const card = document.getElementById('accountOnboardingCard');
+  if (!card) return;
+  const hasExt = document.documentElement.dataset.submittExtInstalled === '1';
+  const hasCv = Boolean(me.profile);
+  const hasApps = Array.isArray(applications) && applications.length > 0;
+  card.classList.toggle('hidden', hasExt && hasCv && hasApps);
+
+  const extStep = document.getElementById('onboardStepExt');
+  const cvStep = document.getElementById('onboardStepCv');
+  const appStep = document.getElementById('onboardStepApp');
+  const extBadge = document.getElementById('onboardExtBadge');
+  const cvBadge = document.getElementById('onboardCvBadge');
+  const appBadge = document.getElementById('onboardAppBadge');
+
+  extStep?.classList.toggle('done', hasExt);
+  cvStep?.classList.toggle('done', hasCv);
+  appStep?.classList.toggle('done', hasApps);
+
+  if (extBadge) {
+    extBadge.textContent = hasExt ? WEB_COPY.onboarding.extConnected : WEB_COPY.onboarding.extMissing;
+    extBadge.className = `pill ${hasExt ? 'pill-ok' : 'pill-warn'}`;
+  }
+  if (cvBadge) {
+    cvBadge.textContent = hasCv ? WEB_COPY.onboarding.cvReady : WEB_COPY.onboarding.cvMissing;
+    cvBadge.className = `pill ${hasCv ? 'pill-ok' : 'pill-warn'}`;
+  }
+  if (appBadge) {
+    appBadge.textContent = hasApps ? WEB_COPY.onboarding.firstAppDone : WEB_COPY.onboarding.firstAppPending;
+    appBadge.className = `pill ${hasApps ? 'pill-ok' : 'pill-neutral'}`;
   }
 }
 
@@ -137,6 +179,7 @@ export function initAccountPage() {
   }
 
   let lastAccountData = null;
+  let lastApplications = [];
   let availablePlans = [];
   let cvNoticeTimer = null;
   let pendingInitialPdfView = new URLSearchParams(window.location.search).get('view') === 'pdf';
@@ -150,6 +193,17 @@ export function initAccountPage() {
 
   const plansEl = document.getElementById('plansContainer');
   const tbody = document.getElementById('appsTableBody');
+  const appsMsg = document.getElementById('appsMsg');
+
+  const extLink = document.getElementById('onboardExtLink');
+  if (extLink) extLink.href = EXTENSION_STORE_URL;
+  const ctLink = document.getElementById('onboardCtLink');
+  if (ctLink) ctLink.href = PORTAL_ENTRY_URLS.computrabajo;
+  const bumLink = document.getElementById('onboardBumLink');
+  if (bumLink) bumLink.href = PORTAL_ENTRY_URLS.bumeran;
+  document.getElementById('onboardGoProfileBtn')?.addEventListener('click', () => {
+    document.querySelector('.nav-item[data-tab="profile"]')?.click();
+  });
 
   // Delegación única en contenedores
   plansEl.addEventListener('click', (e) => {
@@ -163,6 +217,7 @@ export function initAccountPage() {
     const sel = e.target.closest('.app-status-select');
     if (!sel) return;
     const prevStatus = sel.dataset.prevStatus || 'applied';
+    setNotice(appsMsg, '');
     sel.disabled = true;
     try {
       await apiFetch(ENDPOINTS.applicationStatus(sel.dataset.id), {
@@ -172,6 +227,7 @@ export function initAccountPage() {
       sel.dataset.prevStatus = sel.value;
     } catch {
       sel.value = prevStatus;
+      setNotice(appsMsg, WEB_COPY.apps.statusUpdateError, 'err');
     } finally {
       sel.disabled = false;
     }
@@ -211,7 +267,9 @@ export function initAccountPage() {
         directCheckoutEnabled: plansRes.directCheckoutEnabled
       });
       plansEl.innerHTML = renderPlansHtml(availablePlans);
-      tbody.innerHTML = renderApplicationsRowsHtml(appsRes.applications || []);
+      lastApplications = appsRes.applications || [];
+      tbody.innerHTML = renderApplicationsRowsHtml(lastApplications);
+      syncOnboardingCard(me, lastApplications);
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         clearToken();
@@ -247,7 +305,7 @@ export function initAccountPage() {
       await refreshAccountData();
       cvNoticeTimer = setTimeout(() => document.getElementById('cvUploadStatus')?.classList.add('hidden'), 4000);
     } catch (err) {
-      setWebCvUploadUI(false, err.message, 'err');
+      setWebCvUploadUI(false, err.message || WEB_COPY.common.unexpectedError, 'err');
     } finally {
       e.target.value = '';
     }
@@ -270,7 +328,10 @@ export function initAccountPage() {
               expectedSalaryPen: document.getElementById('profSalary').value ? Number(document.getElementById('profSalary').value) : null,
               district: document.getElementById('profDistrict').value.trim(),
               availability: document.getElementById('profAvailability').value.trim(),
-              driverLicense: document.getElementById('profLicense').value.trim() || null
+              driverLicense: document.getElementById('profLicense').value.trim() || null,
+              excludedKeywords: (document.getElementById('profExcluded')?.value || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+              requiredKeywords: (document.getElementById('profRequired')?.value || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+              minMatchScore: document.getElementById('profMinMatch')?.value ? Number(document.getElementById('profMinMatch').value) : 55
             }
           })
         });
@@ -282,14 +343,18 @@ export function initAccountPage() {
         setNotice(msg, WEB_COPY.common.saved, 'ok');
         window.postMessage({ type: MSG_TYPES.profileUpdated }, window.location.origin);
       } catch (err) {
-        setNotice(msg, err.message, 'err');
+        setNotice(msg, err.message || WEB_COPY.common.unexpectedError, 'err');
       }
     });
   });
 
   window.addEventListener('message', (event) => {
-    if (event.source === window && event.data?.type === MSG_TYPES.webRefresh) {
+    if (event.source !== window) return;
+    if (event.data?.type === MSG_TYPES.webRefresh) {
       refreshAccountData();
+    }
+    if (event.data?.type === 'SUBMITT_EXT_READY' && lastAccountData) {
+      syncOnboardingCard(lastAccountData, lastApplications);
     }
   });
 

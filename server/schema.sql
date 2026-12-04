@@ -106,6 +106,8 @@ CREATE TABLE IF NOT EXISTS telemetry_alerts (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_telemetry_alerts_created ON telemetry_alerts(created_at DESC);
+
 CREATE TABLE IF NOT EXISTS job_spec_cache (
   url_hash TEXT PRIMARY KEY,
   spec JSONB NOT NULL,

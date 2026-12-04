@@ -6,7 +6,8 @@ import { getAuthUser, sanitizeUser } from '../auth/jwt.js';
 const REVIEW_ERRORS = {
   invalid_action: () => httpError.badRequest(MESSAGES.billing.invalidReviewAction),
   not_found: () => httpError.notFound(MESSAGES.billing.paymentNotFound),
-  already_approved: () => httpError.badRequest(MESSAGES.billing.paymentAlreadyApproved)
+  already_approved: () => httpError.badRequest(MESSAGES.billing.paymentAlreadyApproved),
+  already_refunded: () => httpError.badRequest(MESSAGES.billing.paymentAlreadyRefunded)
 };
 
 function isAllowedExternalUrl(rawUrl, isProd) {
@@ -18,15 +19,22 @@ function isAllowedExternalUrl(rawUrl, isProd) {
   }
   if (!['http:', 'https:'].includes(parsed.protocol)) return false;
   if (!isProd) return true;
-  const host = parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (
     host === 'localhost' ||
     host === '127.0.0.1' ||
+    host === '0.0.0.0' ||
     host === '::1' ||
+    host === '::' ||
+    host.startsWith('::ffff:127.') ||
+    host.startsWith('::ffff:10.') ||
+    host.startsWith('::ffff:192.168.') ||
+    host.startsWith('::ffff:169.254.') ||
     host.startsWith('169.254.') ||
     host.startsWith('10.') ||
     host.startsWith('192.168.') ||
-    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+    /^::ffff:172\.(1[6-9]|2\d|3[0-1])\./.test(host)
   ) {
     return false;
   }
