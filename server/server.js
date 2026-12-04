@@ -55,7 +55,7 @@ export async function createAppServer() {
       const pathname = url.pathname;
 
       if (!pathname.startsWith('/api/')) {
-        await serveStaticAsset(pathname, res, STATIC_MOUNTS);
+        await serveStaticAsset(req, res, pathname, STATIC_MOUNTS, config);
         return;
       }
 

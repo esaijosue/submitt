@@ -5,7 +5,7 @@ import { initSidebarCollapse, initTabs } from './js/sidebar.js';
 import { initAuthPage } from './js/pages/auth.js';
 import { initAccountPage } from './js/pages/account.js';
 import { initAdminPage } from './js/pages/admin.js';
-import { initLandingPage } from './js/pages/landing.js';
+import { initLandingPage } from './js/pages/landing.js?v=2';
 import { initContactPage } from './js/pages/contact.js';
 
 initThemeSwitcher();

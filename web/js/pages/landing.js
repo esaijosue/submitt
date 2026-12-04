@@ -1,5 +1,5 @@
 import { ENDPOINTS, ROUTES } from '../config.js';
-import { WEB_COPY } from '../copy.es.js';
+import { WEB_COPY } from '../copy.es.js?v=2';
 import { apiFetch, getToken } from '../api.js';
 import { escapeHtml } from '../dom.js';
 
@@ -33,7 +33,7 @@ function renderPricingCards(plans, isLoggedIn) {
       const billingText = isFree
         ? `${copy.creditsLabel(plan.credits)} · ${copy.dailyLimitLabel(plan.dailyLimit)}`
         : `${copy.creditsLabel(plan.credits)} · ${plan.billingType === 'monthly' ? copy.billingMonthly : copy.billingOnce} · ${copy.dailyLimitLabel(plan.dailyLimit)}`;
-      const ctaHref = isLoggedIn ? `${ROUTES.account}#billing` : `${ROUTES.login}?mode=register`;
+      const ctaHref = isLoggedIn ? `${ROUTES.account}?tab=billing` : `${ROUTES.login}?mode=register`;
       const ctaLabel = isLoggedIn ? copy.accountCta : (isFree ? copy.freeCta : copy.paidCta);
 
       return `
@@ -55,9 +55,16 @@ function renderPricingCards(plans, isLoggedIn) {
 export function initLandingPage() {
   const token = getToken();
   const navAuthBtn = document.getElementById('navAuthLink');
-  if (token && navAuthBtn) {
-    navAuthBtn.textContent = WEB_COPY.landing.navAccount;
-    navAuthBtn.href = ROUTES.account;
+  const navMobileAuthBtn = document.getElementById('navMobileAuthLink');
+  if (token) {
+    if (navAuthBtn) {
+      navAuthBtn.textContent = WEB_COPY.landing.navAccount;
+      navAuthBtn.href = ROUTES.account;
+    }
+    if (navMobileAuthBtn) {
+      navMobileAuthBtn.textContent = WEB_COPY.landing.navAccount;
+      navMobileAuthBtn.href = ROUTES.account;
+    }
   }
 
   const mobileToggle = document.getElementById('mobileNavBtn');

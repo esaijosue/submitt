@@ -22,10 +22,10 @@ function resolveMount(reqPath, mounts) {
   return null;
 }
 
-export async function serveStaticAsset(reqPath, res, mounts) {
+export async function serveStaticAsset(req, res, pathname, mounts, config) {
   let decodedPath;
   try {
-    decodedPath = decodeURIComponent(reqPath);
+    decodedPath = decodeURIComponent(pathname);
   } catch {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end(MESSAGES.server.notFoundText);
@@ -55,10 +55,23 @@ export async function serveStaticAsset(reqPath, res, mounts) {
   }
 
   const ext = path.extname(target.fullPath);
-  const cacheControl = ext === '.html' ? 'no-cache' : 'public, max-age=3600';
+  const isCodeOrDoc = ext === '.html' || ext === '.css' || ext === '.js' || ext === '.mjs';
+  const etag = `W/"${stat.size}-${Math.trunc(stat.mtimeMs)}"`;
+
+  if (config?.isProd && req.headers['if-none-match'] === etag) {
+    res.writeHead(304, { ETag: etag });
+    res.end();
+    return;
+  }
+
+  const cacheControl = !config?.isProd
+    ? 'no-store'
+    : (isCodeOrDoc ? 'no-cache' : 'public, max-age=86400');
+
   res.writeHead(200, {
     'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-    'Cache-Control': cacheControl
+    'Cache-Control': cacheControl,
+    ETag: etag
   });
 
   const stream = fs.createReadStream(target.fullPath);

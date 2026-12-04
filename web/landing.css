@@ -48,6 +48,10 @@
   color: var(--text);
 }
 
+.l-nav-mobile-only {
+  display: none;
+}
+
 .l-header-actions {
   display: flex;
   align-items: center;
@@ -712,7 +716,21 @@
     border-bottom: none;
   }
 
+  .l-nav-mobile-only {
+    display: block;
+  }
+
   .l-doc-card {
     padding: 24px 20px;
+  }
+}
+
+@media (max-width: 560px) {
+  .l-wrap {
+    padding: 0 16px;
+  }
+
+  .l-header-actions #navAuthLink {
+    display: none;
   }
 }
