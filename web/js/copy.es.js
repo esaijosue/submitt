@@ -18,7 +18,10 @@ export const WEB_COPY = {
   auth: {
     loginHeading: 'Entra a tu cuenta',
     registerHeading: 'Crea tu cuenta',
-    extConnectedNotice: 'Sesión iniciada. Ya puedes volver al panel lateral de Submitt.'
+    extConnectedNotice: 'Sesión iniciada. Ya puedes volver al panel lateral de Submitt.',
+    googleNotConfigured: 'Falta configurar GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en el servidor.',
+    googleFailed: 'No se pudo completar el acceso con Google.',
+    googleSuspended: 'Cuenta suspendida.'
   },
   cv: {
     viewPdf: 'Ver CV',

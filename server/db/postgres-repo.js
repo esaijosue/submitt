@@ -25,6 +25,7 @@ const mapUser = (r) => r && ({
   email: r.email,
   fullName: r.full_name,
   passwordHash: r.password_hash,
+  googleSub: r.google_sub || '',
   role: r.role,
   planId: r.plan_id,
   creditsBalance: r.credits_balance,
@@ -251,13 +252,14 @@ export async function createPostgresRepo(config) {
         const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS c FROM users`);
         const isFirstUser = countRows[0].c === 0;
         const { rows } = await client.query(
-          `INSERT INTO users (id, email, full_name, password_hash, role, plan_id, credits_balance, daily_limit, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active') RETURNING *`,
+          `INSERT INTO users (id, email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'active') RETURNING *`,
           [
             id,
             email,
             fullName,
             passwordHash,
+            '',
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.role : 'user',
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
@@ -271,6 +273,52 @@ export async function createPostgresRepo(config) {
         if (err.code === '23505') {
           throw httpError.conflict(MESSAGES.auth.emailAlreadyRegistered);
         }
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+    async findOrCreateGoogleUser({ id, email, fullName, passwordHash, freePlan, googleSub }) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SELECT pg_advisory_xact_lock(90421001)`);
+        let existing = await client.query(`SELECT * FROM users WHERE google_sub = $1 AND google_sub <> '' LIMIT 1 FOR UPDATE`, [googleSub]);
+        if (!existing.rows.length) {
+          existing = await client.query(`SELECT * FROM users WHERE email = $1 LIMIT 1 FOR UPDATE`, [email]);
+        }
+        if (existing.rows.length) {
+          const u = existing.rows[0];
+          const nextName = u.full_name || fullName || '';
+          const nextSub = u.google_sub || googleSub || '';
+          const { rows: updated } = await client.query(
+            `UPDATE users SET google_sub = $1, full_name = $2 WHERE id = $3 RETURNING *`,
+            [nextSub, nextName, u.id]
+          );
+          await client.query('COMMIT');
+          return mapUser(updated[0]);
+        }
+        const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS c FROM users`);
+        const isFirstUser = countRows[0].c === 0;
+        const { rows } = await client.query(
+          `INSERT INTO users (id, email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'active') RETURNING *`,
+          [
+            id,
+            email,
+            fullName,
+            passwordHash,
+            googleSub,
+            isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.role : 'user',
+            isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
+            isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
+            isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit
+          ]
+        );
+        await client.query('COMMIT');
+        return mapUser(rows[0]);
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
         throw err;
       } finally {
         client.release();

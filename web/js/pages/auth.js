@@ -1,15 +1,27 @@
-import { ENDPOINTS, ROUTES } from '../config.js';
-import { WEB_COPY } from '../copy.es.js';
-import { apiFetch, setToken } from '../api.js';
-import { setNotice, withButtonBusy } from '../dom.js';
+import { ENDPOINTS, ROUTES } from '../config.js?v=4';
+import { WEB_COPY } from '../copy.es.js?v=4';
+import { apiFetch, setToken } from '../api.js?v=4';
+import { setNotice, withButtonBusy } from '../dom.js?v=4';
+
+const GOOGLE_ERROR_COPY = {
+  google_not_configured: () => WEB_COPY.auth.googleNotConfigured,
+  google_suspended: () => WEB_COPY.auth.googleSuspended,
+  google_failed: () => WEB_COPY.auth.googleFailed
+};
 
 export function initAuthPage() {
   const loginForm = document.getElementById('loginForm');
   if (!loginForm) return;
 
-  const isExtAuth = window.location.search.includes('ext_auth=1');
+  const params = new URLSearchParams(window.location.search);
+  const isExtAuth = params.get('ext_auth') === '1';
   const extNotice = document.getElementById('extNotice');
   if (isExtAuth) extNotice?.classList.remove('hidden');
+
+  const googleBtn = document.getElementById('googleLoginBtn');
+  if (googleBtn && isExtAuth) {
+    googleBtn.href = `${ENDPOINTS.googleStart}?ext_auth=1`;
+  }
 
   let authMode = 'login';
   const tabLogin = document.getElementById('tabLogin');
@@ -28,9 +40,42 @@ export function initAuthPage() {
   tabLogin.addEventListener('click', () => setAuthMode('login'));
   tabRegister.addEventListener('click', () => setAuthMode('register'));
 
-  const params = new URLSearchParams(window.location.search);
   if (params.get('mode') === 'register') {
     setAuthMode('register');
+  }
+
+  const authErrorCode = params.get('auth_error');
+  if (authErrorCode && GOOGLE_ERROR_COPY[authErrorCode]) {
+    setNotice(msgEl, GOOGLE_ERROR_COPY[authErrorCode](), 'err');
+    params.delete('auth_error');
+    const cleanQuery = params.toString();
+    history.replaceState(null, '', `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}`);
+  }
+
+  if (window.location.hash.startsWith('#oauth_token=')) {
+    const rawHash = window.location.hash.slice('#oauth_token='.length);
+    let oauthToken = '';
+    try {
+      oauthToken = decodeURIComponent(rawHash);
+    } catch {
+      oauthToken = '';
+    }
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (oauthToken) {
+      setToken(oauthToken);
+      if (isExtAuth) {
+        setNotice(extNotice, WEB_COPY.auth.extConnectedNotice, 'ok');
+      } else {
+        apiFetch(ENDPOINTS.me)
+          .then((me) => {
+            window.location.href = me?.user?.role === 'admin' ? ROUTES.admin : ROUTES.account;
+          })
+          .catch(() => {
+            window.location.href = ROUTES.account;
+          });
+      }
+      return;
+    }
   }
 
   loginForm.addEventListener('submit', (e) => {

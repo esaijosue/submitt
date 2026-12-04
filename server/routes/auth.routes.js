@@ -1,13 +1,128 @@
+import crypto from 'node:crypto';
 import { MESSAGES } from '../constants/messages.es.js';
 import { httpError } from '../http/errors.js';
 import { readJsonBody, sendJson } from '../http/response.js';
 import { getClientIp } from '../http/rate-limit.js';
 import { newId, makePasswordHash, verifyPassword } from '../auth/password.js';
-import { signToken, sanitizeUser, getAuthUser } from '../auth/jwt.js';
+import { signToken, sanitizeUser, getAuthUser, timingSafeEqualHex } from '../auth/jwt.js';
+import {
+  buildGoogleAuthUrl,
+  exchangeGoogleCode,
+  parseCookies,
+  signOAuthState,
+  verifyOAuthState
+} from '../auth/google-oauth.js';
 import { buildDefaultPreferences } from '../db/defaults.js';
 import { hasUserCvPdf } from '../storage/cv-storage.js';
 
+function redirectLocation(res, location, extraHeaders = {}) {
+  res.writeHead(302, { Location: location, 'Cache-Control': 'no-store', ...extraHeaders });
+  res.end();
+}
+
 export async function handleAuthRoutes({ req, res, pathname, repo, config, authLimiter }) {
+  if (req.method === 'GET' && pathname === '/api/auth/providers') {
+    sendJson(req, res, 200, {
+      googleEnabled: Boolean(config.google?.clientId && config.google?.clientSecret)
+    }, config);
+    return true;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/auth/google/start') {
+    authLimiter.consume(`auth:google:${getClientIp(req, config)}`);
+    const reqUrl = new URL(req.url || '/', 'http://localhost');
+    const extAuth = reqUrl.searchParams.get('ext_auth') === '1';
+
+    if (!config.google?.clientId || !config.google?.clientSecret) {
+      redirectLocation(res, `/login.html?auth_error=google_not_configured${extAuth ? '&ext_auth=1' : ''}`);
+      return true;
+    }
+
+    const nonce = crypto.randomBytes(16).toString('hex');
+    const state = signOAuthState({ nonce, extAuth }, config.jwtSecret);
+    const redirectUri = `${config.appUrl}/api/auth/google/callback`;
+    const isSecure = config.appUrl.startsWith('https://');
+    const cookie = `submitt_oauth_nonce=${encodeURIComponent(nonce)}; HttpOnly; SameSite=Lax; Path=/api/auth/google/callback; Max-Age=600${isSecure ? '; Secure' : ''}`;
+
+    redirectLocation(res, buildGoogleAuthUrl({
+      clientId: config.google.clientId,
+      redirectUri,
+      state
+    }), { 'Set-Cookie': cookie });
+    return true;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/auth/google/callback') {
+    authLimiter.consume(`auth:google:${getClientIp(req, config)}`);
+    const clearCookie = 'submitt_oauth_nonce=; HttpOnly; SameSite=Lax; Path=/api/auth/google/callback; Max-Age=0';
+    const reqUrl = new URL(req.url || '/', 'http://localhost');
+    const code = reqUrl.searchParams.get('code') || '';
+    const stateParam = reqUrl.searchParams.get('state') || '';
+    const oauthErr = reqUrl.searchParams.get('error') || '';
+
+    const parsedState = verifyOAuthState(stateParam, config.jwtSecret);
+    const extQuery = parsedState?.extAuth ? '&ext_auth=1' : '';
+    const cookies = parseCookies(req.headers.cookie || '');
+    const cookieNonceHex = Buffer.from(String(cookies.submitt_oauth_nonce || ''), 'utf8').toString('hex');
+    const stateNonceHex = Buffer.from(String(parsedState?.nonce || ''), 'utf8').toString('hex');
+
+    if (
+      oauthErr ||
+      !code ||
+      !parsedState ||
+      !cookies.submitt_oauth_nonce ||
+      !timingSafeEqualHex(cookieNonceHex, stateNonceHex)
+    ) {
+      redirectLocation(res, `/login.html?auth_error=google_failed${extQuery}`, { 'Set-Cookie': clearCookie });
+      return true;
+    }
+
+    if (!config.google?.clientId || !config.google?.clientSecret) {
+      redirectLocation(res, `/login.html?auth_error=google_not_configured${extQuery}`, { 'Set-Cookie': clearCookie });
+      return true;
+    }
+
+    try {
+      const redirectUri = `${config.appUrl}/api/auth/google/callback`;
+      const googleUser = await exchangeGoogleCode({
+        code,
+        clientId: config.google.clientId,
+        clientSecret: config.google.clientSecret,
+        redirectUri,
+        timeoutMs: config.externalTimeoutMs
+      });
+
+      const plans = await repo.getPlans();
+      const freePlan = plans.find((p) => p.id === 'free') || { credits: 5, dailyLimit: 5 };
+      const randomPasswordHash = await makePasswordHash(crypto.randomBytes(32).toString('hex'));
+
+      const user = await repo.findOrCreateGoogleUser({
+        id: newId('usr'),
+        email: googleUser.email,
+        fullName: googleUser.fullName || googleUser.email.split('@')[0],
+        passwordHash: randomPasswordHash,
+        freePlan,
+        googleSub: googleUser.googleSub
+      });
+
+      if (user.status !== 'active') {
+        redirectLocation(res, `/login.html?auth_error=google_suspended${extQuery}`, { 'Set-Cookie': clearCookie });
+        return true;
+      }
+
+      const token = signToken({ userId: user.id, role: user.role }, config.jwtSecret, config.tokenTtlMs);
+      redirectLocation(
+        res,
+        `/login.html?oauth=google${extQuery}#oauth_token=${encodeURIComponent(token)}`,
+        { 'Set-Cookie': clearCookie }
+      );
+      return true;
+    } catch {
+      redirectLocation(res, `/login.html?auth_error=google_failed${extQuery}`, { 'Set-Cookie': clearCookie });
+      return true;
+    }
+  }
+
   if (req.method === 'POST' && pathname === '/api/auth/register') {
     authLimiter.consume(`auth:reg:${getClientIp(req, config)}`);
     const body = await readJsonBody(req, config.maxJsonBodyBytes);

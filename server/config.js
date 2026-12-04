@@ -98,6 +98,10 @@ export function getRuntimeConfig() {
       accessToken: process.env.MP_ACCESS_TOKEN || '',
       webhookSecret: process.env.MP_WEBHOOK_SECRET || ''
     },
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID || '',
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || ''
+    },
     adminBootstrap: {
       email: process.env.ADMIN_EMAIL ? process.env.ADMIN_EMAIL.trim().toLowerCase() : '',
       password: process.env.ADMIN_PASSWORD || ''

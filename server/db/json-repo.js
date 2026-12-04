@@ -142,6 +142,44 @@ export async function createLocalJsonRepo(config) {
         email,
         fullName,
         passwordHash,
+        googleSub: '',
+        role: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.role : 'user',
+        planId: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
+        creditsBalance: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
+        dailyLimit: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
+        status: 'active',
+        createdAt: new Date().toISOString()
+      };
+      s.users.push(user);
+      await persist();
+      return user;
+    },
+    async findOrCreateGoogleUser({ id, email, fullName, passwordHash, freePlan, googleSub }) {
+      const s = await load();
+      let existing = s.users.find((u) => googleSub && u.googleSub === googleSub);
+      if (!existing) {
+        existing = s.users.find((u) => u.email === email);
+      }
+      if (existing) {
+        let changed = false;
+        if (googleSub && !existing.googleSub) {
+          existing.googleSub = googleSub;
+          changed = true;
+        }
+        if (fullName && !existing.fullName) {
+          existing.fullName = fullName;
+          changed = true;
+        }
+        if (changed) await persist();
+        return existing;
+      }
+      const isFirstUser = s.users.length === 0;
+      const user = {
+        id,
+        email,
+        fullName,
+        passwordHash,
+        googleSub: googleSub || '',
         role: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.role : 'user',
         planId: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
         creditsBalance: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,

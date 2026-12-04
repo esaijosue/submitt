@@ -364,6 +364,34 @@ input[type="number"] {
   text-align: center;
 }
 
+.btn-google {
+  gap: 8px;
+  font-weight: 550;
+}
+
+.google-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
 .text-link {
   background: none;
   border: none;

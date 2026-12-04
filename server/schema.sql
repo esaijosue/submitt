@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT UNIQUE NOT NULL,
   full_name TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL,
+  google_sub TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL DEFAULT 'user',
   plan_id TEXT NOT NULL DEFAULT 'free',
   credits_balance INT NOT NULL DEFAULT 5,
@@ -37,7 +38,9 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub <> '';
 
 CREATE TABLE IF NOT EXISTS candidate_profiles (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

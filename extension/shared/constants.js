@@ -28,6 +28,7 @@ export const WEB_ROUTES = {
 export const ENDPOINTS = {
   login: '/api/auth/login',
   register: '/api/auth/register',
+  googleStart: '/api/auth/google/start',
   me: '/api/auth/me',
   events: '/api/events',
   eventsTicket: '/api/events/ticket',

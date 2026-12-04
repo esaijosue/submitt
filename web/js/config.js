@@ -20,6 +20,8 @@ export const ROUTES = {
 export const ENDPOINTS = {
   login: '/api/auth/login',
   register: '/api/auth/register',
+  googleStart: '/api/auth/google/start',
+  providers: '/api/auth/providers',
   me: '/api/auth/me',
   events: '/api/events',
   eventsTicket: '/api/events/ticket',

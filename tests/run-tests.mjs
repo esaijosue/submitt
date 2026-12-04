@@ -14,6 +14,7 @@ delete process.env.DATABASE_URL;
 
 const { createAppServer } = await import('../server/server.js');
 const { timingSafeEqualHex } = await import('../server/auth/jwt.js');
+const { signOAuthState, verifyOAuthState } = await import('../server/auth/google-oauth.js');
 const { makePasswordHash, verifyPassword } = await import('../server/auth/password.js');
 const { buildPrepareCacheKey, normalizeOfferUrl } = await import('../server/routes/apply.routes.js');
 const { safeJsonParse, sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult, normalizeAgentStepResult } = await import('../server/llm-gateway.js');
@@ -144,6 +145,12 @@ const parsedCtSearch = normalizePortalSearchUrl('https://pe.computrabajo.com/tra
 assert.equal(parsedCtSearch.portal, 'computrabajo');
 assert.equal(parsedCtSearch.url, 'https://pe.computrabajo.com/trabajo-de-hse?sal=2');
 assert.equal(normalizePortalSearchUrl('https://evil.example.com/jobs'), null);
+
+const oauthState = signOAuthState({ nonce: 'n123', extAuth: true }, 'test-secret-key-1234567890');
+const verifiedOAuth = verifyOAuthState(oauthState, 'test-secret-key-1234567890');
+assert.equal(verifiedOAuth?.nonce, 'n123');
+assert.equal(verifiedOAuth?.extAuth, true);
+assert.equal(verifyOAuthState(`${oauthState}x`, 'test-secret-key-1234567890'), null);
 console.log('✓ Pruebas unitarias de seguridad, hashing y caché verificadas');
 
 // 4. Pruebas de integración HTTP (happy path + casos negativos y autorización)
@@ -681,6 +688,31 @@ try {
     assert.equal(pageRes.status, 200, `${pagePath} debe responder 200`);
     assert.ok(pageRes.headers.get('content-type')?.includes('text/html'));
   }
+
+  // Google OAuth endpoints: estado sin claves, rechazo CSRF y vinculación de cuenta
+  const providersRes = await req('/api/auth/providers');
+  assert.equal(providersRes.status, 200);
+  assert.equal(providersRes.data.googleEnabled, false);
+
+  const gStartRes = await fetch(`${BASE}/api/auth/google/start?ext_auth=1`, { redirect: 'manual' });
+  assert.equal(gStartRes.status, 302);
+  assert.ok(gStartRes.headers.get('location')?.includes('auth_error=google_not_configured'));
+  assert.ok(gStartRes.headers.get('location')?.includes('ext_auth=1'));
+
+  const gCallbackBad = await fetch(`${BASE}/api/auth/google/callback?code=x&state=bad`, { redirect: 'manual' });
+  assert.equal(gCallbackBad.status, 302);
+  assert.ok(gCallbackBad.headers.get('location')?.includes('auth_error=google_failed'));
+
+  const linkedUser = await server.repo.findOrCreateGoogleUser({
+    id: 'usr_google_test',
+    email: 'postulante@prueba.pe',
+    fullName: 'Ana Google',
+    passwordHash: 'unused',
+    freePlan: { credits: 5, dailyLimit: 5 },
+    googleSub: 'sub_1234567890'
+  });
+  assert.equal(linkedUser.email, 'postulante@prueba.pe');
+  assert.equal(linkedUser.googleSub, 'sub_1234567890');
 
   console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Caché) verificado');
 } finally {

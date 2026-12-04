@@ -233,6 +233,10 @@ export function createSessionController({ onRefreshTabState }) {
       chrome.tabs.create({ url: `${state.apiBase}${WEB_ROUTES.login}?${WEB_ROUTES.extAuthQuery}` });
     });
 
+    els.spGoogleBtn?.addEventListener('click', () => {
+      chrome.tabs.create({ url: `${state.apiBase}${ENDPOINTS.googleStart}?${WEB_ROUTES.extAuthQuery}` });
+    });
+
     els.openWebBtn.addEventListener('click', () => {
       const target = state.token
         ? `${state.apiBase}${WEB_ROUTES.account}#ext_token=${encodeURIComponent(state.token)}`

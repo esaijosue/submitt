@@ -26,6 +26,7 @@ export const els = {
   spTabLogin: document.getElementById('spTabLogin'),
   spAuthTitle: document.getElementById('spAuthTitle'),
   registerBtn: document.getElementById('registerBtn'),
+  spGoogleBtn: document.getElementById('spGoogleBtn'),
   webSyncBtn: document.getElementById('webSyncBtn'),
   authError: document.getElementById('authError'),
 
