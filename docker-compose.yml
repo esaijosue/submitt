@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: submitt
+      POSTGRES_USER: submitt
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-submitt_change_me}
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U submitt -d submitt"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - ./server/.env
+    environment:
+      PORT: 6200
+      NODE_ENV: production
+      TRUST_PROXY: 1
+      SUBMITT_DATA_DIR: /app/server/data
+    ports:
+      - "127.0.0.1:6200:6200"
+    volumes:
+      - ./data:/app/server/data
+    depends_on:
+      db:
+        condition: service_healthy
