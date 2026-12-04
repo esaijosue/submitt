@@ -163,8 +163,8 @@
             <span id="cvBannerSpinner" class="spinner hidden"></span>
           </div>
           <div>
-            <div class="cv-file-name" id="cvFileNameLabel">Curriculum Vitae (PDF)</div>
-            <div class="small muted" id="cvUpdatedLabel">Solo formato PDF · Máx. 5 MB</div>
+            <div class="cv-file-name" id="cvFileNameLabel">Currículum (PDF)</div>
+            <div class="small muted" id="cvUpdatedLabel">Máx. 5 MB</div>
           </div>
         </div>
         <div class="row gap-sm">
@@ -214,17 +214,17 @@
 
         <div class="grid-2">
           <label class="field">
-            <span>Palabras obligatorias en ofertas (opcional)</span>
+            <span>Palabras obligatorias</span>
             <input type="text" id="profRequired" placeholder="analista, remoto, ventas" />
           </label>
           <label class="field">
-            <span>Excluir ofertas con estas palabras</span>
+            <span>Palabras a excluir</span>
             <input type="text" id="profExcluded" placeholder="prácticas, trainee, ad honorem" />
           </label>
         </div>
 
         <label class="field">
-          <span>Afinidad mínima para lote y piloto automática (%)</span>
+          <span>Afinidad mínima (%)</span>
           <input type="number" id="profMinMatch" min="0" max="100" placeholder="55" />
         </label>
 
@@ -282,25 +282,25 @@
 
         <form id="cardCheckoutForm" class="stack hidden">
           <div class="field">
-            <span>Número de tarjeta</span>
+            <span>Tarjeta</span>
             <div id="mpCardNumber" class="mp-field-box"></div>
           </div>
 
           <div class="grid-2">
             <div class="field">
-              <span>Vencimiento (MM/AA)</span>
+              <span>Vencimiento</span>
               <div id="mpExpirationDate" class="mp-field-box"></div>
             </div>
             <div class="field">
-              <span>Código de seguridad (CVV)</span>
+              <span>CVV</span>
               <div id="mpSecurityCode" class="mp-field-box"></div>
             </div>
           </div>
 
           <div class="grid-2">
             <label class="field">
-              <span>Titular de la tarjeta</span>
-              <input type="text" id="mpCardholderName" placeholder="Nombre como figura en la tarjeta" required />
+              <span>Titular</span>
+              <input type="text" id="mpCardholderName" placeholder="Nombre completo" required />
             </label>
             <label class="field">
               <span>Correo</span>
@@ -310,18 +310,18 @@
 
           <div class="grid-2">
             <label class="field">
-              <span>Tipo de documento</span>
+              <span>Documento</span>
               <select id="mpIdentificationType"></select>
             </label>
             <label class="field">
-              <span>Número de documento</span>
+              <span>Número</span>
               <input type="text" id="mpIdentificationNumber" inputmode="numeric" placeholder="12345678" required />
             </label>
           </div>
 
           <div class="grid-2">
             <label class="field">
-              <span>Banco emisor</span>
+              <span>Banco</span>
               <select id="mpIssuer"></select>
             </label>
             <label class="field">
