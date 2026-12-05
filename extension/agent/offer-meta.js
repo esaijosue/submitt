@@ -107,9 +107,14 @@ export function extractSelectedOfferMeta() {
     }
   }
 
+  const hasBumeranPostularCta = /\/empleos\/[^/?#]+/i.test(pathname)
+    && Array.from(document.querySelectorAll('button, a[role="button"]'))
+      .some((el) => isNodeRendered(el) && /^postular(?:me| ahora)?$/i.test(cleanText(el.textContent || '')));
+
   const isOfferUrl = isOfferHash
-    || /\/(ofertas?-de-trabajo|oferta-de-trabajo|empleos\/[a-z0-9-]+\d)/i.test(`${pathname}${window.location.search}`)
-    || Boolean(detailRoot && cleanText(detailRoot.innerText || '').length > 60);
+    || /\/(ofertas?-de-trabajo|oferta-de-trabajo|empleos\/[^/?#]+-\d+)/i.test(`${pathname}${window.location.search}`)
+    || Boolean(detailRoot && cleanText(detailRoot.innerText || '').length > 60)
+    || hasBumeranPostularCta;
 
   if (!heading || !isOfferUrl) {
     return {
@@ -122,10 +127,12 @@ export function extractSelectedOfferMeta() {
     };
   }
 
+  const effectiveDetailRoot = detailRoot || (!isOfferHash ? (document.querySelector('main') || document.body) : null);
+
   let company = '';
   const companySelectors = 'a[href*="/empresas/"], a[href*="empresa"], a[data-company], [class*="company"] a, [class*="company"], p.fs16 a, .fc_base a';
   const companyCandidates = [
-    ...(detailRoot ? [detailRoot.querySelector(companySelectors)] : []),
+    ...(effectiveDetailRoot ? [effectiveDetailRoot.querySelector(companySelectors)] : []),
     ...(activeCard ? [activeCard.querySelector(companySelectors)] : [])
   ].filter(Boolean);
   for (const el of companyCandidates) {
@@ -143,7 +150,7 @@ export function extractSelectedOfferMeta() {
     || /^s\/\./i.test(txt)
   );
   const locCandidates = [
-    ...(detailRoot?.querySelectorAll?.('[class*="location"], [data-location], p.fs13, span.fs13, p:not(:has(a))') || []),
+    ...(effectiveDetailRoot?.querySelectorAll?.('[class*="location"], [data-location], p.fs13, span.fs13, p:not(:has(a))') || []),
     ...(activeCard?.querySelectorAll?.('[class*="location"], p.fs13, span.fs13') || [])
   ];
   for (const locEl of locCandidates) {
@@ -154,8 +161,8 @@ export function extractSelectedOfferMeta() {
     }
   }
 
-  const rawDetailText = cleanText(detailRoot?.innerText || '').split(/ofertas similares/i)[0] || '';
-  const topDetailText = rawDetailText.slice(0, 650);
+  const rawDetailText = cleanText(effectiveDetailRoot?.innerText || '').split(/ofertas similares/i)[0] || '';
+  const topDetailText = rawDetailText.slice(0, 650).replace(/S\/\.?\s*\d[\d.,]*\s*Es un aproximado a tu sueldo neto/gi, '');
   const salaryRe = /(?:S\/\.?|US?\$|\$|MXN|COP|CLP|ARS|PEN)\s*\d[\d.,]*(?:\s*-\s*(?:S\/\.?|US?\$|\$|MXN|COP|CLP|ARS|PEN)?\s*\d[\d.,]*)?/i;
   const salaryMatch = topDetailText.match(salaryRe)
     || cleanText(activeCard?.innerText || '').match(salaryRe);
@@ -166,7 +173,7 @@ export function extractSelectedOfferMeta() {
 
   const alreadyApplied = Boolean(
     visibleAppliedBadge
-    || /(¡?\s*te postulaste correctamente|ya te has postulado|ya postulaste a esta)/i.test(rawDetailText)
+    || /(¡?\s*te postulaste correctamente|ya te has postulado|ya te postulaste|ya postulaste a esta|¡?\s*postulaci[oó]n exitosa)/i.test(rawDetailText.slice(0, 2500))
   );
 
   return {

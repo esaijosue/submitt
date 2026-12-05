@@ -1430,6 +1430,89 @@ try {
   setEmailTransportOverride(null);
   console.log('✓ Módulo completo de Email Marketing (Ciclo de Vida, Broadcast, Tracking, Bajas, Rebotes, Cron, Transaccionales) verificado');
 
+  // Regresión Bumeran: URL standalone con puntos en el slug de empresa (ej. s.a.c.) y sin .box_detail
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+  try {
+    const { extractSelectedOfferMeta } = await import('../extension/agent/offer-meta.js');
+
+    const makeEl = (text, extra = {}) => ({
+      textContent: text,
+      innerText: extra.innerText ?? text,
+      offsetParent: extra.offsetParent === undefined ? {} : extra.offsetParent,
+      matches: () => false,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      ...extra
+    });
+
+    const bumeranOfferTitle = makeEl('SUPERVISOR HSE - SECTOR GAS');
+    const bumeranCompany = makeEl('INTERNATIONAL TESTING INSPECTION & CERTIFICATION PERU S.A.C. - ITIC PERU S.A.C.');
+    const bumeranLoc = makeEl('Puno, Puno, Peru');
+    const bumeranPostularBtn = makeEl('Postularme');
+    const bumeranMain = makeEl(
+      'SUPERVISOR HSE - SECTOR GAS INTERNATIONAL TESTING INSPECTION & CERTIFICATION PERU S.A.C. Puno, Puno, Peru Descripción del puesto ITIC Perú S/.3,791.5 Es un aproximado a tu sueldo neto',
+      {
+        querySelector: (sel) => {
+          if (sel.includes('empresa') || sel.includes('company')) return bumeranCompany;
+          return null;
+        },
+        querySelectorAll: (sel) => {
+          if (sel.includes('location')) return [bumeranLoc];
+          return [];
+        }
+      }
+    );
+
+    globalThis.window = {
+      location: {
+        href: 'https://www.bumeran.com.pe/empleos/supervisor-hse-sector-gas-international-testing-inspection-amp-certification-peru-s.a.c.-itic-peru-s.a.c.-1118518527.html',
+        pathname: '/empleos/supervisor-hse-sector-gas-international-testing-inspection-amp-certification-peru-s.a.c.-itic-peru-s.a.c.-1118518527.html',
+        search: '',
+        hash: ''
+      }
+    };
+    globalThis.document = {
+      title: 'SUPERVISOR HSE - SECTOR GAS - Bumeran',
+      body: bumeranMain,
+      querySelector: (sel) => {
+        if (sel === 'h1' || sel === 'main h1') return bumeranOfferTitle;
+        if (sel === 'main') return bumeranMain;
+        return null;
+      },
+      querySelectorAll: (sel) => {
+        if (sel.includes('button')) return [bumeranPostularBtn];
+        return [];
+      }
+    };
+
+    const bumeranMeta = extractSelectedOfferMeta();
+    assert.equal(bumeranMeta.pageKind, 'job_offer', 'Debe detectar oferta standalone Bumeran aunque la empresa tenga puntos (s.a.c.) en el slug');
+    assert.equal(bumeranMeta.heading, 'SUPERVISOR HSE - SECTOR GAS');
+    assert.ok(bumeranMeta.company.includes('INTERNATIONAL TESTING INSPECTION'));
+    assert.equal(bumeranMeta.salary, '', 'No debe confundir el aproximado de sueldo neto de Bumeran con sueldo ofrecido');
+    assert.equal(bumeranMeta.alreadyApplied, false);
+    assert.ok(bumeranMeta.jobSummary.includes('SUPERVISOR HSE - SECTOR GAS'));
+
+    // En página de búsqueda de Bumeran (/empleos-busqueda-*.html) sin oferta seleccionada sigue siendo portal_browse
+    globalThis.window.location = {
+      href: 'https://www.bumeran.com.pe/empleos-busqueda-hse.html',
+      pathname: '/empleos-busqueda-hse.html',
+      search: '',
+      hash: ''
+    };
+    globalThis.document.querySelector = (sel) => (sel === 'h1' ? makeEl('42 empleos para la búsqueda "hse"') : null);
+    globalThis.document.querySelectorAll = () => [];
+    const bumeranSearchMeta = extractSelectedOfferMeta();
+    assert.equal(bumeranSearchMeta.pageKind, 'portal_browse');
+    console.log('✓ Detección de ofertas Bumeran con puntos en slug y sin detailRoot verificada');
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+    if (prevDocument === undefined) delete globalThis.document;
+    else globalThis.document = prevDocument;
+  }
+
   console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Caché) verificado');
 } finally {
   server.close();
