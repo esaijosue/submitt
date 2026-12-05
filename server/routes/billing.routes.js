@@ -4,6 +4,7 @@ import { AppError, httpError } from '../http/errors.js';
 import { readJsonBody, sendJson } from '../http/response.js';
 import { newId } from '../auth/password.js';
 import { getAuthUser, sanitizeUser, timingSafeEqualHex } from '../auth/jwt.js';
+import { sendTransactionalEmail } from '../marketing/engine.js';
 
 export function verifyMercadoPagoSignature(req, paymentId, config) {
   const secret = config.mercadopago.webhookSecret;
@@ -196,7 +197,17 @@ export async function handleBillingRoutes({ req, res, pathname, repo, config, re
     if (mpData.status === 'approved') {
       const approved = await repo.reviewPayment(paymentId, 'approve', { referenceCode: mpPayId });
       const resolvedPayment = approved.payment || (await repo.findPaymentById(paymentId)) || payment;
-      const resolvedUser = sanitizeUser(approved.user || (await repo.findUserById(user.id)));
+      const rawUser = approved.user || (await repo.findUserById(user.id));
+      const resolvedUser = sanitizeUser(rawUser);
+      if (rawUser) {
+        void sendTransactionalEmail({
+          repo,
+          config,
+          kind: 'payment_approved',
+          user: rawUser,
+          amountLabel: `${resolvedPayment.currency || 'PEN'} ${Number(resolvedPayment.amount || 0).toFixed(2)}`
+        });
+      }
       realtime?.emitSync(user.id, 'billing');
       sendJson(req, res, 200, {
         payment: resolvedPayment,
@@ -266,6 +277,15 @@ export async function handleBillingRoutes({ req, res, pathname, repo, config, re
           ) {
             const reviewed = await repo.reviewPayment(mpPay.external_reference, 'approve', { referenceCode: mpRef });
             if (reviewed.payment) {
+              if (reviewed.user) {
+                void sendTransactionalEmail({
+                  repo,
+                  config,
+                  kind: 'payment_approved',
+                  user: reviewed.user,
+                  amountLabel: `${reviewed.payment.currency || 'PEN'} ${Number(reviewed.payment.amount || 0).toFixed(2)}`
+                });
+              }
               realtime?.emitSync(reviewed.user?.id || stored.userId, 'billing');
             }
           } else if ((mpPay.status === 'rejected' || mpPay.status === 'cancelled') && stored.status === 'pending') {

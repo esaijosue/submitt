@@ -43,10 +43,15 @@ CREATE TABLE IF NOT EXISTS users (
 ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS canonical_email TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS credits_expires_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS marketing_opt_in BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS marketing_unsubscribed_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS marketing_bounced BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS unsubscribe_token TEXT NOT NULL DEFAULT '';
 UPDATE users SET credits_expires_at = created_at + INTERVAL '30 days' WHERE role <> 'admin' AND credits_expires_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub <> '';
 CREATE INDEX IF NOT EXISTS idx_users_canonical_email ON users(canonical_email) WHERE canonical_email <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_unsubscribe_token ON users(unsubscribe_token) WHERE unsubscribe_token <> '';
 
 CREATE TABLE IF NOT EXISTS candidate_profiles (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -133,3 +138,56 @@ CREATE TABLE IF NOT EXISTS credit_reservations (
 CREATE INDEX IF NOT EXISTS idx_credit_reservations_user ON credit_reservations(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_credit_reservations_created ON credit_reservations(created_at);
 CREATE INDEX IF NOT EXISTS idx_credit_reservations_user_date ON credit_reservations(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS marketing_config (
+  id TEXT PRIMARY KEY,
+  automation_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  welcome_email_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  payment_email_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  tracking_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  cooldown_hours INT NOT NULL DEFAULT 72,
+  daily_send_cap INT NOT NULL DEFAULT 100,
+  sender_name TEXT NOT NULL DEFAULT 'Josué de Submitt',
+  reply_to_email TEXT NOT NULL DEFAULT 'hola@submittcv.com',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS email_campaigns (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL DEFAULT 'broadcast',
+  name TEXT NOT NULL DEFAULT '',
+  subject TEXT NOT NULL DEFAULT '',
+  segment_filter JSONB NOT NULL DEFAULT '{}'::jsonb,
+  total_recipients INT NOT NULL DEFAULT 0,
+  sent_count INT NOT NULL DEFAULT 0,
+  failed_count INT NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_email_campaigns_created ON email_campaigns(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS email_campaign_logs (
+  id TEXT PRIMARY KEY,
+  campaign_id TEXT NOT NULL DEFAULT '',
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  recipient_email TEXT NOT NULL,
+  lifecycle_state TEXT NOT NULL,
+  sequence_step INT NOT NULL DEFAULT 0,
+  template_key TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'SENT',
+  provider TEXT NOT NULL DEFAULT '',
+  message_id TEXT NOT NULL DEFAULT '',
+  error_message TEXT NOT NULL DEFAULT '',
+  open_count INT NOT NULL DEFAULT 0,
+  click_count INT NOT NULL DEFAULT 0,
+  opened_at TIMESTAMPTZ,
+  clicked_at TIMESTAMPTZ,
+  sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_email_logs_sent_at ON email_campaign_logs(sent_at DESC);
+CREATE INDEX IF NOT EXISTS idx_email_logs_recipient ON email_campaign_logs(LOWER(recipient_email));
+CREATE INDEX IF NOT EXISTS idx_email_logs_user_state ON email_campaign_logs(user_id, lifecycle_state);
+CREATE INDEX IF NOT EXISTS idx_email_logs_campaign ON email_campaign_logs(campaign_id) WHERE campaign_id <> '';

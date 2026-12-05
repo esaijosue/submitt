@@ -131,6 +131,8 @@ function hydrateProfileForm(me) {
   if (matchEl) matchEl.value = prefs.minMatchScore ?? 55;
   const reqSalEl = document.getElementById('profRequireSalary');
   if (reqSalEl) reqSalEl.checked = Boolean(prefs.requirePublishedSalary);
+  const mktOptInEl = document.getElementById('profMarketingOptIn');
+  if (mktOptInEl) mktOptInEl.checked = me.user.marketingOptIn !== false;
 
   if (me.profile) {
     document.getElementById('cvFileNameLabel').textContent = me.cvFileName || WEB_COPY.cv.loadedTitle;
@@ -326,6 +328,28 @@ export function initAccountPage() {
   });
 
   const saveProfileBtn = document.getElementById('saveProfileBtn');
+  const mktOptInToggle = document.getElementById('profMarketingOptIn');
+  if (mktOptInToggle) {
+    mktOptInToggle.addEventListener('change', async () => {
+      const msg = document.getElementById('profileMsg');
+      const nextVal = Boolean(mktOptInToggle.checked);
+      mktOptInToggle.disabled = true;
+      try {
+        await apiFetch(ENDPOINTS.profileMarketing, {
+          method: 'PATCH',
+          body: JSON.stringify({ marketingOptIn: nextVal })
+        });
+        if (lastAccountData?.user) lastAccountData.user.marketingOptIn = nextVal;
+        setNotice(msg, WEB_COPY.account.marketingSaved, 'ok');
+      } catch (err) {
+        mktOptInToggle.checked = !nextVal;
+        setNotice(msg, err.message || WEB_COPY.common.unexpectedError, 'err');
+      } finally {
+        mktOptInToggle.disabled = false;
+      }
+    });
+  }
+
   saveProfileBtn.addEventListener('click', () => {
     const msg = document.getElementById('profileMsg');
     withButtonBusy(saveProfileBtn, async () => {

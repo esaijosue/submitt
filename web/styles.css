@@ -1329,3 +1329,210 @@ tr:last-child td {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- EMAIL MARKETING CRM ---- */
+.mkt-subtabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--subtle);
+  margin-bottom: 18px;
+}
+
+.mkt-subtab-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 7px 14px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s;
+}
+
+.mkt-subtab-btn.active {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.mkt-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.mkt-funnel-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mkt-funnel-card {
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px 14px;
+  cursor: pointer;
+  color: var(--text);
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
+}
+
+.mkt-funnel-card:hover {
+  border-color: var(--border-strong);
+}
+
+.mkt-funnel-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.mkt-funnel-num {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mkt-split {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.mkt-step-btn {
+  width: 100%;
+  text-align: left;
+  padding: 11px 13px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.mkt-step-btn:hover {
+  border-color: var(--border-strong);
+}
+
+.mkt-step-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.mkt-preview-frame-wrap {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #F5F5F5;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+
+.mkt-preview-iframe {
+  width: 100%;
+  height: 460px;
+  border: 0;
+  display: block;
+  background: #F5F5F5;
+  transition: width 0.18s ease;
+}
+
+.mkt-preview-iframe.mobile {
+  width: 375px;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+.mkt-recipient-list {
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.mkt-recipient-row {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.mkt-recipient-row:last-child {
+  border-bottom: none;
+}
+
+.mkt-recipient-row:hover {
+  background: var(--bg);
+}
+
+.mkt-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  background: rgba(15, 15, 18, 0.58);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.mkt-modal-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 20px 22px;
+  box-shadow: var(--shadow-md);
+}
+
+.pill-err {
+  background: var(--err-soft);
+  color: var(--err);
+}
+
+@media (max-width: 960px) {
+  .mkt-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mkt-funnel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mkt-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .mkt-kpis,
+  .mkt-funnel-grid {
+    grid-template-columns: 1fr;
+  }
+}

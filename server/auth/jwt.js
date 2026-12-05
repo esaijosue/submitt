@@ -42,6 +42,8 @@ export function sanitizeUser(user) {
     creditsBalance: user.creditsBalance,
     dailyLimit: user.dailyLimit,
     creditsExpiresAt: user.creditsExpiresAt || null,
+    marketingOptIn: user.marketingOptIn !== false,
+    marketingBounced: Boolean(user.marketingBounced),
     status: user.status,
     createdAt: user.createdAt
   };

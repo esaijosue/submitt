@@ -96,6 +96,20 @@ export const MESSAGES = {
     invalidSelectorsPayload: 'Los selectores deben enviarse como un objeto JSON válido.',
     portalNotFound: 'Portal no encontrado.'
   },
+  marketing: {
+    invalidState: 'Estado de ciclo de vida inválido.',
+    invalidStep: 'Paso de secuencia inválido.',
+    invalidMode: 'Modo de operación inválido.',
+    invalidEmail: 'Ingresa un correo electrónico válido.',
+    missingFields: 'Completa los campos obligatorios antes de continuar.',
+    noRecipients: 'Selecciona al menos un destinatario válido.',
+    invalidRecipients: 'Formato de destinatarios inválido.',
+    transportNotConfigured: 'Configura SMTP (SMTP_HOST, SMTP_USER, SMTP_PASS) o RESEND_API_KEY en el servidor.',
+    tokenNotFound: 'Enlace de suscripción inválido o expirado.',
+    invalidTrackingToken: 'Token de seguimiento inválido.',
+    invalidConfig: 'Parámetros de configuración de marketing inválidos.',
+    cronUnauthorized: 'No autorizado para ejecutar el cron de marketing.'
+  },
   llm: {
     heuristicDisabledProd: 'local_heuristic está deshabilitado en producción. Configura openrouter, gemini, anthropic u openai.',
     missingApiKey: (provider) => `Falta la clave API para ${provider} en el servidor.`,

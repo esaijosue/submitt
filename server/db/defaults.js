@@ -164,6 +164,24 @@ export function defaultSettings(config) {
   };
 }
 
+export function defaultMarketingConfig(config) {
+  const rawFromMkt = String(config?.email?.fromMarketing || '').trim();
+  const matchName = rawFromMkt.match(/^"?([^"<]+?)"?\s*<[^>]+>$/);
+  const defaultSender = matchName?.[1]?.trim() || 'Submitt';
+  return {
+    id: 'default',
+    automationEnabled: false,
+    welcomeEmailEnabled: true,
+    paymentEmailEnabled: true,
+    trackingEnabled: true,
+    cooldownHours: 72,
+    dailySendCap: 100,
+    senderName: defaultSender,
+    replyToEmail: config?.email?.replyTo || 'hola@submittcv.com',
+    updatedAt: new Date().toISOString()
+  };
+}
+
 export function computeMetricsSummary(usageStats, paymentRevenuePen, totalUsers, usdToPen) {
   const totalCostUsd = Number(usageStats.totalCostUsd || 0);
   return {

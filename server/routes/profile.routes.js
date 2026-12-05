@@ -314,5 +314,23 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
     return true;
   }
 
+  if (req.method === 'PATCH' && pathname === '/api/profile/marketing') {
+    const user = await getAuthUser(req, repo, config.jwtSecret);
+    if (!user) throw httpError.unauthorized();
+
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    if (typeof body.marketingOptIn !== 'boolean') {
+      throw httpError.badRequest(MESSAGES.marketing.missingFields);
+    }
+
+    const updated = await repo.setUserMarketingOptIn(user.id, body.marketingOptIn);
+    realtime?.emitSync(user.id, 'profile');
+    sendJson(req, res, 200, {
+      ok: true,
+      marketingOptIn: updated ? updated.marketingOptIn !== false : body.marketingOptIn
+    }, config);
+    return true;
+  }
+
   return false;
 }

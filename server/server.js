@@ -20,6 +20,8 @@ import { handleApplyRoutes } from './routes/apply.routes.js';
 import { handleBillingRoutes } from './routes/billing.routes.js';
 import { handlePortalsRoutes } from './routes/portals.routes.js';
 import { handleAdminRoutes } from './routes/admin.routes.js';
+import { handleMarketingRoutes } from './routes/marketing.routes.js';
+import { startMarketingScheduler } from './marketing/scheduler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATIC_MOUNTS = [
@@ -107,6 +109,7 @@ export async function createAppServer() {
         handleApplyRoutes,
         handleBillingRoutes,
         handlePortalsRoutes,
+        handleMarketingRoutes,
         handleAdminRoutes
       ];
 
@@ -120,9 +123,13 @@ export async function createAppServer() {
     }
   });
 
+  const marketingScheduler = startMarketingScheduler({ repo, config });
   server.repo = repo;
   server.realtime = realtime;
-  server.on('close', () => realtime.closeAll());
+  server.on('close', () => {
+    marketingScheduler.stop();
+    realtime.closeAll();
+  });
   return server;
 }
 

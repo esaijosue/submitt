@@ -13,6 +13,7 @@ import {
   MAX_TELEMETRY_ALERTS,
   computeCycleExpiryIso,
   computeMetricsSummary,
+  defaultMarketingConfig,
   defaultPlans,
   defaultPortalConfigs,
   defaultSettings,
@@ -37,12 +38,17 @@ export async function createLocalJsonRepo(config) {
         planId: BOOTSTRAP_ADMIN_LIMITS.planId,
         creditsBalance: BOOTSTRAP_ADMIN_LIMITS.creditsBalance,
         dailyLimit: BOOTSTRAP_ADMIN_LIMITS.dailyLimit,
+        marketingOptIn: true,
+        marketingUnsubscribedAt: null,
+        marketingBounced: false,
+        unsubscribeToken: crypto.randomBytes(20).toString('hex'),
         status: 'active',
         createdAt: now
       });
     }
     return {
       settings: defaultSettings(config),
+      marketingConfig: defaultMarketingConfig(config),
       plans: defaultPlans(),
       portalConfigs: defaultPortalConfigs(now),
       users,
@@ -52,7 +58,9 @@ export async function createLocalJsonRepo(config) {
       telemetryAlerts: [],
       prepareCache: {},
       jobSpecCache: {},
-      creditReservations: {}
+      creditReservations: {},
+      emailCampaigns: [],
+      emailCampaignLogs: []
     };
   }
 
@@ -177,6 +185,10 @@ export async function createLocalJsonRepo(config) {
         creditsBalance: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
         dailyLimit: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
         creditsExpiresAt: isFirstUser ? null : computeCycleExpiryIso(),
+        marketingOptIn: true,
+        marketingUnsubscribedAt: null,
+        marketingBounced: false,
+        unsubscribeToken: crypto.randomBytes(20).toString('hex'),
         status: 'active',
         createdAt: new Date().toISOString()
       };
@@ -221,12 +233,18 @@ export async function createLocalJsonRepo(config) {
         creditsBalance: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
         dailyLimit: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
         creditsExpiresAt: isFirstUser ? null : computeCycleExpiryIso(),
+        marketingOptIn: true,
+        marketingUnsubscribedAt: null,
+        marketingBounced: false,
+        unsubscribeToken: crypto.randomBytes(20).toString('hex'),
         status: 'active',
         createdAt: new Date().toISOString()
       };
       s.users.push(user);
       await persist();
-      return user;
+      const out = { ...user };
+      Object.defineProperty(out, '_isNewUser', { value: true, enumerable: false });
+      return out;
     },
     async deductOneCredit(userId) {
       const s = await load();
@@ -485,6 +503,256 @@ export async function createLocalJsonRepo(config) {
         portalConfigs: s.portalConfigs,
         telemetryAlerts: s.telemetryAlerts
       };
+    },
+    async getMarketingConfig() {
+      const s = await load();
+      if (!s.marketingConfig) {
+        s.marketingConfig = defaultMarketingConfig(config);
+        await persist();
+      }
+      return { ...s.marketingConfig };
+    },
+    async updateMarketingConfig(patch) {
+      const s = await load();
+      const cur = s.marketingConfig || defaultMarketingConfig(config);
+      s.marketingConfig = {
+        ...cur,
+        automationEnabled: typeof patch.automationEnabled === 'boolean' ? patch.automationEnabled : cur.automationEnabled,
+        welcomeEmailEnabled: typeof patch.welcomeEmailEnabled === 'boolean' ? patch.welcomeEmailEnabled : cur.welcomeEmailEnabled,
+        paymentEmailEnabled: typeof patch.paymentEmailEnabled === 'boolean' ? patch.paymentEmailEnabled : cur.paymentEmailEnabled,
+        trackingEnabled: typeof patch.trackingEnabled === 'boolean' ? patch.trackingEnabled : cur.trackingEnabled,
+        cooldownHours: Number.isFinite(Number(patch.cooldownHours)) ? Math.max(12, Math.min(336, Math.trunc(Number(patch.cooldownHours)))) : cur.cooldownHours,
+        dailySendCap: Number.isFinite(Number(patch.dailySendCap)) ? Math.max(1, Math.min(5000, Math.trunc(Number(patch.dailySendCap)))) : cur.dailySendCap,
+        senderName: typeof patch.senderName === 'string' && patch.senderName.trim() ? patch.senderName.trim().slice(0, 80) : cur.senderName,
+        replyToEmail: typeof patch.replyToEmail === 'string' ? patch.replyToEmail.trim().slice(0, 140) : cur.replyToEmail,
+        updatedAt: new Date().toISOString()
+      };
+      await persist();
+      return { ...s.marketingConfig };
+    },
+    async ensureUserUnsubscribeToken(userId) {
+      const s = await load();
+      const u = s.users.find((x) => x.id === userId);
+      if (!u) return '';
+      if (!u.unsubscribeToken) {
+        u.unsubscribeToken = crypto.randomBytes(20).toString('hex');
+        await persist();
+      }
+      return u.unsubscribeToken;
+    },
+    async findUserByUnsubscribeToken(token) {
+      if (!token) return null;
+      const u = (await load()).users.find((x) => x.unsubscribeToken === token);
+      if (!u) return null;
+      return {
+        id: u.id,
+        email: u.email,
+        fullName: u.fullName || '',
+        marketingOptIn: u.marketingOptIn !== false,
+        marketingBounced: Boolean(u.marketingBounced)
+      };
+    },
+    async setUserMarketingOptIn(userId, optIn) {
+      const s = await load();
+      const u = s.users.find((x) => x.id === userId);
+      if (!u) return null;
+      u.marketingOptIn = Boolean(optIn);
+      u.marketingUnsubscribedAt = optIn ? null : new Date().toISOString();
+      await persist();
+      return { ...u };
+    },
+    async setUserUnsubscribeByToken(token, optIn) {
+      if (!token) return { found: false, email: null, subscribed: false };
+      const s = await load();
+      const u = s.users.find((x) => x.unsubscribeToken === token);
+      if (!u) return { found: false, email: null, subscribed: false };
+      u.marketingOptIn = Boolean(optIn);
+      u.marketingUnsubscribedAt = optIn ? null : new Date().toISOString();
+      await persist();
+      return { found: true, email: u.email, subscribed: u.marketingOptIn !== false };
+    },
+    async markEmailBounced(email) {
+      const clean = String(email || '').trim().toLowerCase();
+      if (!clean) return;
+      const s = await load();
+      let changed = false;
+      for (const u of s.users) {
+        if (String(u.email || '').toLowerCase() === clean) {
+          u.marketingBounced = true;
+          changed = true;
+        }
+      }
+      if (changed) await persist();
+    },
+    async listUsersForMarketing() {
+      const s = await load();
+      return s.users
+        .filter((u) => u.status === 'active')
+        .map((u) => {
+          const userApps = s.applications.filter((a) => a.userId === u.id && a.status !== 'skipped');
+          const lastApp = userApps.reduce((max, a) => {
+            const t = a.appliedAt || '';
+            return t > max ? t : max;
+          }, '');
+          const paidPays = s.payments.filter((p) => p.userId === u.id && p.status === 'approved');
+          const lastPaid = paidPays.reduce((max, p) => {
+            const t = p.createdAt || '';
+            return t > max ? t : max;
+          }, '');
+          return {
+            id: u.id,
+            email: u.email,
+            fullName: u.fullName || '',
+            role: u.role,
+            planId: u.planId,
+            creditsBalance: Number(u.creditsBalance || 0),
+            dailyLimit: Number(u.dailyLimit || 0),
+            status: u.status,
+            creditsExpiresAt: u.creditsExpiresAt || null,
+            createdAt: u.createdAt,
+            marketingOptIn: u.marketingOptIn !== false,
+            marketingUnsubscribedAt: u.marketingUnsubscribedAt || null,
+            marketingBounced: Boolean(u.marketingBounced),
+            unsubscribeToken: u.unsubscribeToken || '',
+            hasCv: Boolean(s.profiles[u.id]),
+            applicationsCount: userApps.length,
+            lastApplicationAt: lastApp || null,
+            approvedPaymentsCount: paidPays.length,
+            lastApprovedPaymentAt: lastPaid || null
+          };
+        })
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    },
+    async listMarketingSentLogs() {
+      const logs = (await load()).emailCampaignLogs || [];
+      return logs
+        .filter((l) => l.status === 'SENT')
+        .map((l) => ({
+          id: l.id,
+          userId: l.userId,
+          recipientEmail: l.recipientEmail,
+          lifecycleState: l.lifecycleState,
+          sequenceStep: Number(l.sequenceStep || 0),
+          sentAt: l.sentAt
+        }));
+    },
+    async countMarketingSentLast24h(nowMs = Date.now()) {
+      const sinceMs = nowMs - 24 * 60 * 60 * 1000;
+      const logs = (await load()).emailCampaignLogs || [];
+      return logs.filter((l) => l.status === 'SENT' && Date.parse(l.sentAt) >= sinceMs).length;
+    },
+    async getMarketingEngagementStats(days = 30) {
+      const sinceMs = Date.now() - Math.max(1, days) * 24 * 60 * 60 * 1000;
+      const logs = ((await load()).emailCampaignLogs || []).filter((l) => Date.parse(l.sentAt) >= sinceMs);
+      return {
+        totalSent30d: logs.filter((l) => l.status === 'SENT').length,
+        totalFailed30d: logs.filter((l) => l.status === 'FAILED').length,
+        totalBounced30d: logs.filter((l) => l.status === 'BOUNCED').length,
+        totalOpened30d: logs.filter((l) => l.status === 'SENT' && Number(l.openCount || 0) > 0).length,
+        totalClicked30d: logs.filter((l) => l.status === 'SENT' && Number(l.clickCount || 0) > 0).length
+      };
+    },
+    async createEmailCampaign(c) {
+      const s = await load();
+      if (!Array.isArray(s.emailCampaigns)) s.emailCampaigns = [];
+      const row = {
+        id: c.id,
+        kind: c.kind || 'broadcast',
+        name: String(c.name || '').slice(0, 140),
+        subject: String(c.subject || '').slice(0, 240),
+        segmentFilter: c.segmentFilter || {},
+        totalRecipients: Number(c.totalRecipients || 0),
+        sentCount: Number(c.sentCount || 0),
+        failedCount: Number(c.failedCount || 0),
+        createdBy: String(c.createdBy || '').slice(0, 120),
+        createdAt: c.createdAt || new Date().toISOString()
+      };
+      s.emailCampaigns.unshift(row);
+      s.emailCampaigns = s.emailCampaigns.slice(0, 200);
+      await persist();
+      return row;
+    },
+    async updateEmailCampaignCounts(id, { sentCount, failedCount }) {
+      const s = await load();
+      const row = (s.emailCampaigns || []).find((c) => c.id === id);
+      if (!row) return null;
+      row.sentCount = Number(sentCount || 0);
+      row.failedCount = Number(failedCount || 0);
+      await persist();
+      return { ...row };
+    },
+    async listEmailCampaigns(limit = 30) {
+      const safeLimit = Math.max(1, Math.min(100, Number(limit) || 30));
+      return ((await load()).emailCampaigns || []).slice(0, safeLimit);
+    },
+    async createMarketingLog(log) {
+      const s = await load();
+      if (!Array.isArray(s.emailCampaignLogs)) s.emailCampaignLogs = [];
+      const row = {
+        id: log.id,
+        campaignId: log.campaignId || '',
+        userId: log.userId || null,
+        recipientEmail: log.recipientEmail,
+        lifecycleState: log.lifecycleState,
+        sequenceStep: Number(log.sequenceStep || 0),
+        templateKey: log.templateKey,
+        subject: String(log.subject || '').slice(0, 300),
+        status: log.status || 'SENT',
+        provider: String(log.provider || '').slice(0, 40),
+        messageId: String(log.messageId || '').slice(0, 200),
+        errorMessage: String(log.errorMessage || '').slice(0, 500),
+        openCount: 0,
+        clickCount: 0,
+        openedAt: null,
+        clickedAt: null,
+        sentAt: log.sentAt || new Date().toISOString()
+      };
+      s.emailCampaignLogs.unshift(row);
+      s.emailCampaignLogs = s.emailCampaignLogs.slice(0, 2000);
+      await persist();
+      return row;
+    },
+    async listMarketingLogs({ status = 'ALL', search = '', campaignId = '', limit = 100 } = {}) {
+      const safeLimit = Math.max(1, Math.min(300, Number(limit) || 100));
+      const logs = (await load()).emailCampaignLogs || [];
+      const q = String(search || '').trim().toLowerCase();
+      return logs
+        .filter((l) => {
+          if (status && status !== 'ALL') {
+            if (status === 'OPENED' && Number(l.openCount || 0) <= 0) return false;
+            else if (status === 'CLICKED' && Number(l.clickCount || 0) <= 0) return false;
+            else if (status !== 'OPENED' && status !== 'CLICKED' && l.status !== status) return false;
+          }
+          if (campaignId && l.campaignId !== campaignId) return false;
+          if (q) {
+            const hay = `${l.recipientEmail} ${l.subject} ${l.templateKey}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .slice(0, safeLimit);
+    },
+    async recordMarketingTrackingEvent(logId, kind) {
+      if (!logId) return null;
+      const s = await load();
+      const row = (s.emailCampaignLogs || []).find((l) => l.id === logId);
+      if (!row) return null;
+      const nowIso = new Date().toISOString();
+      if (kind === 'open') {
+        row.openCount = Number(row.openCount || 0) + 1;
+        if (!row.openedAt) row.openedAt = nowIso;
+        await persist();
+        return { id: row.id };
+      }
+      if (kind === 'click') {
+        row.clickCount = Number(row.clickCount || 0) + 1;
+        if (!row.clickedAt) row.clickedAt = nowIso;
+        if (!row.openCount) row.openCount = 1;
+        if (!row.openedAt) row.openedAt = nowIso;
+        await persist();
+        return { id: row.id };
+      }
+      return null;
     }
   };
 }

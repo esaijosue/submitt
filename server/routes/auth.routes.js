@@ -15,6 +15,7 @@ import {
 } from '../auth/google-oauth.js';
 import { buildDefaultPreferences } from '../db/defaults.js';
 import { hasUserCvPdf } from '../storage/cv-storage.js';
+import { sendTransactionalEmail } from '../marketing/engine.js';
 
 function redirectLocation(res, location, extraHeaders = {}) {
   res.writeHead(302, { Location: location, 'Cache-Control': 'no-store', ...extraHeaders });
@@ -120,6 +121,10 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
         return true;
       }
 
+      if (user._isNewUser) {
+        void sendTransactionalEmail({ repo, config, kind: 'welcome', user });
+      }
+
       const token = signToken({ userId: user.id, role: user.role }, config.jwtSecret, config.tokenTtlMs);
       redirectLocation(
         res,
@@ -173,6 +178,8 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
       passwordHash,
       freePlan
     });
+
+    void sendTransactionalEmail({ repo, config, kind: 'welcome', user });
 
     const token = signToken({ userId: user.id, role: user.role }, config.jwtSecret, config.tokenTtlMs);
     sendJson(req, res, 201, { token, user: sanitizeUser(user) }, config);

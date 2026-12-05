@@ -86,7 +86,120 @@ export const WEB_COPY = {
     noAlerts: 'Sin alertas recientes de selectores.',
     approve: 'Aprobar',
     reject: 'Rechazar',
-    portalUpdated: (portal) => `${portal} actualizado.`
+    portalUpdated: (portal) => `${portal} actualizado.`,
+    marketing: {
+      transportLabels: {
+        resend: 'Resend API activo',
+        smtp: 'SMTP configurado',
+        mock: 'Modo pruebas',
+        none: 'Sin configurar'
+      },
+      automationOn: 'Automatización activa',
+      automationPaused: 'Automatización en pausa',
+      configSaved: 'Reglas de email marketing guardadas.',
+      dryRunDone: (n) => `Simulación lista: ${n} destinatarios elegibles.`,
+      batchDone: (sent, failed) => `Lote completado: ${sent} enviados, ${failed} fallidos.`,
+      testSent: (email) => `Correo de prueba enviado a ${email}.`,
+      campaignSent: (sent, failed) => `Campaña enviada: ${sent} entregados, ${failed} fallidos.`,
+      noEligible: 'No hay destinatarios elegibles en este momento.',
+      noRecipientsSelected: 'Selecciona al menos un destinatario.',
+      noLogs: 'Todavía no hay envíos registrados.',
+      noCampaigns: 'Aún no hay campañas registradas.',
+      confirmBatchTitle: 'Confirmar envío de lote',
+      confirmBatchBody: (count, cooldownHours) =>
+        `Se enviará el siguiente correo de secuencia a ${count} usuarios elegibles (respetando enfriamiento de ${cooldownHours}h y enlace de baja en 1 clic).`,
+      confirmBroadcastTitle: 'Confirmar campaña manual',
+      confirmBroadcastBody: (subject, count) =>
+        `Se enviará "${subject}" a ${count} destinatarios seleccionados con saludo personalizado y baja en 1 clic.`,
+      presets: [
+        {
+          id: 'cv_activation',
+          label: 'Activar CV + Extensión',
+          subject: '{nombre}, sube tu CV en PDF y prueba tus 3 envíos gratis',
+          preheader: 'Empieza a postular en Computrabajo y Bumeran sin llenar formularios a mano.',
+          headline: 'Completa tu perfil en 20 segundos',
+          bodyText:
+            'Hola {nombre},\n\nVimos que ya creaste tu cuenta en Submitt y tienes tus **3 postulaciones gratuitas** listas para usar.\n\nPara empezar:\n- Sube tu CV en PDF en **Mi Cuenta → Perfil y CV**.\n- Fija tu pretensión salarial mínima en soles.\n- Abre una vacante en Computrabajo o Bumeran y lanza la extensión.',
+          highlightBox: 'Submitt nunca inventa datos: responde solo con lo que figura en tu CV real.',
+          ctaLabel: 'Subir mi CV ahora',
+          ctaPathOrUrl: '/cuenta?tab=profile',
+          psNote: '¿Dudas? Responde este correo y te ayudamos.'
+        },
+        {
+          id: 'salary_tips',
+          label: 'Tutorial Filtro + Piloto',
+          subject: '{nombre}, truco para no postular a avisos con sueldo bajo',
+          preheader: 'Configura tu mínimo salarial y palabras excluidas en 1 minuto.',
+          headline: 'Postula solo a vacantes que valen la pena',
+          bodyText:
+            'Hola {nombre},\n\n¿Sabías que puedes decirle a Submitt que omita automáticamente avisos que paguen menos de tu mínimo o incluyan palabras como prácticas o trainee?\n\nSolo configura tu **Pretensión salarial (S/)** y **Palabras a excluir** una vez en tu perfil y déjalo correr en modo por lote o piloto automático.',
+          highlightBox: 'Tip: activa "Omitir avisos sin salario publicado" para filtrar aún más rápido.',
+          ctaLabel: 'Ajustar mis filtros',
+          ctaPathOrUrl: '/cuenta?tab=profile',
+          psNote: 'Tus postulaciones quedan guardadas en Mi Cuenta con sus respuestas exactas.'
+        },
+        {
+          id: 'promo_upgrade',
+          label: 'Promoción Planes',
+          subject: '{nombre}, acelera tu búsqueda con 25 a 80 postulaciones al mes',
+          preheader: 'Activa Starter (S/ 15), Plus (S/ 25) o Pro (S/ 35) al instante con Yape o tarjeta.',
+          headline: 'Más entrevistas sin perder horas en formularios',
+          bodyText:
+            'Hola {nombre},\n\nSi estás en búsqueda activa esta semana, puedes pasar a un plan mensual con activación inmediata por Yape o tarjeta:\n- **Starter (S/ 15):** 25 envíos · máx. 10/día.\n- **Plus Recomendado (S/ 25):** 50 envíos · máx. 15/día.\n- **Pro (S/ 35):** 80 envíos · máx. 25/día.',
+          highlightBox: 'Sin contratos largos ni cargos sorpresa: eliges el mes que necesitas.',
+          ctaLabel: 'Ver planes en Mi Cuenta',
+          ctaPathOrUrl: '/cuenta?tab=billing',
+          psNote: 'Acreditación automática apenas confirmas el pago.'
+        },
+        {
+          id: 'product_news',
+          label: 'Novedad Submitt',
+          subject: 'Novedades en Submitt: mayor precisión en Computrabajo y Bumeran',
+          preheader: 'Mejoras en memoria de respuestas y soporte para preguntas filtro.',
+          headline: 'Novedades para postular aún más rápido',
+          bodyText:
+            'Hola {nombre},\n\nSeguimos afinando Submitt para que consigas más entrevistas con menos esfuerzo:\n- Mejor lectura de preguntas de experiencia acumulada.\n- Memoria automática de tus respuestas nuevas (licencia, disponibilidad, distrito).\n- Estabilidad mejorada en listas dinámicas de Computrabajo y Bumeran.',
+          highlightBox: 'Tu plan actual: {plan} · Saldo disponible: {creditos} envíos.',
+          ctaLabel: 'Ir a Mi Cuenta',
+          ctaPathOrUrl: '/cuenta',
+          psNote: 'Cuéntanos qué otro portal te gustaría que integremos respondiendo este correo.'
+        },
+        {
+          id: 'blank',
+          label: 'En blanco',
+          subject: '',
+          preheader: '',
+          headline: '',
+          bodyText: 'Hola {nombre},\n\nEscribe aquí tu mensaje...',
+          highlightBox: '',
+          ctaLabel: 'Ir a Submitt',
+          ctaPathOrUrl: '/cuenta',
+          psNote: ''
+        }
+      ],
+      quickRoutes: [
+        { label: 'Mi Cuenta', value: '/cuenta' },
+        { label: 'Perfil y CV', value: '/cuenta?tab=profile' },
+        { label: 'Créditos y Planes', value: '/cuenta?tab=billing' },
+        { label: 'Inicio', value: '/' },
+        { label: 'Precios', value: '/#precios' },
+        { label: 'Contacto', value: '/contacto' }
+      ]
+    }
+  },
+  account: {
+    marketingSaved: 'Preferencia de correos actualizada.'
+  },
+  unsubscribe: {
+    loading: 'Verificando enlace...',
+    invalidToken: 'Este enlace de suscripción no es válido o ya expiró.',
+    subscribedTitle: 'Tu suscripción está activa',
+    subscribedDesc: (email) => `El correo ${email} actualmente recibe consejos, avisos de ciclo y novedades de Submitt.`,
+    unsubscribedTitle: 'Te diste de baja correctamente',
+    unsubscribedDesc: (email) => `El correo ${email} no volverá a recibir correos promocionales ni de ciclo de vida de Submitt.`,
+    unsubBtn: 'Dejar de recibir correos de marketing',
+    resubBtn: 'Volver a suscribirme',
+    confirmDone: 'Preferencia actualizada correctamente.'
   },
   landing: {
     navAccount: 'Mi cuenta',

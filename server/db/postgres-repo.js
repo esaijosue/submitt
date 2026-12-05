@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,7 @@ import {
   MAX_TELEMETRY_ALERTS,
   computeCycleExpiryIso,
   computeMetricsSummary,
+  defaultMarketingConfig,
   defaultPlans,
   defaultPortalConfigs,
   defaultSettings,
@@ -36,7 +38,57 @@ const mapUser = (r) => r && ({
   dailyLimit: r.daily_limit,
   status: r.status,
   creditsExpiresAt: r.credits_expires_at instanceof Date ? r.credits_expires_at.toISOString() : (r.credits_expires_at || null),
+  marketingOptIn: r.marketing_opt_in !== false,
+  marketingUnsubscribedAt: r.marketing_unsubscribed_at instanceof Date ? r.marketing_unsubscribed_at.toISOString() : (r.marketing_unsubscribed_at || null),
+  marketingBounced: Boolean(r.marketing_bounced),
+  unsubscribeToken: r.unsubscribe_token || '',
   createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+});
+
+const mapMarketingConfig = (r) => r && ({
+  id: r.id,
+  automationEnabled: Boolean(r.automation_enabled),
+  welcomeEmailEnabled: r.welcome_email_enabled !== false,
+  paymentEmailEnabled: r.payment_email_enabled !== false,
+  trackingEnabled: r.tracking_enabled !== false,
+  cooldownHours: Number(r.cooldown_hours || 72),
+  dailySendCap: Number(r.daily_send_cap || 100),
+  senderName: r.sender_name || 'Josué de Submitt',
+  replyToEmail: r.reply_to_email || '',
+  updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : (r.updated_at || new Date().toISOString())
+});
+
+const mapEmailCampaign = (r) => r && ({
+  id: r.id,
+  kind: r.kind,
+  name: r.name,
+  subject: r.subject,
+  segmentFilter: r.segment_filter || {},
+  totalRecipients: Number(r.total_recipients || 0),
+  sentCount: Number(r.sent_count || 0),
+  failedCount: Number(r.failed_count || 0),
+  createdBy: r.created_by || '',
+  createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+});
+
+const mapMarketingLog = (r) => r && ({
+  id: r.id,
+  campaignId: r.campaign_id || '',
+  userId: r.user_id || null,
+  recipientEmail: r.recipient_email,
+  lifecycleState: r.lifecycle_state,
+  sequenceStep: Number(r.sequence_step || 0),
+  templateKey: r.template_key,
+  subject: r.subject,
+  status: r.status,
+  provider: r.provider || '',
+  messageId: r.message_id || '',
+  errorMessage: r.error_message || '',
+  openCount: Number(r.open_count || 0),
+  clickCount: Number(r.click_count || 0),
+  openedAt: r.opened_at instanceof Date ? r.opened_at.toISOString() : (r.opened_at || null),
+  clickedAt: r.clicked_at instanceof Date ? r.clicked_at.toISOString() : (r.clicked_at || null),
+  sentAt: r.sent_at instanceof Date ? r.sent_at.toISOString() : r.sent_at
 });
 
 const mapProfile = (r) => r && ({
@@ -114,11 +166,27 @@ export async function createPostgresRepo(config) {
 
   const now = new Date().toISOString();
   const defaults = defaultSettings(config);
+  const mktDefaults = defaultMarketingConfig(config);
 
   await Promise.all([
     pool.query(
       `INSERT INTO settings (key, value) VALUES ('app', $1::jsonb) ON CONFLICT (key) DO NOTHING`,
       [JSON.stringify(defaults)]
+    ),
+    pool.query(
+      `INSERT INTO marketing_config (id, automation_enabled, welcome_email_enabled, payment_email_enabled, tracking_enabled, cooldown_hours, daily_send_cap, sender_name, reply_to_email)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING`,
+      [
+        mktDefaults.id,
+        mktDefaults.automationEnabled,
+        mktDefaults.welcomeEmailEnabled,
+        mktDefaults.paymentEmailEnabled,
+        mktDefaults.trackingEnabled,
+        mktDefaults.cooldownHours,
+        mktDefaults.dailySendCap,
+        mktDefaults.senderName,
+        mktDefaults.replyToEmail
+      ]
     ),
     ...defaultPlans().map((p) =>
       pool.query(
@@ -300,9 +368,10 @@ export async function createPostgresRepo(config) {
         }
         const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS c FROM users`);
         const isFirstUser = countRows[0].c === 0;
+        const unsubToken = crypto.randomBytes(20).toString('hex');
         const { rows } = await client.query(
-          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'active') RETURNING *`,
+          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, marketing_opt_in, unsubscribe_token, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE, $12, 'active') RETURNING *`,
           [
             id,
             email,
@@ -314,7 +383,8 @@ export async function createPostgresRepo(config) {
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
-            isFirstUser ? null : computeCycleExpiryIso()
+            isFirstUser ? null : computeCycleExpiryIso(),
+            unsubToken
           ]
         );
         await client.query('COMMIT');
@@ -356,9 +426,10 @@ export async function createPostgresRepo(config) {
         }
         const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS c FROM users`);
         const isFirstUser = countRows[0].c === 0;
+        const unsubToken = crypto.randomBytes(20).toString('hex');
         const { rows } = await client.query(
-          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'active') RETURNING *`,
+          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, marketing_opt_in, unsubscribe_token, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE, $12, 'active') RETURNING *`,
           [
             id,
             email,
@@ -370,11 +441,14 @@ export async function createPostgresRepo(config) {
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
-            isFirstUser ? null : computeCycleExpiryIso()
+            isFirstUser ? null : computeCycleExpiryIso(),
+            unsubToken
           ]
         );
         await client.query('COMMIT');
-        return mapUser(rows[0]);
+        const mapped = mapUser(rows[0]);
+        Object.defineProperty(mapped, '_isNewUser', { value: true, enumerable: false });
+        return mapped;
       } catch (err) {
         await client.query('ROLLBACK').catch(() => {});
         throw err;
@@ -762,6 +836,305 @@ export async function createPostgresRepo(config) {
         portalConfigs,
         telemetryAlerts: alertsRes.rows.map(mapAlert)
       };
+    },
+    async getMarketingConfig() {
+      const { rows } = await pool.query(`SELECT * FROM marketing_config WHERE id = 'default' LIMIT 1`);
+      if (rows[0]) return mapMarketingConfig(rows[0]);
+      const def = defaultMarketingConfig(config);
+      await pool.query(
+        `INSERT INTO marketing_config (id, automation_enabled, welcome_email_enabled, payment_email_enabled, tracking_enabled, cooldown_hours, daily_send_cap, sender_name, reply_to_email)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING`,
+        [def.id, def.automationEnabled, def.welcomeEmailEnabled, def.paymentEmailEnabled, def.trackingEnabled, def.cooldownHours, def.dailySendCap, def.senderName, def.replyToEmail]
+      );
+      return def;
+    },
+    async updateMarketingConfig(patch) {
+      const cur = await this.getMarketingConfig();
+      const next = {
+        automationEnabled: typeof patch.automationEnabled === 'boolean' ? patch.automationEnabled : cur.automationEnabled,
+        welcomeEmailEnabled: typeof patch.welcomeEmailEnabled === 'boolean' ? patch.welcomeEmailEnabled : cur.welcomeEmailEnabled,
+        paymentEmailEnabled: typeof patch.paymentEmailEnabled === 'boolean' ? patch.paymentEmailEnabled : cur.paymentEmailEnabled,
+        trackingEnabled: typeof patch.trackingEnabled === 'boolean' ? patch.trackingEnabled : cur.trackingEnabled,
+        cooldownHours: Number.isFinite(Number(patch.cooldownHours)) ? Math.max(12, Math.min(336, Math.trunc(Number(patch.cooldownHours)))) : cur.cooldownHours,
+        dailySendCap: Number.isFinite(Number(patch.dailySendCap)) ? Math.max(1, Math.min(5000, Math.trunc(Number(patch.dailySendCap)))) : cur.dailySendCap,
+        senderName: typeof patch.senderName === 'string' && patch.senderName.trim() ? patch.senderName.trim().slice(0, 80) : cur.senderName,
+        replyToEmail: typeof patch.replyToEmail === 'string' ? patch.replyToEmail.trim().slice(0, 140) : cur.replyToEmail
+      };
+      const { rows } = await pool.query(
+        `INSERT INTO marketing_config (id, automation_enabled, welcome_email_enabled, payment_email_enabled, tracking_enabled, cooldown_hours, daily_send_cap, sender_name, reply_to_email, updated_at)
+         VALUES ('default', $1, $2, $3, $4, $5, $6, $7, $8, NOW())
+         ON CONFLICT (id) DO UPDATE SET
+           automation_enabled = EXCLUDED.automation_enabled,
+           welcome_email_enabled = EXCLUDED.welcome_email_enabled,
+           payment_email_enabled = EXCLUDED.payment_email_enabled,
+           tracking_enabled = EXCLUDED.tracking_enabled,
+           cooldown_hours = EXCLUDED.cooldown_hours,
+           daily_send_cap = EXCLUDED.daily_send_cap,
+           sender_name = EXCLUDED.sender_name,
+           reply_to_email = EXCLUDED.reply_to_email,
+           updated_at = NOW()
+         RETURNING *`,
+        [next.automationEnabled, next.welcomeEmailEnabled, next.paymentEmailEnabled, next.trackingEnabled, next.cooldownHours, next.dailySendCap, next.senderName, next.replyToEmail]
+      );
+      return mapMarketingConfig(rows[0]);
+    },
+    async ensureUserUnsubscribeToken(userId) {
+      const { rows } = await pool.query(`SELECT unsubscribe_token FROM users WHERE id = $1`, [userId]);
+      if (rows[0]?.unsubscribe_token) return rows[0].unsubscribe_token;
+      const token = crypto.randomBytes(20).toString('hex');
+      const { rows: upd } = await pool.query(
+        `UPDATE users SET unsubscribe_token = CASE WHEN unsubscribe_token = '' THEN $1 ELSE unsubscribe_token END WHERE id = $2 RETURNING unsubscribe_token`,
+        [token, userId]
+      );
+      return upd[0]?.unsubscribe_token || token;
+    },
+    async findUserByUnsubscribeToken(token) {
+      if (!token) return null;
+      const { rows } = await pool.query(
+        `SELECT id, email, full_name, marketing_opt_in, marketing_bounced FROM users WHERE unsubscribe_token = $1 LIMIT 1`,
+        [token]
+      );
+      if (!rows[0]) return null;
+      return {
+        id: rows[0].id,
+        email: rows[0].email,
+        fullName: rows[0].full_name,
+        marketingOptIn: rows[0].marketing_opt_in !== false,
+        marketingBounced: Boolean(rows[0].marketing_bounced)
+      };
+    },
+    async setUserMarketingOptIn(userId, optIn) {
+      const { rows } = await pool.query(
+        `UPDATE users
+         SET marketing_opt_in = $1,
+             marketing_unsubscribed_at = CASE WHEN $1 THEN NULL ELSE NOW() END
+         WHERE id = $2 RETURNING *`,
+        [Boolean(optIn), userId]
+      );
+      return mapUser(rows[0]);
+    },
+    async setUserUnsubscribeByToken(token, optIn) {
+      if (!token) return { found: false, email: null, subscribed: false };
+      const { rows } = await pool.query(
+        `UPDATE users
+         SET marketing_opt_in = $1,
+             marketing_unsubscribed_at = CASE WHEN $1 THEN NULL ELSE NOW() END
+         WHERE unsubscribe_token = $2
+         RETURNING email, marketing_opt_in`,
+        [Boolean(optIn), token]
+      );
+      if (!rows[0]) return { found: false, email: null, subscribed: false };
+      return { found: true, email: rows[0].email, subscribed: rows[0].marketing_opt_in !== false };
+    },
+    async markEmailBounced(email) {
+      const clean = String(email || '').trim().toLowerCase();
+      if (!clean) return;
+      await pool.query(`UPDATE users SET marketing_bounced = TRUE WHERE LOWER(email) = $1`, [clean]);
+    },
+    async listUsersForMarketing() {
+      const { rows } = await pool.query(`
+        SELECT
+          u.id, u.email, u.full_name, u.role, u.plan_id, u.credits_balance, u.daily_limit,
+          u.status, u.credits_expires_at, u.created_at,
+          u.marketing_opt_in, u.marketing_unsubscribed_at, u.marketing_bounced, u.unsubscribe_token,
+          EXISTS (SELECT 1 FROM candidate_profiles cp WHERE cp.user_id = u.id) AS has_cv,
+          COALESCE(app_agg.apps_count, 0)::int AS applications_count,
+          app_agg.last_app_at,
+          COALESCE(pay_agg.paid_count, 0)::int AS approved_payments_count,
+          pay_agg.last_paid_at
+        FROM users u
+        LEFT JOIN (
+          SELECT user_id, COUNT(*) AS apps_count, MAX(applied_at) AS last_app_at
+          FROM applications WHERE status <> 'skipped'
+          GROUP BY user_id
+        ) app_agg ON app_agg.user_id = u.id
+        LEFT JOIN (
+          SELECT user_id, COUNT(*) AS paid_count, MAX(created_at) AS last_paid_at
+          FROM payments WHERE status = 'approved'
+          GROUP BY user_id
+        ) pay_agg ON pay_agg.user_id = u.id
+        WHERE u.status = 'active'
+        ORDER BY u.created_at DESC
+      `);
+      return rows.map((r) => ({
+        id: r.id,
+        email: r.email,
+        fullName: r.full_name || '',
+        role: r.role,
+        planId: r.plan_id,
+        creditsBalance: Number(r.credits_balance || 0),
+        dailyLimit: Number(r.daily_limit || 0),
+        status: r.status,
+        creditsExpiresAt: r.credits_expires_at instanceof Date ? r.credits_expires_at.toISOString() : (r.credits_expires_at || null),
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at,
+        marketingOptIn: r.marketing_opt_in !== false,
+        marketingUnsubscribedAt: r.marketing_unsubscribed_at instanceof Date ? r.marketing_unsubscribed_at.toISOString() : (r.marketing_unsubscribed_at || null),
+        marketingBounced: Boolean(r.marketing_bounced),
+        unsubscribeToken: r.unsubscribe_token || '',
+        hasCv: Boolean(r.has_cv),
+        applicationsCount: Number(r.applications_count || 0),
+        lastApplicationAt: r.last_app_at instanceof Date ? r.last_app_at.toISOString() : (r.last_app_at || null),
+        approvedPaymentsCount: Number(r.approved_payments_count || 0),
+        lastApprovedPaymentAt: r.last_paid_at instanceof Date ? r.last_paid_at.toISOString() : (r.last_paid_at || null)
+      }));
+    },
+    async listMarketingSentLogs() {
+      const { rows } = await pool.query(`
+        SELECT id, user_id, recipient_email, lifecycle_state, sequence_step, sent_at
+        FROM email_campaign_logs
+        WHERE status = 'SENT'
+        ORDER BY sent_at DESC
+      `);
+      return rows.map((r) => ({
+        id: r.id,
+        userId: r.user_id,
+        recipientEmail: r.recipient_email,
+        lifecycleState: r.lifecycle_state,
+        sequenceStep: Number(r.sequence_step || 0),
+        sentAt: r.sent_at instanceof Date ? r.sent_at.toISOString() : r.sent_at
+      }));
+    },
+    async countMarketingSentLast24h(nowMs = Date.now()) {
+      const since = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+      const { rows } = await pool.query(
+        `SELECT COUNT(*)::int AS c FROM email_campaign_logs WHERE status = 'SENT' AND sent_at >= $1::timestamptz`,
+        [since]
+      );
+      return rows[0]?.c || 0;
+    },
+    async getMarketingEngagementStats(days = 30) {
+      const since = new Date(Date.now() - Math.max(1, days) * 24 * 60 * 60 * 1000).toISOString();
+      const { rows } = await pool.query(
+        `SELECT
+           COUNT(*) FILTER (WHERE status = 'SENT')::int AS sent,
+           COUNT(*) FILTER (WHERE status = 'FAILED')::int AS failed,
+           COUNT(*) FILTER (WHERE status = 'BOUNCED')::int AS bounced,
+           COUNT(*) FILTER (WHERE status = 'SENT' AND open_count > 0)::int AS opened,
+           COUNT(*) FILTER (WHERE status = 'SENT' AND click_count > 0)::int AS clicked
+         FROM email_campaign_logs
+         WHERE sent_at >= $1::timestamptz`,
+        [since]
+      );
+      const r = rows[0] || {};
+      return {
+        totalSent30d: Number(r.sent || 0),
+        totalFailed30d: Number(r.failed || 0),
+        totalBounced30d: Number(r.bounced || 0),
+        totalOpened30d: Number(r.opened || 0),
+        totalClicked30d: Number(r.clicked || 0)
+      };
+    },
+    async createEmailCampaign(c) {
+      const { rows } = await pool.query(
+        `INSERT INTO email_campaigns (id, kind, name, subject, segment_filter, total_recipients, sent_count, failed_count, created_by, created_at)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10::timestamptz) RETURNING *`,
+        [
+          c.id,
+          c.kind || 'broadcast',
+          String(c.name || '').slice(0, 140),
+          String(c.subject || '').slice(0, 240),
+          JSON.stringify(c.segmentFilter || {}),
+          Number(c.totalRecipients || 0),
+          Number(c.sentCount || 0),
+          Number(c.failedCount || 0),
+          String(c.createdBy || '').slice(0, 120),
+          c.createdAt || new Date().toISOString()
+        ]
+      );
+      return mapEmailCampaign(rows[0]);
+    },
+    async updateEmailCampaignCounts(id, { sentCount, failedCount }) {
+      const { rows } = await pool.query(
+        `UPDATE email_campaigns SET sent_count = $1, failed_count = $2 WHERE id = $3 RETURNING *`,
+        [Number(sentCount || 0), Number(failedCount || 0), id]
+      );
+      return mapEmailCampaign(rows[0]);
+    },
+    async listEmailCampaigns(limit = 30) {
+      const safeLimit = Math.max(1, Math.min(100, Number(limit) || 30));
+      const { rows } = await pool.query(
+        `SELECT * FROM email_campaigns ORDER BY created_at DESC LIMIT $1`,
+        [safeLimit]
+      );
+      return rows.map(mapEmailCampaign);
+    },
+    async createMarketingLog(log) {
+      const { rows } = await pool.query(
+        `INSERT INTO email_campaign_logs (id, campaign_id, user_id, recipient_email, lifecycle_state, sequence_step, template_key, subject, status, provider, message_id, error_message, sent_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::timestamptz) RETURNING *`,
+        [
+          log.id,
+          log.campaignId || '',
+          log.userId || null,
+          log.recipientEmail,
+          log.lifecycleState,
+          Number(log.sequenceStep || 0),
+          log.templateKey,
+          String(log.subject || '').slice(0, 300),
+          log.status || 'SENT',
+          String(log.provider || '').slice(0, 40),
+          String(log.messageId || '').slice(0, 200),
+          String(log.errorMessage || '').slice(0, 500),
+          log.sentAt || new Date().toISOString()
+        ]
+      );
+      return mapMarketingLog(rows[0]);
+    },
+    async listMarketingLogs({ status = 'ALL', search = '', campaignId = '', limit = 100 } = {}) {
+      const safeLimit = Math.max(1, Math.min(300, Number(limit) || 100));
+      const clauses = [];
+      const params = [];
+      if (status && status !== 'ALL') {
+        if (status === 'OPENED') {
+          clauses.push(`open_count > 0`);
+        } else if (status === 'CLICKED') {
+          clauses.push(`click_count > 0`);
+        } else {
+          params.push(status);
+          clauses.push(`status = $${params.length}`);
+        }
+      }
+      if (campaignId) {
+        params.push(campaignId);
+        clauses.push(`campaign_id = $${params.length}`);
+      }
+      if (search && search.trim()) {
+        params.push(`%${search.trim().toLowerCase()}%`);
+        clauses.push(`(LOWER(recipient_email) LIKE $${params.length} OR LOWER(subject) LIKE $${params.length} OR LOWER(template_key) LIKE $${params.length})`);
+      }
+      params.push(safeLimit);
+      const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+      const { rows } = await pool.query(
+        `SELECT * FROM email_campaign_logs ${whereSql} ORDER BY sent_at DESC LIMIT $${params.length}`,
+        params
+      );
+      return rows.map(mapMarketingLog);
+    },
+    async recordMarketingTrackingEvent(logId, kind) {
+      if (!logId) return null;
+      if (kind === 'open') {
+        const { rows } = await pool.query(
+          `UPDATE email_campaign_logs
+           SET open_count = open_count + 1,
+               opened_at = COALESCE(opened_at, NOW())
+           WHERE id = $1 RETURNING id`,
+          [logId]
+        );
+        return rows[0] || null;
+      }
+      if (kind === 'click') {
+        const { rows } = await pool.query(
+          `UPDATE email_campaign_logs
+           SET click_count = click_count + 1,
+               clicked_at = COALESCE(clicked_at, NOW()),
+               open_count = GREATEST(open_count, 1),
+               opened_at = COALESCE(opened_at, NOW())
+           WHERE id = $1 RETURNING id`,
+          [logId]
+        );
+        return rows[0] || null;
+      }
+      return null;
     }
   };
 }

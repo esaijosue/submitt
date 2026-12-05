@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Preferencias de correo | Submitt</title>
+  <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="landing.css" />
+</head>
+<body class="landing-body" data-page="unsubscribe">
+  <header class="l-header">
+    <div class="l-wrap l-header-inner">
+      <a class="wordmark" href="/">
+        <img src="/public/LogoSubmittBlue.png" alt="Submitt" width="84" height="17" class="brand-logo logo-light" />
+        <img src="/public/LogoSubmittWhite.png" alt="Submitt" width="84" height="17" class="brand-logo logo-dark" />
+      </a>
+
+      <nav id="landingNavLinks" class="l-nav" aria-label="Navegación principal">
+        <a href="/#como-funciona">Cómo funciona</a>
+        <a href="/#precios">Precios</a>
+        <a href="/#faq">FAQ</a>
+        <a href="/contacto">Contacto</a>
+      </nav>
+
+      <div class="l-header-actions">
+        <button type="button" id="authThemeBtn" class="l-theme-btn" aria-label="Apariencia" title="Apariencia">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+        <div id="authThemePopover" class="popover-floating hidden" data-theme-switcher>
+          <button type="button" class="theme-menu-item" data-theme-val="light"><span class="row gap-sm"><span>Claro</span></span><span class="check-dot"></span></button>
+          <button type="button" class="theme-menu-item" data-theme-val="system"><span class="row gap-sm"><span>Sistema</span></span><span class="check-dot"></span></button>
+          <button type="button" class="theme-menu-item" data-theme-val="dark"><span class="row gap-sm"><span>Oscuro</span></span><span class="check-dot"></span></button>
+        </div>
+        <a id="navAuthLink" href="/login" class="btn btn-ghost btn-sm">Entrar</a>
+        <a href="/cuenta" class="btn btn-primary btn-sm">Mi cuenta</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="l-auth-main">
+    <section class="auth-card">
+      <h1 id="unsubTitle" class="auth-heading">Preferencias de correo</h1>
+      <p id="unsubDesc" class="muted small m-0">Verificando enlace...</p>
+      <p id="unsubMsg" class="notice hidden mt-sm"></p>
+      <div class="stack mt-md">
+        <button type="button" id="unsubActionBtn" class="btn btn-primary btn-full hidden">
+          Dejar de recibir correos de marketing
+        </button>
+        <a href="/" class="btn btn-ghost btn-full">Volver al inicio</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="l-footer">
+    <div class="l-wrap">
+      <div class="l-footer-bottom">
+        <span>Extensión Chrome para Computrabajo y Bumeran</span>
+        <div class="l-footer-legal">
+          <a href="/privacidad">Privacidad</a>
+          <a href="/terminos">Términos</a>
+          <a href="/cookies">Cookies</a>
+          <a href="/contacto">Contacto</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

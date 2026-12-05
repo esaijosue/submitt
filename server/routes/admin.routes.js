@@ -2,6 +2,7 @@ import { ALLOWED_LLM_PROVIDERS, ALLOWED_USER_STATUSES, MESSAGES } from '../const
 import { httpError } from '../http/errors.js';
 import { readJsonBody, sendJson } from '../http/response.js';
 import { getAuthUser, sanitizeUser } from '../auth/jwt.js';
+import { sendTransactionalEmail } from '../marketing/engine.js';
 
 const REVIEW_ERRORS = {
   invalid_action: () => httpError.badRequest(MESSAGES.billing.invalidReviewAction),
@@ -120,9 +121,19 @@ export async function handleAdminRoutes({ req, res, pathname, repo, config }) {
   if (req.method === 'POST' && /^\/api\/admin\/payments\/[^/]+\/review$/.test(pathname)) {
     const paymentId = pathname.split('/')[4];
     const body = await readJsonBody(req, config.maxJsonBodyBytes);
-    const out = await repo.reviewPayment(paymentId, String(body.action || ''));
+    const action = String(body.action || '');
+    const out = await repo.reviewPayment(paymentId, action);
     if (out.error && REVIEW_ERRORS[out.error]) {
       throw REVIEW_ERRORS[out.error]();
+    }
+    if (action === 'approve' && out.user && out.payment) {
+      void sendTransactionalEmail({
+        repo,
+        config,
+        kind: 'payment_approved',
+        user: out.user,
+        amountLabel: `${out.payment.currency || 'PEN'} ${Number(out.payment.amount || 0).toFixed(2)}`
+      });
     }
     invalidateAdminOverviewCache(repo);
     sendJson(req, res, 200, { payment: out.payment }, config);

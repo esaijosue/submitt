@@ -2,6 +2,7 @@ import { ADMIN_CREDIT_DELTAS, ENDPOINTS, ROUTES } from '../config.js';
 import { WEB_COPY } from '../copy.es.js';
 import { ApiError, apiFetch, clearToken, getToken } from '../api.js';
 import { escapeHtml, formatDatePe, setNotice, withButtonBusy } from '../dom.js';
+import { createAdminMarketingController } from './admin-marketing.js';
 
 function renderStatsHtml(metrics) {
   return `
@@ -184,4 +185,17 @@ export function initAdminPage() {
   });
 
   refreshAdminOverview();
+
+  const marketingController = createAdminMarketingController();
+  const mktNavBtn = document.querySelector('.nav-item[data-tab="marketing"]');
+  let marketingLoaded = false;
+  const openMarketingOnce = () => {
+    if (marketingLoaded) return;
+    marketingLoaded = true;
+    marketingController.open();
+  };
+  mktNavBtn?.addEventListener('click', openMarketingOnce);
+  if (new URLSearchParams(window.location.search).get('tab') === 'marketing') {
+    openMarketingOnce();
+  }
 }

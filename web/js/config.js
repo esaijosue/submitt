@@ -14,7 +14,8 @@ export const ROUTES = {
   privacy: '/privacidad',
   terms: '/terminos',
   cookies: '/cookies',
-  contact: '/contacto'
+  contact: '/contacto',
+  unsubscribe: '/desuscribirse'
 };
 
 export const ENDPOINTS = {
@@ -36,7 +37,17 @@ export const ENDPOINTS = {
   adminUserCredits: (id) => `/api/admin/users/${encodeURIComponent(id)}/credits`,
   adminPaymentReview: (id) => `/api/admin/payments/${encodeURIComponent(id)}/review`,
   adminLlm: '/api/admin/llm',
-  adminPortal: (portal) => `/api/admin/portals/${encodeURIComponent(portal)}`
+  adminPortal: (portal) => `/api/admin/portals/${encodeURIComponent(portal)}`,
+  profileMarketing: '/api/profile/marketing',
+  marketingUnsubscribe: '/api/marketing/unsubscribe',
+  adminMarketingOverview: '/api/admin/marketing/overview',
+  adminMarketingConfig: '/api/admin/marketing/config',
+  adminMarketingVerify: '/api/admin/marketing/verify-transport',
+  adminMarketingPreview: '/api/admin/marketing/preview',
+  adminMarketingDispatch: '/api/admin/marketing/dispatch',
+  adminMarketingRecipients: '/api/admin/marketing/recipients',
+  adminMarketingBroadcast: '/api/admin/marketing/broadcast',
+  adminMarketingLogs: '/api/admin/marketing/logs'
 };
 
 export const MSG_TYPES = {

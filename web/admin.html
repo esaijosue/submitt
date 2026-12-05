@@ -41,6 +41,12 @@
             <span class="nav-label">Modelo y portales</span>
           </span>
         </button>
+        <button type="button" class="nav-item" data-tab="marketing" title="Email Marketing">
+          <span class="nav-item-left">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>
+            <span class="nav-label">Email Marketing</span>
+          </span>
+        </button>
         <a class="nav-item" href="/cuenta" title="Mi Cuenta">
           <span class="nav-item-left">
             <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
@@ -176,6 +182,308 @@
       <div class="panel stack">
         <div class="panel-head"><h2 class="panel-title">Alertas de selectores</h2></div>
         <div id="adminTelemetryList" class="stack"></div>
+      </div>
+    </section>
+
+    <section id="tab-marketing" class="hidden">
+      <div class="pane-head wrap">
+        <div>
+          <h1 class="pane-title">Email Marketing</h1>
+          <div class="row gap-sm mt-xs wrap">
+            <span id="mktTransportBadge" class="pill">Cargando...</span>
+            <span id="mktAutomationBadge" class="pill">Automatización en pausa</span>
+          </div>
+        </div>
+        <div class="row gap-sm wrap">
+          <button type="button" id="mktVerifyTransportBtn" class="btn btn-secondary btn-sm">Verificar SMTP/Resend</button>
+          <button type="button" id="mktRefreshOverviewBtn" class="btn btn-ghost btn-sm">Actualizar</button>
+        </div>
+      </div>
+
+      <p id="mktGlobalMsg" class="notice hidden mb-md"></p>
+
+      <div class="mkt-subtabs" role="tablist">
+        <button type="button" class="mkt-subtab-btn active" data-mkt-subtab="lifecycle">Ciclo de Vida (28 plantillas)</button>
+        <button type="button" class="mkt-subtab-btn" data-mkt-subtab="broadcast">Campañas Manuales HTML</button>
+        <button type="button" class="mkt-subtab-btn" data-mkt-subtab="logs">Auditoría y Campañas</button>
+      </div>
+
+      <!-- SUBTAB 1: LIFECYCLE -->
+      <div id="mktPaneLifecycle">
+        <div class="mkt-kpis" id="mktKpis"></div>
+
+        <div class="panel stack">
+          <div class="panel-head wrap">
+            <h2 class="panel-title">Reglas de automatización y remitente</h2>
+            <div class="row gap-sm wrap">
+              <button type="button" id="mktDryRunBtn" class="btn btn-secondary btn-sm">Simular lote (Dry Run)</button>
+              <button type="button" id="mktRunBatchBtn" class="btn btn-primary btn-sm">Ejecutar envíos elegibles (0)</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <label class="check-row">
+              <input type="checkbox" id="mktAutomationEnabled" />
+              <span>Automatización activa (permite cron / scheduler automático)</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="mktWelcomeEnabled" checked />
+              <span>Enviar correo de bienvenida al registrarse</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="mktPaymentEnabled" checked />
+              <span>Enviar confirmación al aprobar pago</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="mktTrackingEnabled" checked />
+              <span>Registrar aperturas y clics en enlaces</span>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>Enfriamiento mínimo entre correos (horas)</span>
+              <input type="number" id="mktCooldownHours" min="12" max="336" value="72" />
+            </label>
+            <label class="field">
+              <span>Tope diario de envíos (correos / 24h)</span>
+              <input type="number" id="mktDailyCap" min="1" max="5000" value="100" />
+            </label>
+            <label class="field">
+              <span>Nombre del remitente</span>
+              <input type="text" id="mktSenderName" value="Josué de Submitt" />
+            </label>
+            <label class="field">
+              <span>Responder a (Reply-To)</span>
+              <input type="email" id="mktReplyTo" placeholder="hola@submittcv.com" />
+            </label>
+          </div>
+
+          <div class="row between wrap">
+            <span class="small muted">Endpoint Cron: <code class="mono">/api/marketing/cron</code> (Bearer <code class="mono">CRON_SECRET</code>)</span>
+            <button type="button" id="mktSaveConfigBtn" class="btn btn-secondary btn-sm">Guardar reglas</button>
+          </div>
+        </div>
+
+        <div class="panel stack">
+          <div class="panel-head wrap">
+            <h2 class="panel-title">Embudo en vivo por estado de usuario</h2>
+            <select id="mktBatchStateFilter" style="width:auto;min-width:190px">
+              <option value="ALL">Lote: Todos los estados</option>
+            </select>
+          </div>
+          <div id="mktFunnelGrid" class="mkt-funnel-grid"></div>
+        </div>
+
+        <div class="mkt-split mb-md">
+          <div class="panel stack mb-0">
+            <div>
+              <span id="mktSeqBadge" class="pill pill-accent">Estado</span>
+              <p id="mktSeqDesc" class="small muted mt-xs mb-0"></p>
+              <p id="mktSeqExit" class="small mt-xs mb-0" style="color:var(--ok)"></p>
+            </div>
+            <div id="mktStepsList" class="stack"></div>
+          </div>
+
+          <div class="panel stack mb-0">
+            <div class="row between wrap">
+              <div>
+                <h2 class="panel-title">Vista previa de plantilla</h2>
+                <div id="mktPreviewSubject" class="small muted mt-xs">Cargando...</div>
+              </div>
+              <div class="row gap-sm">
+                <button type="button" class="btn btn-ghost btn-sm mkt-vp-btn" data-vp="desktop" data-target="lifecycle">Escritorio</button>
+                <button type="button" class="btn btn-ghost btn-sm mkt-vp-btn" data-vp="mobile" data-target="lifecycle">Móvil</button>
+              </div>
+            </div>
+
+            <div class="row gap-sm wrap">
+              <input type="email" id="mktLifecycleTestEmail" placeholder="tu@correo.com" style="flex:1;min-width:180px" />
+              <button type="button" id="mktSendLifecycleTestBtn" class="btn btn-secondary btn-sm">Enviar prueba</button>
+            </div>
+
+            <div class="mkt-preview-frame-wrap">
+              <iframe id="mktLifecycleIframe" class="mkt-preview-iframe" title="Vista previa correo ciclo de vida" sandbox=""></iframe>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel panel-table">
+          <div class="panel-head" style="padding:16px 18px 0">
+            <h2 class="panel-title">Destinatarios elegibles ahora (<span id="mktEligibleCountLabel">0</span>)</h2>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Estado</th>
+                <th>Paso</th>
+                <th>Plan / Saldo</th>
+                <th>Motivo</th>
+              </tr>
+            </thead>
+            <tbody id="mktEligibleBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SUBTAB 2: BROADCAST -->
+      <div id="mktPaneBroadcast" class="hidden">
+        <div class="panel stack">
+          <div class="row between wrap">
+            <div>
+              <h2 class="panel-title">1. Segmentar destinatarios suscritos (<span id="mktSelectedRecipientsCount">0</span> seleccionados)</h2>
+              <p class="small muted m-0">Excluye automáticamente usuarios desuscritos o con rebote permanente.</p>
+            </div>
+            <div class="row gap-sm">
+              <button type="button" id="mktSelectFilteredBtn" class="btn btn-secondary btn-sm">Seleccionar filtrados</button>
+              <button type="button" id="mktClearRecipientsBtn" class="btn btn-ghost btn-sm">Limpiar</button>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <input type="text" id="mktRecSearch" placeholder="Buscar por nombre o correo..." />
+            <select id="mktRecStateFilter">
+              <option value="ALL">Todos los estados</option>
+            </select>
+            <select id="mktRecPlanFilter">
+              <option value="ALL">Todos los planes</option>
+              <option value="free">Free</option>
+              <option value="pack_30">Starter</option>
+              <option value="plus_90">Plus</option>
+              <option value="pro_150">Pro</option>
+            </select>
+          </div>
+
+          <div id="mktRecipientsList" class="mkt-recipient-list"></div>
+        </div>
+
+        <div class="mkt-split">
+          <div class="panel stack mb-0">
+            <h2 class="panel-title">2. Redactar campaña HTML</h2>
+            <div>
+              <div class="small muted mb-xs">Plantillas base rápidas:</div>
+              <div id="mktPresetsRow" class="row wrap gap-sm"></div>
+            </div>
+            <label class="field">
+              <span>Asunto (soporta <code class="mono">{nombre}</code>, <code class="mono">{plan}</code>, <code class="mono">{creditos}</code>)</span>
+              <input type="text" id="mktBcSubject" />
+            </label>
+            <div class="grid-2">
+              <label class="field">
+                <span>Titular dentro del correo</span>
+                <input type="text" id="mktBcHeadline" />
+              </label>
+              <label class="field">
+                <span>Preheader (subtexto en bandeja)</span>
+                <input type="text" id="mktBcPreheader" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Cuerpo (línea en blanco entre párrafos; <code class="mono">**negrita**</code>, <code class="mono">- viñetas</code>, <code class="mono">[texto](url)</code>)</span>
+              <textarea id="mktBcBody" rows="7"></textarea>
+            </label>
+            <label class="field">
+              <span>Caja destacada (opcional)</span>
+              <input type="text" id="mktBcHighlight" />
+            </label>
+            <div class="grid-2">
+              <label class="field">
+                <span>Texto del botón (CTA)</span>
+                <input type="text" id="mktBcCtaLabel" />
+              </label>
+              <label class="field">
+                <span>Destino del botón</span>
+                <div class="row gap-sm">
+                  <input type="text" id="mktBcCtaUrl" style="flex:1" />
+                  <select id="mktBcQuickRoute" style="width:auto"></select>
+                </div>
+              </label>
+            </div>
+            <label class="field">
+              <span>Nota P.D. (opcional)</span>
+              <input type="text" id="mktBcPs" />
+            </label>
+          </div>
+
+          <div class="panel stack mb-0">
+            <div class="row between wrap">
+              <div>
+                <h2 class="panel-title">3. Vista previa HTML en vivo</h2>
+                <div id="mktBcPreviewSubject" class="small muted mt-xs">...</div>
+              </div>
+              <div class="row gap-sm">
+                <button type="button" class="btn btn-ghost btn-sm mkt-vp-btn" data-vp="desktop" data-target="broadcast">Escritorio</button>
+                <button type="button" class="btn btn-ghost btn-sm mkt-vp-btn" data-vp="mobile" data-target="broadcast">Móvil</button>
+              </div>
+            </div>
+
+            <div class="mkt-preview-frame-wrap">
+              <iframe id="mktBcIframe" class="mkt-preview-iframe" title="Vista previa campaña manual HTML" sandbox=""></iframe>
+            </div>
+
+            <div class="row gap-sm wrap">
+              <input type="email" id="mktBcTestEmail" placeholder="correo-prueba@submittcv.com" style="flex:1;min-width:180px" />
+              <button type="button" id="mktBcSendTestBtn" class="btn btn-secondary btn-sm">Enviar prueba</button>
+            </div>
+
+            <button type="button" id="mktBcSendBtn" class="btn btn-primary btn-full">Enviar campaña HTML</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBTAB 3: LOGS & CAMPAIGNS -->
+      <div id="mktPaneLogs" class="hidden">
+        <div class="panel stack">
+          <div class="panel-head"><h2 class="panel-title">Campañas recientes</h2></div>
+          <div id="mktCampaignsList" class="stack"></div>
+        </div>
+
+        <div class="panel panel-table">
+          <div class="row between wrap" style="padding:16px 18px">
+            <h2 class="panel-title">Auditoría de envíos</h2>
+            <div class="row gap-sm wrap">
+              <input type="text" id="mktLogsSearch" placeholder="Filtrar correo o asunto..." style="width:220px" />
+              <select id="mktLogsStatusFilter" style="width:auto">
+                <option value="ALL">Todos los resultados</option>
+                <option value="SENT">Enviados</option>
+                <option value="OPENED">Abiertos</option>
+                <option value="CLICKED">Con clic</option>
+                <option value="FAILED">Fallidos</option>
+                <option value="BOUNCED">Rebotados</option>
+              </select>
+              <button type="button" id="mktLogsRefreshBtn" class="btn btn-secondary btn-sm">Filtrar</button>
+            </div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Correo</th>
+                <th>Estado / Tipo</th>
+                <th>Paso</th>
+                <th>Asunto</th>
+                <th>Resultado</th>
+                <th>Aperturas / Clics</th>
+                <th>Fecha</th>
+              </tr>
+            </thead>
+            <tbody id="mktLogsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="mktConfirmModal" class="mkt-modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="mkt-modal-card stack">
+          <div class="row between">
+            <h2 id="mktConfirmTitle" class="panel-title">Confirmar envío</h2>
+            <button type="button" id="mktConfirmCancelX" class="btn btn-ghost btn-sm">✕</button>
+          </div>
+          <p id="mktConfirmText" class="small muted m-0"></p>
+          <div class="row" style="justify-content:flex-end">
+            <button type="button" id="mktConfirmCancelBtn" class="btn btn-ghost btn-sm">Cancelar</button>
+            <button type="button" id="mktConfirmOkBtn" class="btn btn-primary btn-sm">Confirmar y enviar</button>
+          </div>
+        </div>
       </div>
     </section>
   </main>

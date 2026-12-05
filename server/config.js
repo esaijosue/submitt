@@ -104,6 +104,28 @@ export function getRuntimeConfig() {
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || ''
     },
     gaMeasurementId: String(process.env.GA_MEASUREMENT_ID || '').trim(),
+    email: {
+      provider: String(process.env.EMAIL_PROVIDER || 'auto').trim().toLowerCase(),
+      resendApiKey: String(process.env.RESEND_API_KEY || '').trim(),
+      publicOrigin: String(process.env.EMAIL_PUBLIC_ORIGIN || '').trim(),
+      fromDefault: String(process.env.EMAIL_FROM_DEFAULT || process.env.SMTP_FROM || '').trim(),
+      fromMarketing: String(process.env.EMAIL_FROM_MARKETING || '').trim(),
+      fromTransactional: String(process.env.EMAIL_FROM_TRANSACTIONAL || '').trim(),
+      replyTo: String(process.env.EMAIL_REPLY_TO || process.env.EMAIL_FROM_CONTACT || 'hola@submittcv.com').trim(),
+      smtp: {
+        host: String(process.env.SMTP_HOST || '').trim(),
+        port: parsePositiveNumber(process.env.SMTP_PORT, 587),
+        user: String(process.env.SMTP_USER || '').trim(),
+        pass: String(process.env.SMTP_PASSWORD || process.env.SMTP_PASS || ''),
+        allowInsecureTls: process.env.SMTP_ALLOW_INSECURE_TLS === 'true' && !isProd
+      }
+    },
+    marketing: {
+      cronSecret: String(process.env.CRON_SECRET || '').trim(),
+      schedulerIntervalMs: Number.isFinite(Number(process.env.MARKETING_SCHEDULER_INTERVAL_MS))
+        ? Math.max(0, Math.trunc(Number(process.env.MARKETING_SCHEDULER_INTERVAL_MS)))
+        : 0
+    },
     adminBootstrap: {
       email: process.env.ADMIN_EMAIL ? process.env.ADMIN_EMAIL.trim().toLowerCase() : '',
       password: process.env.ADMIN_PASSWORD || ''

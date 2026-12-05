@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -16,6 +17,8 @@ process.env.GA_MEASUREMENT_ID = '';
 process.env.MP_PUBLIC_KEY = '';
 process.env.MP_ACCESS_TOKEN = '';
 process.env.MP_WEBHOOK_SECRET = '';
+process.env.EMAIL_PROVIDER = 'disabled';
+process.env.CRON_SECRET = 'cron-test-secret-123456';
 delete process.env.DATABASE_URL;
 
 const { createAppServer } = await import('../server/server.js');
@@ -32,6 +35,11 @@ const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults, resolveExpiredCycle }
 const { getClientIp } = await import('../server/http/rate-limit.js');
 const { escapeHtml, extractMaxOfferedSalaryPen, evaluateJobLocalFilters, normalizePortalSearchUrl } = await import('../extension/shared/dom-utils.js');
 const { computeStepCooldownMs, evaluateSafetyGate, pruneSkippedMap } = await import('../extension/shared/anti-ban.js');
+const { classifyUserLifecycleState, LIFECYCLE_SEQUENCES } = await import('../server/marketing/sequences.js');
+const { renderLifecycleTemplate, renderCustomBroadcastEmail } = await import('../server/marketing/templates.js');
+const { resolveEmailPublicOrigin } = await import('../server/marketing/origin.js');
+const { createOpenTrackingUrl, createClickTrackingUrl, verifyTrackingToken } = await import('../server/marketing/tracking.js');
+const { resolveFromAddress, sendEmail, setEmailTransportOverride, stripCrlf } = await import('../server/email/mailer.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -211,7 +219,153 @@ assert.equal(isDisposableEmail('real@gmail.com'), false);
 assert.equal(estimateCostUsd('gemini-3.5-flash', 20_000, 1_000, 0), 0.039);
 assert.equal(estimateCostUsd('gemini-3.5-flash', 20_000, 1_000, 10_000), 0.0255);
 assert.equal(estimateCostUsd('gemini-3.5-flash-lite', 20_000, 1_000, 10_000), 0.0058);
-console.log('✓ Pruebas unitarias de seguridad, hashing y caché verificadas');
+
+// Email marketing unit tests: lifecycle classifier, sanitization, templates, tracking, mock SMTP wire protocol
+const nowRef = new Date('2026-12-05T12:00:00Z');
+assert.equal(classifyUserLifecycleState({ planId: 'free', creditsBalance: 3, hasCv: false, applicationsCount: 0, approvedPaymentsCount: 0 }, nowRef), 'REGISTERED_NO_CV');
+assert.equal(classifyUserLifecycleState({ planId: 'free', creditsBalance: 3, hasCv: true, applicationsCount: 0, approvedPaymentsCount: 0 }, nowRef), 'CV_READY_INACTIVE');
+assert.equal(classifyUserLifecycleState({ planId: 'free', creditsBalance: 2, hasCv: true, applicationsCount: 1, approvedPaymentsCount: 0 }, nowRef), 'FREE_EXPLORING');
+assert.equal(classifyUserLifecycleState({ planId: 'free', creditsBalance: 0, hasCv: true, applicationsCount: 3, approvedPaymentsCount: 0 }, nowRef), 'FREE_EXHAUSTED');
+assert.equal(classifyUserLifecycleState({ planId: 'plus_90', creditsBalance: 40, creditsExpiresAt: new Date(nowRef.getTime() + 15 * 86_400_000).toISOString() }, nowRef), 'PAID_ACTIVE');
+assert.equal(classifyUserLifecycleState({ planId: 'plus_90', creditsBalance: 12, creditsExpiresAt: new Date(nowRef.getTime() + 3 * 86_400_000).toISOString() }, nowRef), 'PAID_EXPIRING_SOON');
+assert.equal(classifyUserLifecycleState({ planId: 'plus_90', creditsBalance: 12, creditsExpiresAt: new Date(nowRef.getTime() - 1000).toISOString() }, nowRef), 'CHURNED_EXPIRED');
+assert.equal(classifyUserLifecycleState({ planId: 'free', creditsBalance: 3, approvedPaymentsCount: 1 }, nowRef), 'CHURNED_EXPIRED');
+assert.equal(Object.keys(LIFECYCLE_SEQUENCES).length, 7);
+
+assert.equal(resolveEmailPublicOrigin({ appUrl: 'http://localhost:6200', email: {} }), 'https://submittcv.com');
+assert.equal(resolveEmailPublicOrigin({ appUrl: 'https://submittcv.com/', email: {} }), 'https://submittcv.com');
+assert.equal(stripCrlf('Hola\r\nBcc: evil@x.com'), 'Hola Bcc: evil@x.com');
+assert.equal(
+  resolveFromAddress({ channel: 'MARKETING', displayName: 'Josué "Admin" \\r\nEvil', config: { email: { fromMarketing: 'hola@submittcv.com' } } }).formatted,
+  '"Josué Admin r Evil" <hola@submittcv.com>'
+);
+
+const tpl = renderLifecycleTemplate('nocv_quick_upload', {
+  fullName: '<script>alert(1)</script> Ana',
+  email: 'ana@test.pe',
+  creditsBalance: 3,
+  unsubscribeUrl: 'https://submittcv.com/desuscribirse?token=abc',
+  baseUrl: 'https://submittcv.com'
+});
+assert.ok(!tpl.html.includes('<script>'), 'El HTML debe escapar etiquetas peligrosas');
+assert.ok(tpl.html.includes('https://submittcv.com/desuscribirse?token=abc'));
+
+const bcRendered = renderCustomBroadcastEmail({
+  subject: 'Hola {nombre}, tienes {creditos} envíos ({plan})',
+  headline: 'Resumen',
+  bodyText: 'Texto con **negrita** y [enlace](https://submittcv.com/cuenta)\n\n- Punto uno\n- Punto dos',
+  ctaLabel: 'Ir',
+  ctaPathOrUrl: '/cuenta',
+  fullName: 'Lucía Díaz',
+  planId: 'plus_90',
+  creditsBalance: 45,
+  unsubscribeUrl: 'https://submittcv.com/desuscribirse?token=xyz',
+  baseUrl: 'https://submittcv.com'
+});
+assert.equal(bcRendered.subject, 'Hola Lucía, tienes 45 envíos (Plus)');
+assert.ok(bcRendered.html.includes('<ul'));
+assert.ok(bcRendered.html.includes('<strong'));
+
+const openUrl = createOpenTrackingUrl({ baseUrl: 'https://submittcv.com', logId: 'mlog_1', secret: 'sec_123' });
+const clickUrl = createClickTrackingUrl({ baseUrl: 'https://submittcv.com', logId: 'mlog_1', targetUrl: 'https://submittcv.com/cuenta', secret: 'sec_123' });
+const openToken = new URL(openUrl).searchParams.get('t');
+const clickToken = new URL(clickUrl).searchParams.get('t');
+assert.deepEqual(verifyTrackingToken(openToken, 'o', 'sec_123'), { logId: 'mlog_1' });
+assert.deepEqual(verifyTrackingToken(clickToken, 'c', 'sec_123'), { logId: 'mlog_1', url: 'https://submittcv.com/cuenta' });
+assert.equal(verifyTrackingToken(`${clickToken}tamper`, 'c', 'sec_123'), null);
+assert.equal(createClickTrackingUrl({ baseUrl: 'https://submittcv.com', logId: 'mlog_1', targetUrl: 'javascript:alert(1)', secret: 'sec_123' }), 'javascript:alert(1)');
+
+const smtpCaptured = [];
+let smtpFailBounce = false;
+const mockSmtpServer = net.createServer((sock) => {
+  let stage = 'cmd';
+  let buf = '';
+  let dataBuf = '';
+  sock.write('220 mock.smtp.local ESMTP\r\n');
+  sock.on('data', (chunk) => {
+    buf += chunk.toString('utf8');
+    if (stage === 'data') {
+      const endIdx = buf.indexOf('\r\n.\r\n');
+      if (endIdx !== -1) {
+        dataBuf += buf.slice(0, endIdx);
+        buf = buf.slice(endIdx + 5);
+        smtpCaptured.push(dataBuf);
+        dataBuf = '';
+        stage = 'cmd';
+        sock.write('250 2.0.0 OK queued\r\n');
+      }
+      return;
+    }
+    let nl;
+    while ((nl = buf.indexOf('\r\n')) !== -1) {
+      const line = buf.slice(0, nl);
+      buf = buf.slice(nl + 2);
+      if (line.startsWith('EHLO')) {
+        sock.write('250-mock.smtp.local\r\n250 AUTH PLAIN LOGIN\r\n');
+      } else if (line.startsWith('AUTH PLAIN')) {
+        sock.write('235 Authentication successful\r\n');
+      } else if (line.startsWith('MAIL FROM')) {
+        sock.write('250 OK\r\n');
+      } else if (line.startsWith('RCPT TO')) {
+        if (smtpFailBounce) {
+          sock.write('550 5.1.1 User unknown\r\n');
+        } else {
+          sock.write('250 OK\r\n');
+        }
+      } else if (line === 'DATA') {
+        stage = 'data';
+        sock.write('354 End data with <CR><LF>.<CR><LF>\r\n');
+        if (buf.includes('\r\n.\r\n')) {
+          const idx = buf.indexOf('\r\n.\r\n');
+          smtpCaptured.push(buf.slice(0, idx));
+          buf = buf.slice(idx + 5);
+          stage = 'cmd';
+          sock.write('250 2.0.0 OK queued\r\n');
+        }
+        break;
+      } else if (line === 'QUIT') {
+        sock.write('221 Bye\r\n');
+        sock.end();
+      }
+    }
+  });
+});
+await new Promise((r) => mockSmtpServer.listen(0, '127.0.0.1', r));
+const smtpPort = mockSmtpServer.address().port;
+try {
+  const smtpTestCfg = {
+    externalTimeoutMs: 5000,
+    email: {
+      provider: 'smtp',
+      fromMarketing: 'hola@submittcv.com',
+      replyTo: 'hola@submittcv.com',
+      smtp: { host: '127.0.0.1', port: smtpPort, user: 'mailer@submittcv.com', pass: 'secret', allowInsecureTls: false }
+    }
+  };
+  const smtpRes = await sendEmail({
+    config: smtpTestCfg,
+    channel: 'MARKETING',
+    senderName: 'Submitt',
+    to: 'dest@submittcv.com',
+    subject: 'Prueba SMTP UTF-8: áéíóú',
+    text: 'Hola\n.linea con punto',
+    html: '<p>Hola</p>',
+    headers: { 'List-Unsubscribe': '<https://submittcv.com/api/marketing/unsubscribe?token=t1>' }
+  });
+  assert.equal(smtpRes.provider, 'smtp');
+  assert.equal(smtpCaptured.length, 1);
+  assert.ok(smtpCaptured[0].includes('List-Unsubscribe: <https://submittcv.com/api/marketing/unsubscribe?token=t1>'));
+  assert.ok(smtpCaptured[0].includes('=?UTF-8?B?'));
+
+  smtpFailBounce = true;
+  await assert.rejects(
+    () => sendEmail({ config: smtpTestCfg, to: 'bounce@submittcv.com', subject: 'Test', text: 'x', html: '<p>x</p>' }),
+    (err) => err.isHardBounce === true && err.smtpCode === 550
+  );
+} finally {
+  await new Promise((r) => mockSmtpServer.close(r));
+}
+console.log('✓ Pruebas unitarias de seguridad, hashing, caché y SMTP/Marketing verificadas');
 
 // 4. Pruebas de integración HTTP (happy path + casos negativos y autorización)
 const server = await createAppServer();
@@ -953,6 +1107,243 @@ try {
   assert.equal(expiredCycleMe.data.user.creditsBalance, 3);
   assert.equal(expiredCycleMe.data.user.dailyLimit, 3);
   assert.ok(Date.parse(expiredCycleMe.data.user.creditsExpiresAt) > Date.now() + 25 * 86_400_000);
+
+  // =========================================================================
+  // 5. Email Marketing CRM: ciclo de vida, broadcast, tracking, bajas, rebote, cron y transaccionales
+  // =========================================================================
+  const capturedEmails = [];
+  let bounceTargetEmail = '';
+  setEmailTransportOverride(async (msg) => {
+    if (bounceTargetEmail && msg.to === bounceTargetEmail) {
+      const err = new Error('550 5.1.1 Mailbox unavailable');
+      err.smtpCode = 550;
+      err.isHardBounce = true;
+      throw err;
+    }
+    capturedEmails.push(msg);
+    return { provider: 'mock', messageId: `mock_${capturedEmails.length}` };
+  });
+
+  // RBAC: usuario normal recibe 403 en /api/admin/marketing/*
+  const mktForbidden = await req('/api/admin/marketing/overview', {
+    headers: { Authorization: `Bearer ${userToken}` }
+  });
+  assert.equal(mktForbidden.status, 403);
+
+  // Envejecer usuario de prueba para hacerlo elegible en su ciclo (sin afectar cooldown por envíos previos)
+  const capUserObj = await server.repo.findUserById('usr_cap_test');
+  capUserObj.createdAt = new Date(Date.now() - 5 * 86_400_000).toISOString();
+
+  // Overview + Config update
+  const mktOverview = await req('/api/admin/marketing/overview', {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(mktOverview.status, 200);
+  assert.equal(mktOverview.data.sequences.length, 7);
+  assert.equal(mktOverview.data.transportMode, 'mock');
+
+  const cfgSave = await req('/api/admin/marketing/config', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({
+      automationEnabled: true,
+      cooldownHours: 48,
+      dailySendCap: 250,
+      senderName: 'Equipo Submitt Test'
+    })
+  });
+  assert.equal(cfgSave.status, 200);
+  assert.equal(cfgSave.data.config.automationEnabled, true);
+  assert.equal(cfgSave.data.config.cooldownHours, 48);
+
+  const verifyTr = await req('/api/admin/marketing/verify-transport', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({})
+  });
+  assert.equal(verifyTr.status, 200);
+  assert.equal(verifyTr.data.ok, true);
+
+  // Preview + Test Email (no debe crear logs ni afectar cooldown)
+  const mktPreview = await req('/api/admin/marketing/preview', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ state: 'FREE_EXHAUSTED', step: 1 })
+  });
+  assert.equal(mktPreview.status, 200);
+  assert.ok(mktPreview.data.html.includes('Submitt'));
+
+  const beforeTestLogs = (await server.repo.listMarketingLogs({})).length;
+  const mktTest = await req('/api/admin/marketing/dispatch', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({
+      mode: 'send_test',
+      recipientEmail: 'qa@submittcv.com',
+      state: 'FREE_EXHAUSTED',
+      step: 1
+    })
+  });
+  assert.equal(mktTest.status, 200);
+  assert.ok(capturedEmails.at(-1).subject.startsWith('[TEST]'));
+  assert.equal((await server.repo.listMarketingLogs({})).length, beforeTestLogs);
+
+  // Dry run -> Send batch -> Cooldown blocks immediate second batch
+  const dry1 = await req('/api/admin/marketing/dispatch', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ mode: 'dry_run', targetState: 'ALL' })
+  });
+  assert.equal(dry1.status, 200);
+  assert.ok(dry1.data.eligibleCount >= 1);
+
+  const batch1 = await req('/api/admin/marketing/dispatch', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ mode: 'send_batch', targetState: 'ALL' })
+  });
+  assert.equal(batch1.status, 200);
+  assert.ok(batch1.data.sentCount >= 1);
+  const lastBatchEmail = capturedEmails.at(-1);
+  assert.ok(lastBatchEmail.headers['List-Unsubscribe']);
+  assert.equal(lastBatchEmail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+
+  // Verificar tracking pixel & click tracking extraídos del HTML enviado
+  const openMatch = lastBatchEmail.html.match(/\/api\/marketing\/t\/o\?t=([^"&]+)/);
+  const clickMatch = lastBatchEmail.html.match(/\/api\/marketing\/t\/c\?t=([^"&]+)/);
+  assert.ok(openMatch?.[1] && clickMatch?.[1], 'El correo debe incluir píxel de apertura y link de clic firmado');
+  const openPixelRes = await fetch(`${BASE}/api/marketing/t/o?t=${openMatch[1]}`);
+  assert.equal(openPixelRes.status, 200);
+  assert.equal(openPixelRes.headers.get('content-type'), 'image/gif');
+  const clickRedirRes = await fetch(`${BASE}/api/marketing/t/c?t=${clickMatch[1]}`, { redirect: 'manual' });
+  assert.equal(clickRedirRes.status, 302);
+  assert.ok(clickRedirRes.headers.get('location')?.startsWith('https://'));
+  const badTrackRes = await fetch(`${BASE}/api/marketing/t/c?t=tampered.sig`);
+  assert.equal(badTrackRes.status, 400);
+
+  // Segundo dry run inmediato debe devolver 0 por cooldownHours
+  const dry2 = await req('/api/admin/marketing/dispatch', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ mode: 'dry_run', targetState: 'ALL' })
+  });
+  assert.equal(dry2.status, 200);
+  assert.equal(dry2.data.eligibleCount, 0);
+
+  // Broadcast: recipients + preview + campaign
+  const recRes = await req('/api/admin/marketing/recipients', {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(recRes.status, 200);
+  assert.ok(recRes.data.recipients.length >= 1);
+
+  const bcSend = await req('/api/admin/marketing/broadcast', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({
+      mode: 'send_campaign',
+      recipientIds: recRes.data.recipients.map((r) => r.id),
+      subject: 'Novedad para {nombre}',
+      headline: 'Hola {nombre}',
+      bodyText: 'Mensaje de prueba para tu cuenta ({plan}).',
+      ctaLabel: 'Ir a Mi Cuenta',
+      ctaPathOrUrl: '/cuenta'
+    })
+  });
+  assert.equal(bcSend.status, 200);
+  assert.ok(bcSend.data.sentCount >= 1);
+
+  // Logs con filtro OPENED deben reflejar el open/click registrado arriba
+  const openedLogsRes = await req('/api/admin/marketing/logs?status=OPENED', {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(openedLogsRes.status, 200);
+  assert.ok(openedLogsRes.data.logs.length >= 1);
+  assert.ok(openedLogsRes.data.logs[0].clickCount >= 1);
+
+  // Rebote duro (550) debe marcar al usuario como marketingBounced y excluirlo de futuros envíos
+  bounceTargetEmail = 'zero_cap@outlook.com';
+  const bounceBc = await req('/api/admin/marketing/broadcast', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({
+      mode: 'send_campaign',
+      recipientIds: ['usr_cap_test'],
+      subject: 'Test bounce',
+      headline: 'Test',
+      bodyText: 'Cuerpo',
+      ctaLabel: 'Ir',
+      ctaPathOrUrl: '/'
+    })
+  });
+  assert.equal(bounceBc.status, 200);
+  assert.equal(bounceBc.data.failedCount, 1);
+  const bouncedUserAfter = await server.repo.findUserById('usr_cap_test');
+  assert.equal(bouncedUserAfter.marketingBounced, true);
+  bounceTargetEmail = '';
+
+  // Baja RFC 8058 One-Click + página /desuscribirse + preferencia en /api/profile/marketing
+  const unsubPageRes = await fetch(`${BASE}/desuscribirse`);
+  assert.equal(unsubPageRes.status, 200);
+
+  const targetToken = await server.repo.ensureUserUnsubscribeToken(linkedUser.id);
+  const unsubGet = await req(`/api/marketing/unsubscribe?token=${encodeURIComponent(targetToken)}`);
+  assert.equal(unsubGet.status, 200);
+  assert.equal(unsubGet.data.subscribed, true);
+
+  const unsubPost = await fetch(`${BASE}/api/marketing/unsubscribe?token=${encodeURIComponent(targetToken)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'List-Unsubscribe=One-Click'
+  });
+  assert.equal(unsubPost.status, 200);
+  const unsubData = await unsubPost.json();
+  assert.equal(unsubData.subscribed, false);
+
+  const togglePrefRes = await req('/api/profile/marketing', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({ marketingOptIn: true })
+  });
+  assert.equal(togglePrefRes.status, 200);
+  assert.equal(togglePrefRes.data.marketingOptIn, true);
+
+  // Cron endpoint protegido con CRON_SECRET
+  const cronDenied = await req('/api/marketing/cron');
+  assert.equal(cronDenied.status, 401);
+  const cronAllowed = await req('/api/marketing/cron', {
+    headers: { Authorization: 'Bearer cron-test-secret-123456' }
+  });
+  assert.equal(cronAllowed.status, 200);
+
+  // Transaccional al aprobar pago
+  const emailsBeforePay = capturedEmails.length;
+  const txPay = await server.repo.createPayment({
+    id: 'pay_tx_email',
+    userId: linkedUser.id,
+    userEmail: linkedUser.email,
+    planId: 'plus_90',
+    planName: 'Plus',
+    method: 'yape',
+    currency: 'PEN',
+    amount: 25,
+    creditsGranted: 50,
+    referenceCode: '',
+    status: 'pending',
+    createdAt: new Date().toISOString()
+  });
+  const approveTx = await req(`/api/admin/payments/${txPay.id}/review`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ action: 'approve' })
+  });
+  assert.equal(approveTx.status, 200);
+  await new Promise((r) => setTimeout(r, 40));
+  assert.ok(capturedEmails.length > emailsBeforePay, 'Debe enviar correo transaccional al aprobar el pago');
+  assert.ok(capturedEmails.at(-1).subject.includes('Pago confirmado'));
+
+  setEmailTransportOverride(null);
+  console.log('✓ Módulo completo de Email Marketing (Ciclo de Vida, Broadcast, Tracking, Bajas, Rebotes, Cron, Transaccionales) verificado');
 
   console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Caché) verificado');
 } finally {
