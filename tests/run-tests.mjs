@@ -534,13 +534,30 @@ try {
       matchScore: prep.data.result.matchScore,
       answers: prep.data.result.answers,
       reservationId: prep.data.reservationId,
-      usage: { inputTokens: 'not-a-number', costUsd: -5 },
+      usage: {
+        inputTokens: 'not-a-number',
+        costUsd: -5,
+        steps: 999,
+        localDone: true,
+        stepStats: Array.from({ length: 20 }, (_, i) => ({
+          s: i + 1,
+          in: 1200,
+          out: 80,
+          r: 14,
+          ax: 950,
+          ops: ['c', 'bad_op', 't']
+        }))
+      },
       status: 'applied'
     })
   });
   assert.equal(logRes.status, 201);
   assert.equal(logRes.data.application.usage.inputTokens, 0);
   assert.equal(logRes.data.application.usage.costUsd, 0);
+  assert.equal(logRes.data.application.usage.steps, 50);
+  assert.equal(logRes.data.application.usage.localDone, true);
+  assert.equal(logRes.data.application.usage.stepStats.length, 12);
+  assert.deepEqual(logRes.data.application.usage.stepStats[0].ops, ['c', 't']);
   const appId = logRes.data.application.id;
 
   const refundConsumed = await req('/api/apply/refund', {
@@ -802,9 +819,14 @@ try {
 
   let observeTick = 0;
   let stepApiHitCount = 0;
+  let loggedUsageFromLoop = null;
   const origFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
-    if (String(url).includes('/api/agent/step')) stepApiHitCount += 1;
+    const urlStr = String(url);
+    if (urlStr.includes('/api/agent/step')) stepApiHitCount += 1;
+    if (urlStr.includes('/api/apply/log') && init?.body) {
+      try { loggedUsageFromLoop = JSON.parse(init.body)?.usage || null; } catch {}
+    }
     return origFetch(url, init);
   };
   try {
@@ -841,6 +863,12 @@ try {
     assert.equal(loopRes.status, 'applied');
     assert.equal(observeTick, 3, 'Debe esperar carga en tick 1, enviar en tick 2 y confirmar en tick 3');
     assert.equal(stepApiHitCount, 1, 'Debe hacer 1 sola llamada LLM evitando wait vacío y confirmación final');
+    assert.equal(loggedUsageFromLoop?.steps, 1);
+    assert.equal(loggedUsageFromLoop?.localDone, true);
+    assert.equal(loggedUsageFromLoop?.stepStats?.length, 1);
+    assert.equal(loggedUsageFromLoop.stepStats[0].r, 1);
+    assert.equal(loggedUsageFromLoop.stepStats[0].ax, '[9] button "Enviar mi CV"'.length);
+    assert.deepEqual(loggedUsageFromLoop.stepStats[0].ops, ['c']);
   } finally {
     globalThis.fetch = origFetch;
   }

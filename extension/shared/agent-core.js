@@ -58,15 +58,47 @@ export async function navigateTabAndWait(tabId, url, signal, extraWaitMs = 900) 
   }
 }
 
-export function accumulateUsage(total, stepUsage) {
+const OP_CODE_MAP = { click: 'c', type: 't', select: 's', scroll: 'sc', wait: 'w', key: 'k' };
+
+function extractStepOps(stepPayload = {}) {
+  const decision = stepPayload?.result || {};
+  if (stepPayload?.alreadyApplied || decision.status === 'skip') return ['skip'];
+  if (decision.status === 'done') return ['done'];
+  if (decision.status === 'ask_user') return ['ask'];
+  if (decision.status === 'blocked') return ['block'];
+  const actionOps = (Array.isArray(decision.actions) ? decision.actions : [])
+    .map((a) => OP_CODE_MAP[String(a?.op || '').toLowerCase()])
+    .filter(Boolean);
+  if (decision.status === 'ready_to_submit') {
+    return ['rs', ...actionOps].slice(0, 6);
+  }
+  return actionOps.slice(0, 6);
+}
+
+export function accumulateUsage(total, stepUsage, stepMeta = null) {
   if (!stepUsage) return total;
+  const nextSteps = (total.steps || 0) + 1;
+  const prevStats = Array.isArray(total.stepStats) ? total.stepStats : [];
+  const nextStats = stepMeta && prevStats.length < 12
+    ? [...prevStats, {
+        s: nextSteps,
+        in: Number(stepUsage.inputTokens || 0),
+        out: Number(stepUsage.outputTokens || 0),
+        r: Number(stepMeta.refsCount || 0),
+        ax: Number(stepMeta.axChars || 0),
+        ops: Array.isArray(stepMeta.ops) ? stepMeta.ops.slice(0, 6) : []
+      }]
+    : prevStats;
   return {
     provider: stepUsage.provider || total.provider,
     model: stepUsage.model || total.model,
     inputTokens: total.inputTokens + Number(stepUsage.inputTokens || 0),
     cachedTokens: (total.cachedTokens || 0) + Number(stepUsage.cachedTokens || 0),
     outputTokens: total.outputTokens + Number(stepUsage.outputTokens || 0),
-    costUsd: Number((total.costUsd + Number(stepUsage.costUsd || 0)).toFixed(6))
+    costUsd: Number((total.costUsd + Number(stepUsage.costUsd || 0)).toFixed(6)),
+    steps: nextSteps,
+    localDone: Boolean(total.localDone),
+    stepStats: nextStats
   };
 }
 
@@ -235,7 +267,7 @@ export async function runAgentJobLoop({
 }) {
   let reservationId = null;
   let jobUrl = '';
-  let usageTotal = { provider: '', model: '', inputTokens: 0, outputTokens: 0, costUsd: 0 };
+  let usageTotal = { provider: '', model: '', inputTokens: 0, cachedTokens: 0, outputTokens: 0, costUsd: 0, steps: 0, localDone: false, stepStats: [] };
   let lastJobMeta = { title: '', company: '', matchScore: 0, url: '', matchedKeywords: [], missingRequirements: [] };
   const capturedAnswers = [];
   let cachedJobContext = null;
@@ -313,6 +345,7 @@ export async function runAgentJobLoop({
 
       if (clickedSubmitBtn && hasConfirmText && !hasOpenInputs && !obs.digest?.hasCaptcha) {
         applicationSubmitted = true;
+        usageTotal = { ...usageTotal, localDone: true };
         return finalizeAppliedSuccess({
           apiBase,
           token,
@@ -384,7 +417,11 @@ export async function runAgentJobLoop({
       userResponse = '';
       pendingLearnedFact = null;
       reservationId = stepPayload.reservationId || reservationId;
-      usageTotal = accumulateUsage(usageTotal, stepPayload.usage);
+      usageTotal = accumulateUsage(usageTotal, stepPayload.usage, {
+        refsCount: refList.length,
+        axChars: String(obs.outlineText || '').length,
+        ops: extractStepOps(stepPayload)
+      });
 
       if (stepPayload.updatedPreferences) {
         callbacks.onPreferencesUpdated?.(stepPayload.updatedPreferences);

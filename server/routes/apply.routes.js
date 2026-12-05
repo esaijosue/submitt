@@ -71,20 +71,38 @@ function learnFactIntoPreferences(prefs = {}, learnedFact) {
   return changed ? next : null;
 }
 
+const ALLOWED_STEP_OPS = new Set(['c', 't', 's', 'sc', 'w', 'k', 'rs', 'done', 'skip', 'ask', 'block']);
+
 function sanitizeUsage(rawUsage) {
   const src = rawUsage && typeof rawUsage === 'object' ? rawUsage : {};
-  const toSafeNonNegInt = (v) => {
+  const toSafeNonNegInt = (v, cap = 1_000_000) => {
     const n = Number(v);
-    return Number.isFinite(n) && n >= 0 ? Math.min(1_000_000, Math.round(n)) : 0;
+    return Number.isFinite(n) && n >= 0 ? Math.min(cap, Math.round(n)) : 0;
   };
   const cost = Number(src.costUsd);
+  const rawStats = Array.isArray(src.stepStats) ? src.stepStats.slice(0, 12) : [];
+  const stepStats = rawStats
+    .filter((st) => st && typeof st === 'object')
+    .map((st, idx) => ({
+      s: toSafeNonNegInt(st.s ?? idx + 1, 50),
+      in: toSafeNonNegInt(st.in),
+      out: toSafeNonNegInt(st.out),
+      r: toSafeNonNegInt(st.r, 200),
+      ax: toSafeNonNegInt(st.ax, 50_000),
+      ops: Array.isArray(st.ops)
+        ? st.ops.map((o) => String(o || '')).filter((o) => ALLOWED_STEP_OPS.has(o)).slice(0, 6)
+        : []
+    }));
   return {
     provider: typeof src.provider === 'string' ? src.provider.slice(0, 40) : '',
     model: typeof src.model === 'string' ? src.model.slice(0, 80) : '',
     inputTokens: toSafeNonNegInt(src.inputTokens),
     cachedTokens: toSafeNonNegInt(src.cachedTokens),
     outputTokens: toSafeNonNegInt(src.outputTokens),
-    costUsd: Number.isFinite(cost) && cost >= 0 ? Math.min(10, Number(cost.toFixed(6))) : 0
+    costUsd: Number.isFinite(cost) && cost >= 0 ? Math.min(10, Number(cost.toFixed(6))) : 0,
+    ...(src.steps !== undefined ? { steps: toSafeNonNegInt(src.steps, 50) } : {}),
+    ...(src.localDone !== undefined ? { localDone: Boolean(src.localDone) } : {}),
+    ...(stepStats.length ? { stepStats } : {})
   };
 }
 
