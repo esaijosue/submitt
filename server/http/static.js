@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { MESSAGES, MIME_TYPES } from '../constants/messages.es.js';
+import { securityHeadersFor } from './response.js';
 
 function isWithinBaseDir(baseDir, candidatePath) {
   const rel = path.relative(baseDir, candidatePath);
@@ -9,7 +10,8 @@ function isWithinBaseDir(baseDir, candidatePath) {
 }
 
 const CLEAN_HTML_ALIASES = {
-  '/cuenta': '/account.html'
+  '/cuenta': '/account.html',
+  '/blog/': '/blog.html'
 };
 
 function resolveMount(reqPath, mounts) {
@@ -30,48 +32,86 @@ function resolveMount(reqPath, mounts) {
   return null;
 }
 
+async function sendHtmlStatusPage(res, status, htmlFileName, mounts, config, fallbackText) {
+  const webMount = mounts.find((m) => m.prefix === '/');
+  if (webMount) {
+    const candidate = path.resolve(webMount.dir, htmlFileName);
+    if (isWithinBaseDir(webMount.dir, candidate)) {
+      try {
+        const html = await fsp.readFile(candidate, 'utf8');
+        res.writeHead(status, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          ...securityHeadersFor(config)
+        });
+        res.end(html);
+        return true;
+      } catch {
+        // Fallback to plain text if error template is missing
+      }
+    }
+  }
+  res.writeHead(status, {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...securityHeadersFor(config)
+  });
+  res.end(fallbackText);
+  return false;
+}
+
+export async function serveErrorHtml(res, status, mounts, config) {
+  return sendHtmlStatusPage(
+    res,
+    status >= 500 ? status : 500,
+    '500.html',
+    mounts,
+    config,
+    MESSAGES.server.internalError
+  );
+}
+
 export async function serveStaticAsset(req, res, pathname, mounts, config) {
   let decodedPath;
   try {
     decodedPath = decodeURIComponent(pathname);
   } catch {
-    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', ...securityHeadersFor(config) });
     res.end(MESSAGES.server.notFoundText);
     return;
   }
 
   const target = resolveMount(decodedPath, mounts);
   if (!target || !isWithinBaseDir(target.baseDir, target.fullPath)) {
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    if ((req.method === 'GET' || req.method === 'HEAD') && !path.extname(decodedPath)) {
+      await sendHtmlStatusPage(res, 404, '404.html', mounts, config, MESSAGES.server.notFoundText);
+      return;
+    }
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...securityHeadersFor(config) });
     res.end(MESSAGES.server.notFoundText);
     return;
   }
 
   let resolvedPath = target.fullPath;
-  let stat;
-  try {
-    stat = await fsp.stat(resolvedPath);
-  } catch {
-    if (target.allowCleanHtml) {
-      const htmlCandidate = `${resolvedPath}.html`;
-      if (isWithinBaseDir(target.baseDir, htmlCandidate)) {
-        try {
-          stat = await fsp.stat(htmlCandidate);
-          resolvedPath = htmlCandidate;
-        } catch {
-          stat = null;
-        }
+  let stat = await fsp.stat(resolvedPath).catch(() => null);
+
+  if ((!stat || stat.isDirectory()) && target.allowCleanHtml) {
+    const htmlCandidate = `${resolvedPath}.html`;
+    if (isWithinBaseDir(target.baseDir, htmlCandidate)) {
+      const htmlStat = await fsp.stat(htmlCandidate).catch(() => null);
+      if (htmlStat && htmlStat.isFile()) {
+        stat = htmlStat;
+        resolvedPath = htmlCandidate;
       }
-    }
-    if (!stat) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end(MESSAGES.server.notFoundText);
-      return;
     }
   }
 
-  if (stat.isDirectory()) {
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+  if (!stat || stat.isDirectory()) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && !path.extname(decodedPath)) {
+      await sendHtmlStatusPage(res, 404, '404.html', mounts, config, MESSAGES.server.notFoundText);
+      return;
+    }
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...securityHeadersFor(config) });
     res.end(MESSAGES.server.notFoundText);
     return;
   }
@@ -96,7 +136,8 @@ export async function serveStaticAsset(req, res, pathname, mounts, config) {
   res.writeHead(200, {
     'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
     'Cache-Control': cacheControl,
-    ETag: etag
+    ETag: etag,
+    ...securityHeadersFor(config)
   });
 
   const stream = fs.createReadStream(resolvedPath);

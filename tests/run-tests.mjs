@@ -905,11 +905,25 @@ try {
   assert.equal(overview.data.metrics.revenuePen, 15);
 
   // Páginas públicas con URLs limpias (sin .html) y compatibilidad retroactiva
-  for (const pagePath of ['/', '/login', '/cuenta', '/admin', '/privacidad', '/terminos', '/cookies', '/contacto', '/login.html']) {
+  for (const pagePath of ['/', '/login', '/cuenta', '/admin', '/blog', '/blog/', '/blog/pretension-salarial-computrabajo-bumeran', '/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran', '/privacidad', '/terminos', '/cookies', '/contacto', '/login.html']) {
     const pageRes = await fetch(`${BASE}${pagePath}`);
     assert.equal(pageRes.status, 200, `${pagePath} debe responder 200`);
     assert.ok(pageRes.headers.get('content-type')?.includes('text/html'));
+    assert.equal(pageRes.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(pageRes.headers.get('x-frame-options'), 'DENY');
+    assert.equal(pageRes.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
   }
+
+  // Página 404 personalizada para rutas HTML vs text/plain para assets inexistentes
+  const notFoundPage = await fetch(`${BASE}/ruta-inexistente-xyz`);
+  assert.equal(notFoundPage.status, 404);
+  assert.ok(notFoundPage.headers.get('content-type')?.includes('text/html'));
+  const notFoundHtml = await notFoundPage.text();
+  assert.ok(notFoundHtml.includes('Esta página no existe'));
+
+  const notFoundAsset = await fetch(`${BASE}/archivo-inexistente.js`);
+  assert.equal(notFoundAsset.status, 404);
+  assert.ok(notFoundAsset.headers.get('content-type')?.includes('text/plain'));
 
   // Google OAuth endpoints: estado sin claves, rechazo CSRF y vinculación de cuenta
   const providersRes = await req('/api/auth/providers');

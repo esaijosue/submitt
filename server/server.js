@@ -12,7 +12,7 @@ import { MESSAGES } from './constants/messages.es.js';
 import { httpError } from './http/errors.js';
 import { corsHeadersFor, handleRouteError, sendJson } from './http/response.js';
 import { createRateLimiter } from './http/rate-limit.js';
-import { serveStaticAsset } from './http/static.js';
+import { serveErrorHtml, serveStaticAsset } from './http/static.js';
 import { createRealtimeHub } from './http/events.js';
 import { handleAuthRoutes } from './routes/auth.routes.js';
 import { handleProfileRoutes } from './routes/profile.routes.js';
@@ -119,6 +119,11 @@ export async function createAppServer() {
 
       throw httpError.notFound(MESSAGES.server.routeNotFound);
     } catch (err) {
+      if (!res.headersSent && req.url && !req.url.startsWith('/api/') && (!err?.status || err.status >= 500)) {
+        console.error('[submitt:page-error]', req.method, req.url, err);
+        await serveErrorHtml(res, err?.status || 500, STATIC_MOUNTS, config).catch(() => {});
+        return;
+      }
       handleRouteError(req, res, err, config);
     }
   });

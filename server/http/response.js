@@ -28,9 +28,23 @@ export function corsHeadersFor(req, config) {
   };
 }
 
+export function securityHeadersFor(config) {
+  const headers = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
+  };
+  if (config?.isProd) {
+    headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+  }
+  return headers;
+}
+
 export function sendJson(req, res, status, data, config, extraHeaders = {}) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
+    ...securityHeadersFor(config),
     ...corsHeadersFor(req, config),
     ...extraHeaders
   });
