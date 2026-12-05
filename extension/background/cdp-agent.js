@@ -137,8 +137,9 @@ export async function observeTab(tabId, sendToTabSafe) {
   const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 55 }).catch(() => '');
   const imageBase64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
 
-  const outlineBase = (scanRes?.outlineText || '').length >= 120
-    ? scanRes.outlineText
+  const hasModalOutline = Boolean(scanRes?.modalScoped && (scanRes?.outlineText || '').trim().length > 0);
+  const outlineBase = (hasModalOutline || (scanRes?.outlineText || '').length >= 120)
+    ? (scanRes?.outlineText || '')
     : `${scanRes?.outlineText || ''}\n${pageSnap?.digest?.textDigest || ''}`.trim();
 
   return {

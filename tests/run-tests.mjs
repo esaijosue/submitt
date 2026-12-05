@@ -25,6 +25,7 @@ const { makePasswordHash, verifyPassword } = await import('../server/auth/passwo
 const { canonicalizeEmail, isDisposableEmail } = await import('../server/auth/email-guard.js');
 const { buildCompactPromptsInput } = await import('../server/llm/prompts.js');
 const { buildPrepareCacheKey, normalizeOfferUrl } = await import('../server/routes/apply.routes.js');
+const { estimateCostUsd } = await import('../server/llm/providers.js');
 const { safeJsonParse, sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult, normalizeAgentStepResult } = await import('../server/llm-gateway.js');
 const { parseCvHeuristic, parseIntegerDigitsPreservingDecimals } = await import('../server/llm/heuristics.js');
 const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults, resolveExpiredCycle } = await import('../server/db/defaults.js');
@@ -207,6 +208,9 @@ assert.equal(canonicalizeEmail('J.uan.Perez+submitt@gmail.com'), 'juanperez@gmai
 assert.equal(canonicalizeEmail('ana.test+promo@outlook.com'), 'ana.test@outlook.com');
 assert.equal(isDisposableEmail('temp@mailinator.com'), true);
 assert.equal(isDisposableEmail('real@gmail.com'), false);
+assert.equal(estimateCostUsd('gemini-3.5-flash', 20_000, 1_000, 0), 0.039);
+assert.equal(estimateCostUsd('gemini-3.5-flash', 20_000, 1_000, 10_000), 0.0255);
+assert.equal(estimateCostUsd('gemini-3.5-flash-lite', 20_000, 1_000, 10_000), 0.0058);
 console.log('✓ Pruebas unitarias de seguridad, hashing y caché verificadas');
 
 // 4. Pruebas de integración HTTP (happy path + casos negativos y autorización)

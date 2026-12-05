@@ -2,6 +2,7 @@ import { ALLOWED_LLM_PROVIDERS, MESSAGES } from '../constants/messages.es.js';
 import { httpError } from '../http/errors.js';
 
 const MODEL_RATES_USD_PER_1M = {
+  'google/gemini-3.8-flash': { input: 0.75, output: 3.75 },
   'google/gemini-3.5-flash': { input: 1.50, output: 9.00 },
   'google/gemini-3.5-flash-lite': { input: 0.30, output: 2.50 },
   'google/gemini-2.5-flash-lite': { input: 0.10, output: 0.40 },
@@ -10,6 +11,7 @@ const MODEL_RATES_USD_PER_1M = {
   'deepseek/deepseek-v4.1-flash': { input: 0.09, output: 0.20 },
   'deepseek/deepseek-v4.1-flash:floor': { input: 0.05, output: 0.18 },
   'anthropic/claude-3-5-haiku': { input: 0.80, output: 4.00 },
+  'gemini-3.8-flash': { input: 0.75, output: 3.75 },
   'gemini-3.5-flash': { input: 1.50, output: 9.00 },
   'gemini-3.5-flash-lite': { input: 0.30, output: 2.50 },
   'gemini-2.5-flash-lite': { input: 0.10, output: 0.40 },
@@ -21,9 +23,16 @@ const MODEL_RATES_USD_PER_1M = {
   'local_heuristic': { input: 0, output: 0 }
 };
 
-export function estimateCostUsd(model, inputTokens, outputTokens) {
+export function estimateCostUsd(model, inputTokens, outputTokens, cachedTokens = 0) {
   const rate = MODEL_RATES_USD_PER_1M[model] || { input: 0.15, output: 0.60 };
-  const cost = (inputTokens / 1_000_000) * rate.input + (outputTokens / 1_000_000) * rate.output;
+  const safeInput = Math.max(0, Number(inputTokens || 0));
+  const safeCached = Math.max(0, Math.min(safeInput, Number(cachedTokens || 0)));
+  const uncachedInput = Math.max(0, safeInput - safeCached);
+  const cacheRate = /^gemini-(?:[3-9]|2\.5)|^google\/gemini-(?:[3-9]|2\.5)/i.test(String(model || '')) ? rate.input * 0.1 : rate.input;
+  const cost =
+    (uncachedInput / 1_000_000) * rate.input +
+    (safeCached / 1_000_000) * cacheRate +
+    (Math.max(0, Number(outputTokens || 0)) / 1_000_000) * rate.output;
   return Number(cost.toFixed(6));
 }
 
@@ -176,9 +185,15 @@ const PROVIDER_HANDLERS = {
     };
   },
 
-  async gemini({ model, llmConfig, systemPrompt, userPrompt, pdfBase64, imageBase64, imageMimeType = 'image/jpeg', maxOutputTokens = 700, timeoutMs, apiKey }) {
+  async gemini({ model, llmConfig, systemPrompt, staticUserPrompt = '', userPrompt, pdfBase64, imageBase64, imageMimeType = 'image/jpeg', maxOutputTokens = 700, timeoutMs, apiKey }) {
     if (!apiKey) throw httpError.badRequest(MESSAGES.llm.missingApiKey('GEMINI_API_KEY'));
-    const parts = [{ text: userPrompt }];
+    const parts = [];
+    if (staticUserPrompt) {
+      parts.push({ text: staticUserPrompt });
+    }
+    if (userPrompt) {
+      parts.push({ text: userPrompt });
+    }
     if (pdfBase64) {
       parts.push({ inline_data: { mime_type: 'application/pdf', data: pdfBase64 } });
     }
@@ -216,10 +231,12 @@ const PROVIDER_HANDLERS = {
       throw httpError.unprocessable(MESSAGES.llm.invalidJsonResponse);
     }
     const metaUsage = data.usageMetadata || {};
+    const cachedTokens = Number(metaUsage.cachedContentTokenCount || 0);
     const outTokens = (metaUsage.candidatesTokenCount || 0) + (metaUsage.thoughtsTokenCount || 0);
     return {
       parsed: safeJsonParse(text),
-      inputTokens: metaUsage.promptTokenCount || estimateTokens(systemPrompt + userPrompt + (imageBase64 ? 1100 : 0)),
+      inputTokens: metaUsage.promptTokenCount || estimateTokens(`${systemPrompt}${staticUserPrompt}${userPrompt}` + (imageBase64 ? 1100 : 0)),
+      cachedTokens,
       outputTokens: outTokens || estimateTokens(text)
     };
   },
@@ -354,7 +371,7 @@ export function mapFallbackTarget(provider, model) {
   return null;
 }
 
-export async function callProvider({ llmConfig = {}, systemPrompt, userPrompt, pdfBase64, imageBase64, imageMimeType = 'image/jpeg', maxOutputTokens = 700, runtimeConfig }) {
+export async function callProvider({ llmConfig = {}, systemPrompt, staticUserPrompt = '', userPrompt, pdfBase64, imageBase64, imageMimeType = 'image/jpeg', maxOutputTokens = 700, runtimeConfig }) {
   const cfg = llmConfig || {};
   const provider = cfg.provider || 'openrouter';
   const model = cfg.model || 'google/gemini-2.5-flash-lite';
@@ -364,13 +381,15 @@ export async function callProvider({ llmConfig = {}, systemPrompt, userPrompt, p
     const handler = targetProvider === 'openai' || targetProvider === 'openai_compatible'
       ? PROVIDER_HANDLERS.openaiCompatible
       : PROVIDER_HANDLERS[targetProvider];
+    const combinedPrompt = staticUserPrompt ? `${staticUserPrompt}\n${userPrompt || ''}`.trim() : userPrompt;
 
     const out = await handler({
       provider: targetProvider,
       model: targetModel,
       llmConfig: cfg,
       systemPrompt,
-      userPrompt,
+      staticUserPrompt: targetProvider === 'gemini' ? staticUserPrompt : '',
+      userPrompt: targetProvider === 'gemini' ? userPrompt : combinedPrompt,
       pdfBase64,
       imageBase64,
       imageMimeType,

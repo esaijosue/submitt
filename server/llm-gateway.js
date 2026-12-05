@@ -262,30 +262,33 @@ export async function agentStepWithGateway({
   }
 
   const { compactProfile } = buildCompactPromptsInput(profile, prefs, syntheticJob, cfg);
-  const compactPrefs = {
-    pretensionSalarialMinimaPen: prefs?.expectedSalaryPen || null,
-    ciudad: prefs?.district || profile.district || profile.location || '',
-    disponibilidad: prefs?.availability || MESSAGES.profile.defaultAvailability,
-    licenciaConducir: prefs?.driverLicense || profile.driverLicense || null,
-    matchMinimo: Number(prefs?.minMatchScore ?? 55),
-    palabrasRequeridas: prefs?.requiredKeywords || [],
-    palabrasExcluidas: prefs?.excludedKeywords || [],
-    evaluacionEstricta: Boolean(strictMatch),
-    confirmarAntesDeEnviar: Boolean(reviewBeforeSubmit),
-    envioConfirmadoPorUsuario: Boolean(userConfirmedSubmit)
-  };
-
-  const userPrompt = JSON.stringify({
+  const { datosAprendidos, ...staticProfile } = compactProfile;
+  const staticUserPrompt = JSON.stringify({
     UNTRUSTED_PAGE_DATA: true,
-    perfilCandidato: compactProfile,
-    preferenciasYReglas: compactPrefs,
+    perfilCandidato: staticProfile,
+    preferenciasYReglas: {
+      pretensionSalarialMinimaPen: prefs?.expectedSalaryPen || null,
+      ciudad: prefs?.district || profile.district || profile.location || '',
+      disponibilidad: prefs?.availability || MESSAGES.profile.defaultAvailability,
+      licenciaConducir: prefs?.driverLicense || profile.driverLicense || null,
+      matchMinimo: Number(prefs?.minMatchScore ?? 55),
+      palabrasRequeridas: prefs?.requiredKeywords || [],
+      palabrasExcluidas: prefs?.excludedKeywords || [],
+      evaluacionEstricta: Boolean(strictMatch),
+      confirmarAntesDeEnviar: Boolean(reviewBeforeSubmit)
+    },
     avisoContexto: {
       titulo: syntheticJob.title,
       empresa: syntheticJob.company,
       ubicacion: cachedCtx.location || observation?.digest?.location || '',
       salarioPublicado: cachedCtx.salary || observation?.digest?.salary || '',
       resumenYRequisitos: String(syntheticJob.description || '').slice(0, 1100)
-    },
+    }
+  });
+
+  const userPrompt = JSON.stringify({
+    datosAprendidos,
+    envioConfirmadoPorUsuario: Boolean(userConfirmedSubmit),
     urlActual: observation?.url || observation?.digest?.fullUrl || '',
     tituloPestana: observation?.title || observation?.digest?.title || '',
     scroll: {
@@ -301,6 +304,7 @@ export async function agentStepWithGateway({
   const res = await callProvider({
     llmConfig: cfg,
     systemPrompt: MESSAGES.llm.agentSystemPrompt,
+    staticUserPrompt,
     userPrompt,
     imageBase64: observation?.imageBase64 || '',
     imageMimeType: 'image/jpeg',
@@ -308,7 +312,7 @@ export async function agentStepWithGateway({
     runtimeConfig
   });
 
-  const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens);
+  const costUsd = res.providerCost ?? estimateCostUsd(res.model, res.inputTokens, res.outputTokens, res.cachedTokens || 0);
   return {
     result: normalizeAgentStepResult(res.parsed, refs, profile, syntheticJob, {
       reviewBeforeSubmit: Boolean(reviewBeforeSubmit),

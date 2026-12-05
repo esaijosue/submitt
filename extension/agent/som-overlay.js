@@ -225,11 +225,66 @@ function buildDomOutlineText(scopes, refLineMap) {
   return lines.join('\n').slice(0, 7800);
 }
 
+function isForegroundAtPoint(doc, rootEl) {
+  const rect = rootEl.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const pts = [
+    [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)],
+    [Math.round(rect.left + rect.width / 2), Math.round(rect.top + Math.min(rect.height * 0.25, 120))],
+    [Math.round(rect.left + rect.width / 2), Math.round(rect.bottom - Math.min(rect.height * 0.25, 120))]
+  ];
+  for (const [x, y] of pts) {
+    if (x < 0 || x > vw || y < 0 || y > vh) continue;
+    const hit = doc.elementFromPoint(x, y);
+    if (hit && (hit === rootEl || rootEl.contains(hit))) return true;
+  }
+  return false;
+}
+
+function findActiveModalRoot(doc = document) {
+  const candidates = [...doc.querySelectorAll('dialog[open], [aria-modal="true"], [role="dialog"]')];
+  const valid = [];
+  for (const el of candidates) {
+    if (!isVisible(el)) continue;
+    const st = (doc.defaultView || window).getComputedStyle(el);
+    if (parseFloat(st.opacity || '1') <= 0.05) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 280 || rect.height < 180) continue;
+    if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= window.innerWidth || rect.top >= window.innerHeight) continue;
+    if (!isForegroundAtPoint(doc, el)) continue;
+
+    const hasEditable = [...el.querySelectorAll('input:not([type="hidden"]), textarea, select, [contenteditable]:not([contenteditable="false"])')]
+      .some((f) => isVisible(f) && !isDisabled(f));
+    const clickableCount = [...el.querySelectorAll('button, [role="button"], [role="radio"], [role="checkbox"], a[href]')]
+      .filter((c) => isVisible(c) && !isDisabled(c)).length;
+    if (!hasEditable && clickableCount < 2) continue;
+
+    const priority = (el.tagName === 'DIALOG' && el.hasAttribute('open')) || el.getAttribute('aria-modal') === 'true' ? 2 : 1;
+    valid.push({ el, priority, area: rect.width * rect.height });
+  }
+  if (!valid.length) return null;
+  valid.sort((a, b) => (b.priority - a.priority) || (b.area - a.area));
+  return valid[0].el;
+}
+
+function collectActivePopupScopes(doc, modalEl) {
+  const popupScopes = [];
+  for (const popup of doc.querySelectorAll('[role="listbox"], [role="menu"]')) {
+    if (modalEl.contains(popup) || !isVisible(popup)) continue;
+    const rect = popup.getBoundingClientRect();
+    if (rect.width < 80 || rect.height < 36) continue;
+    if (!isForegroundAtPoint(doc, popup)) continue;
+    collectDocumentScopes(popup, doc, 0, 0, popupScopes);
+  }
+  return popupScopes;
+}
+
 /**
  * Finds visible interactive/clickable controls across document, open Shadow DOMs, and accessible iframes,
  * stamps `data-submitt-ref` on each target, and builds a reading-order outline for the agent.
  */
-export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
+export function scanExtraClickableIcons(existingBoxes = [], startRef = 1, allowModal = true) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const seen = new Set();
@@ -263,9 +318,15 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     'svg'
   ].join(', ');
 
-  const scopes = collectDocumentScopes(document, document, 0, 0);
+  const activeModal = allowModal ? findActiveModalRoot(document) : null;
+  const scopes = activeModal
+    ? [...collectDocumentScopes(activeModal, document, 0, 0), ...collectActivePopupScopes(document, activeModal)]
+    : collectDocumentScopes(document, document, 0, 0);
   const candidates = [];
 
+  for (const prev of document.querySelectorAll('[data-submitt-ref]')) {
+    prev.removeAttribute('data-submitt-ref');
+  }
   for (const scope of scopes) {
     for (const prev of scope.root.querySelectorAll('[data-submitt-ref]')) {
       prev.removeAttribute('data-submitt-ref');
@@ -432,6 +493,9 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1) {
     });
   }
 
+  if (activeModal && !extras.length) {
+    return scanExtraClickableIcons(existingBoxes, startRef, false);
+  }
   const outlineText = buildDomOutlineText(scopes, refLineMap);
-  return { extras, selectOptionsByCenter, outlineText };
+  return { extras, selectOptionsByCenter, outlineText, modalScoped: Boolean(activeModal) };
 }

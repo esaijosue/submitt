@@ -73,16 +73,18 @@
         let extras = [];
         let selectOptionsByCenter = [];
         let outlineText = '';
+        let modalScoped = false;
         if (msg.scanExtras) {
           const scanned = somOverlay.scanExtraClickableIcons(baseBoxes, msg.nextRef || (baseBoxes.length + 1));
           extras = scanned?.extras || [];
           selectOptionsByCenter = scanned?.selectOptionsByCenter || [];
           outlineText = scanned?.outlineText || '';
+          modalScoped = Boolean(scanned?.modalScoped);
         }
         if (msg.paint !== false) {
           somOverlay.paintSomBoxes([...baseBoxes, ...extras]);
         }
-        sendResponse({ ok: true, extras, selectOptionsByCenter, outlineText });
+        sendResponse({ ok: true, extras, selectOptionsByCenter, outlineText, modalScoped });
         return;
       }
 

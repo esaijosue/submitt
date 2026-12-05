@@ -82,6 +82,7 @@ function sanitizeUsage(rawUsage) {
     provider: typeof src.provider === 'string' ? src.provider.slice(0, 40) : '',
     model: typeof src.model === 'string' ? src.model.slice(0, 80) : '',
     inputTokens: toSafeNonNegInt(src.inputTokens),
+    cachedTokens: toSafeNonNegInt(src.cachedTokens),
     outputTokens: toSafeNonNegInt(src.outputTokens),
     costUsd: Number.isFinite(cost) && cost >= 0 ? Math.min(10, Number(cost.toFixed(6))) : 0
   };

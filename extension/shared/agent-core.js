@@ -64,6 +64,7 @@ export function accumulateUsage(total, stepUsage) {
     provider: stepUsage.provider || total.provider,
     model: stepUsage.model || total.model,
     inputTokens: total.inputTokens + Number(stepUsage.inputTokens || 0),
+    cachedTokens: (total.cachedTokens || 0) + Number(stepUsage.cachedTokens || 0),
     outputTokens: total.outputTokens + Number(stepUsage.outputTokens || 0),
     costUsd: Number((total.costUsd + Number(stepUsage.costUsd || 0)).toFixed(6))
   };
