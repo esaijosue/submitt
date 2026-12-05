@@ -198,12 +198,12 @@ assert.equal(
   Object.keys(pruneSkippedMap({ 'https://a.test/1': Date.now(), 'https://old.test/2': Date.now() - 8 * 86_400_000 }, Date.now())).length,
   1
 );
-assert.equal(resolveExpiredCycle({ role: 'user', creditsExpiresAt: new Date(Date.now() + 60_000).toISOString() }, { credits: 5, dailyLimit: 5 }), null);
-assert.equal(resolveExpiredCycle({ role: 'admin', creditsExpiresAt: new Date(Date.now() - 60_000).toISOString() }, { credits: 5, dailyLimit: 5 }), null);
-const expReset = resolveExpiredCycle({ role: 'user', planId: 'pro_150', creditsBalance: 99, creditsExpiresAt: new Date(Date.now() - 1000).toISOString() }, { credits: 5, dailyLimit: 5 });
+assert.equal(resolveExpiredCycle({ role: 'user', creditsExpiresAt: new Date(Date.now() + 60_000).toISOString() }, { credits: 3, dailyLimit: 3 }), null);
+assert.equal(resolveExpiredCycle({ role: 'admin', creditsExpiresAt: new Date(Date.now() - 60_000).toISOString() }, { credits: 3, dailyLimit: 3 }), null);
+const expReset = resolveExpiredCycle({ role: 'user', planId: 'pro_150', creditsBalance: 99, creditsExpiresAt: new Date(Date.now() - 1000).toISOString() }, { credits: 3, dailyLimit: 3 });
 assert.equal(expReset.planId, 'free');
-assert.equal(expReset.creditsBalance, 5);
-assert.equal(expReset.dailyLimit, 5);
+assert.equal(expReset.creditsBalance, 3);
+assert.equal(expReset.dailyLimit, 3);
 assert.equal(canonicalizeEmail('J.uan.Perez+submitt@gmail.com'), 'juanperez@gmail.com');
 assert.equal(canonicalizeEmail('ana.test+promo@outlook.com'), 'ana.test@outlook.com');
 assert.equal(isDisposableEmail('temp@mailinator.com'), true);
@@ -264,8 +264,8 @@ try {
   });
   assert.equal(reg.status, 201);
   assert.equal(reg.data.user.role, 'user');
-  assert.equal(reg.data.user.creditsBalance, 5);
-  assert.equal(reg.data.user.dailyLimit, 5);
+  assert.equal(reg.data.user.creditsBalance, 3);
+  assert.equal(reg.data.user.dailyLimit, 3);
   const userToken = reg.data.token;
 
   // Usuario normal no puede acceder a /api/admin/*
@@ -349,7 +349,7 @@ try {
     })
   });
   assert.equal(prep.status, 200);
-  assert.equal(prep.data.creditsBalance, 4);
+  assert.equal(prep.data.creditsBalance, 2);
   assert.ok(prep.data.result.matchScore >= 60);
   assert.ok(Array.isArray(prep.data.result.matchedKeywords));
   assert.ok(prep.data.result.matchedKeywords.length >= 1);
@@ -411,7 +411,7 @@ try {
     })
   });
   assert.equal(prepFail.status, 200);
-  assert.equal(prepFail.data.creditsBalance, 3);
+  assert.equal(prepFail.data.creditsBalance, 1);
 
   // Paso 2 del mismo aviso (flujo conversacional) no debe cobrar segundo crédito
   const prepStep2 = await req('/api/apply/prepare', {
@@ -430,7 +430,7 @@ try {
     })
   });
   assert.equal(prepStep2.status, 200);
-  assert.equal(prepStep2.data.creditsBalance, 3);
+  assert.equal(prepStep2.data.creditsBalance, 1);
   assert.equal(prepStep2.data.reservationId, prepFail.data.reservationId);
 
   const refundOk = await req('/api/apply/refund', {
@@ -444,7 +444,7 @@ try {
     })
   });
   assert.equal(refundOk.status, 200);
-  assert.equal(refundOk.data.creditsBalance, 4);
+  assert.equal(refundOk.data.creditsBalance, 2);
 
   const refundDouble = await req('/api/apply/refund', {
     method: 'POST',
@@ -509,8 +509,8 @@ try {
   const meAfter = await req('/api/auth/me', {
     headers: { Authorization: `Bearer ${userToken}` }
   });
-  assert.equal(meAfter.data.user.creditsBalance, 45);
-  assert.equal(meAfter.data.user.dailyLimit, 15);
+  assert.equal(meAfter.data.user.creditsBalance, 25);
+  assert.equal(meAfter.data.user.dailyLimit, 10);
   assert.ok(Date.parse(meAfter.data.user.creditsExpiresAt) > Date.now() + 25 * 86_400_000);
 
   // Normalización estricta de Visión Set-of-Mark (filtra índices inválidos y limpia dígitos numéricos)
@@ -777,7 +777,7 @@ try {
     email: 'postulante@prueba.pe',
     fullName: 'Ana Google',
     passwordHash: 'unused',
-    freePlan: { credits: 5, dailyLimit: 5 },
+    freePlan: { credits: 3, dailyLimit: 3 },
     googleSub: 'sub_1234567890'
   });
   assert.equal(linkedUser.email, 'postulante@prueba.pe');
@@ -822,14 +822,14 @@ try {
     method: 'yape',
     currency: 'PEN',
     amount: 15,
-    creditsGranted: 45,
+    creditsGranted: 25,
     referenceCode: '',
     status: 'pending',
     createdAt: new Date().toISOString()
   });
   const approvedPay = await server.repo.reviewPayment(pendingPay.id, 'approve', { referenceCode: 'mp_12345' });
   assert.ok(approvedPay.user?.id === linkedUser.id, 'reviewPayment debe incluir user para emitSync');
-  assert.equal(approvedPay.user.creditsBalance, 45, 'Los créditos pagados no se acumulan sobre remanentes previos');
+  assert.equal(approvedPay.user.creditsBalance, 25, 'Los créditos pagados no se acumulan sobre remanentes previos');
   assert.equal(approvedPay.payment.referenceCode, 'mp_12345');
   const dupPay = await server.repo.createPayment({
     id: 'pay_reg_dup',
@@ -840,7 +840,7 @@ try {
     method: 'yape',
     currency: 'PEN',
     amount: 15,
-    creditsGranted: 45,
+    creditsGranted: 25,
     referenceCode: 'mp_12345',
     status: 'pending',
     createdAt: new Date().toISOString()
@@ -849,7 +849,7 @@ try {
   assert.equal(dupApproved.error, 'already_approved');
   const refundedPay = await server.repo.reviewPayment(pendingPay.id, 'refund');
   assert.equal(refundedPay.payment.status, 'refunded');
-  assert.equal(refundedPay.user.creditsBalance, approvedPay.user.creditsBalance - 45);
+  assert.equal(refundedPay.user.creditsBalance, approvedPay.user.creditsBalance - 25);
   const dupRefunded = await server.repo.reviewPayment(pendingPay.id, 'refund');
   assert.equal(dupRefunded.error, 'already_refunded');
 
@@ -950,8 +950,8 @@ try {
   });
   assert.equal(expiredCycleMe.status, 200);
   assert.equal(expiredCycleMe.data.user.planId, 'free');
-  assert.equal(expiredCycleMe.data.user.creditsBalance, 5);
-  assert.equal(expiredCycleMe.data.user.dailyLimit, 5);
+  assert.equal(expiredCycleMe.data.user.creditsBalance, 3);
+  assert.equal(expiredCycleMe.data.user.dailyLimit, 3);
   assert.ok(Date.parse(expiredCycleMe.data.user.creditsExpiresAt) > Date.now() + 25 * 86_400_000);
 
   console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Caché) verificado');

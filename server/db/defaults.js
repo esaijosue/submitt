@@ -28,8 +28,8 @@ export function resolveExpiredCycle(user, freePlan, nowMs = Date.now()) {
   if (!user || user.role === 'admin' || !user.creditsExpiresAt) return null;
   const expiresMs = Date.parse(user.creditsExpiresAt);
   if (!Number.isFinite(expiresMs) || nowMs < expiresMs) return null;
-  const credits = Number(freePlan?.credits ?? 5);
-  const dailyLimit = Number(freePlan?.dailyLimit ?? 5);
+  const credits = Number(freePlan?.credits ?? 3);
+  const dailyLimit = Number(freePlan?.dailyLimit ?? 3);
   return {
     planId: 'free',
     creditsBalance: credits,
@@ -52,8 +52,8 @@ export function defaultPlans() {
       name: 'Free',
       pricePen: 0,
       priceUsd: 0,
-      credits: 5,
-      dailyLimit: 5,
+      credits: 3,
+      dailyLimit: 3,
       billingType: 'monthly',
       description: 'Para probar con tu CV.'
     },
@@ -62,8 +62,8 @@ export function defaultPlans() {
       name: 'Starter',
       pricePen: 15,
       priceUsd: 4,
-      credits: 45,
-      dailyLimit: 15,
+      credits: 25,
+      dailyLimit: 10,
       billingType: 'monthly',
       description: 'Para postular a tu ritmo.'
     },
@@ -72,8 +72,8 @@ export function defaultPlans() {
       name: 'Plus',
       pricePen: 25,
       priceUsd: 6.7,
-      credits: 90,
-      dailyLimit: 20,
+      credits: 50,
+      dailyLimit: 15,
       billingType: 'monthly',
       description: 'El equilibrio para buscar empleo.'
     },
@@ -82,7 +82,7 @@ export function defaultPlans() {
       name: 'Pro',
       pricePen: 35,
       priceUsd: 9.3,
-      credits: 150,
+      credits: 80,
       dailyLimit: 25,
       billingType: 'monthly',
       description: 'Para búsqueda intensiva diaria.'
