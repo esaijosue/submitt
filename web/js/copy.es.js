@@ -159,8 +159,14 @@ export const WEB_COPY = {
     },
     pricing: {
       recommendedTag: 'Recomendado',
-      creditsLabel: (n) => `${n} postulaciones`,
+      creditsLabel: (n) => `${n} postulaciones al mes`,
       dailyLimitLabel: (n) => `Hasta ${n} por día`,
+      planFeatures: {
+        free: ['Lectura de CV y preguntas', 'Computrabajo y Bumeran', 'Revisión antes de enviar'],
+        pack_30: ['Todo lo del plan Free', 'Postulación por lote', 'Filtros de salario y palabras'],
+        plus_90: ['Todo lo del plan Starter', 'Piloto automático por horario', 'Memoria de respuestas nuevas'],
+        pro_150: ['Todo lo del plan Plus', 'Oleadas seguras de envío diario', 'Seguimiento e historial web']
+      },
       freeCta: 'Empezar',
       paidCta: 'Comprar',
       accountFreeCta: 'Ir al panel',
