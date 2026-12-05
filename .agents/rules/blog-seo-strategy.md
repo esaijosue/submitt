@@ -49,7 +49,7 @@ PROHIBIDO elegir un tema o redactar a ciegas, y prohibido pedir al usuario CSVs 
   - Mínimo **2 enlaces internos contextuales** dentro del texto hacia otros artículos del blog o hacia la landing principal (`/`).
   - Bloque final de artículos relacionados (`.l-related-grid` o `.l-article-next`) enlazando a las guías hermanas.
 - Al publicar un artículo, actualizar obligatoriamente en el mismo cambio:
-  1. `web/blog.html`: tarjeta en `.l-blog-grid`, filtro de categoría si aplica y entrada en `ItemList` del JSON-LD.
+  1. `web/blog.html`: colocar SIEMPRE el artículo más reciente como artículo principal destacado (`.l-blog-featured`), empujar los anteriores en orden cronológico descendente dentro de `.l-blog-grid` (los más antiguos al final) y mantener sincronizado el orden del `ItemList` en JSON-LD.
   2. `web/sitemap.xml`: nueva entrada `<url>` con `<lastmod>` del día y `<priority>0.8</priority>`.
   3. `web/llms.txt`: incluir la nueva guía en la lista de recursos públicos.
   4. `tests/run-tests.mjs`: agregar `/blog/<slug>` y `/public/blog/<slug>` a las aserciones HTTP 200.
