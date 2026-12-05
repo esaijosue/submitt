@@ -33,7 +33,7 @@ function renderPricingCards(plans, isLoggedIn) {
   container.innerHTML = plans
     .map((plan) => {
       const isFree = Number(plan.pricePen || 0) <= 0;
-      const isFeatured = plan.id === 'pro_150';
+      const isFeatured = plan.id === 'plus_90';
       const cycleText = isFree
         ? ''
         : (plan.billingType === 'monthly' ? copy.billingMonthlyCycle : copy.billingOnceCycle);

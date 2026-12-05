@@ -32,8 +32,8 @@ export function defaultPlans() {
       name: 'Free',
       pricePen: 0,
       priceUsd: 0,
-      credits: 3,
-      dailyLimit: 3,
+      credits: 5,
+      dailyLimit: 5,
       billingType: 'one_time',
       description: 'Para probar con tu CV.'
     },
@@ -42,20 +42,30 @@ export function defaultPlans() {
       name: 'Starter',
       pricePen: 15,
       priceUsd: 4,
-      credits: 25,
-      dailyLimit: 10,
+      credits: 45,
+      dailyLimit: 15,
       billingType: 'one_time',
       description: 'Para postular a tu ritmo.'
+    },
+    {
+      id: 'plus_90',
+      name: 'Plus',
+      pricePen: 25,
+      priceUsd: 6.7,
+      credits: 90,
+      dailyLimit: 20,
+      billingType: 'monthly',
+      description: 'El equilibrio para buscar empleo.'
     },
     {
       id: 'pro_150',
       name: 'Pro',
       pricePen: 35,
       priceUsd: 9.3,
-      credits: 100,
+      credits: 150,
       dailyLimit: 25,
       billingType: 'monthly',
-      description: 'Para búsqueda diaria.'
+      description: 'Para búsqueda intensiva diaria.'
     }
   ];
 }

@@ -709,8 +709,8 @@
 /* ---- PRICING ---- */
 .l-plans-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
   align-items: stretch;
 }
 
@@ -718,7 +718,7 @@
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 24px;
+  padding: 22px 20px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -967,6 +967,12 @@
 }
 
 /* ---- RESPONSIVE ---- */
+@media (max-width: 1080px) {
+  .l-plans-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 960px) {
   .l-hero-split,
   .l-chrome-body,
@@ -975,7 +981,6 @@
   .l-tasks-grid,
   .l-cap-list,
   .l-control-grid,
-  .l-plans-grid,
   .l-faq-wrap {
     grid-template-columns: 1fr;
   }
@@ -1038,6 +1043,10 @@
 }
 
 @media (max-width: 560px) {
+  .l-plans-grid {
+    grid-template-columns: 1fr;
+  }
+
   .l-wrap {
     padding: 0 16px;
   }

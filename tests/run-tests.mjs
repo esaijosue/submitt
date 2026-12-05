@@ -254,8 +254,8 @@ try {
   });
   assert.equal(reg.status, 201);
   assert.equal(reg.data.user.role, 'user');
-  assert.equal(reg.data.user.creditsBalance, 3);
-  assert.equal(reg.data.user.dailyLimit, 3);
+  assert.equal(reg.data.user.creditsBalance, 5);
+  assert.equal(reg.data.user.dailyLimit, 5);
   const userToken = reg.data.token;
 
   // Usuario normal no puede acceder a /api/admin/*
@@ -339,7 +339,7 @@ try {
     })
   });
   assert.equal(prep.status, 200);
-  assert.equal(prep.data.creditsBalance, 2);
+  assert.equal(prep.data.creditsBalance, 4);
   assert.ok(prep.data.result.matchScore >= 60);
   assert.ok(Array.isArray(prep.data.result.matchedKeywords));
   assert.ok(prep.data.result.matchedKeywords.length >= 1);
@@ -401,7 +401,7 @@ try {
     })
   });
   assert.equal(prepFail.status, 200);
-  assert.equal(prepFail.data.creditsBalance, 1);
+  assert.equal(prepFail.data.creditsBalance, 3);
 
   // Paso 2 del mismo aviso (flujo conversacional) no debe cobrar segundo crédito
   const prepStep2 = await req('/api/apply/prepare', {
@@ -420,7 +420,7 @@ try {
     })
   });
   assert.equal(prepStep2.status, 200);
-  assert.equal(prepStep2.data.creditsBalance, 1);
+  assert.equal(prepStep2.data.creditsBalance, 3);
   assert.equal(prepStep2.data.reservationId, prepFail.data.reservationId);
 
   const refundOk = await req('/api/apply/refund', {
@@ -434,7 +434,7 @@ try {
     })
   });
   assert.equal(refundOk.status, 200);
-  assert.equal(refundOk.data.creditsBalance, 2);
+  assert.equal(refundOk.data.creditsBalance, 4);
 
   const refundDouble = await req('/api/apply/refund', {
     method: 'POST',
@@ -461,6 +461,8 @@ try {
   // Pago + actualización de créditos Y dailyLimit al aprobar
   const plansRes = await req('/api/billing/plans');
   assert.equal(plansRes.status, 200);
+  assert.equal(plansRes.data.plans.length, 4);
+  assert.deepEqual(plansRes.data.plans.map((p) => p.name), ['Free', 'Starter', 'Plus', 'Pro']);
   assert.equal(plansRes.data.directCheckoutEnabled, false);
   assert.equal(plansRes.data.mpPublicKey, '');
 
@@ -497,8 +499,8 @@ try {
   const meAfter = await req('/api/auth/me', {
     headers: { Authorization: `Bearer ${userToken}` }
   });
-  assert.equal(meAfter.data.user.creditsBalance, 27);
-  assert.equal(meAfter.data.user.dailyLimit, 10);
+  assert.equal(meAfter.data.user.creditsBalance, 49);
+  assert.equal(meAfter.data.user.dailyLimit, 15);
 
   // Normalización estricta de Visión Set-of-Mark (filtra índices inválidos y limpia dígitos numéricos)
   const normVis = normalizeVisionResult(
@@ -809,7 +811,7 @@ try {
     method: 'yape',
     currency: 'PEN',
     amount: 15,
-    creditsGranted: 25,
+    creditsGranted: 45,
     referenceCode: '',
     status: 'pending',
     createdAt: new Date().toISOString()
@@ -826,7 +828,7 @@ try {
     method: 'yape',
     currency: 'PEN',
     amount: 15,
-    creditsGranted: 25,
+    creditsGranted: 45,
     referenceCode: 'mp_12345',
     status: 'pending',
     createdAt: new Date().toISOString()
@@ -835,7 +837,7 @@ try {
   assert.equal(dupApproved.error, 'already_approved');
   const refundedPay = await server.repo.reviewPayment(pendingPay.id, 'refund');
   assert.equal(refundedPay.payment.status, 'refunded');
-  assert.equal(refundedPay.user.creditsBalance, approvedPay.user.creditsBalance - 25);
+  assert.equal(refundedPay.user.creditsBalance, approvedPay.user.creditsBalance - 45);
   const dupRefunded = await server.repo.reviewPayment(pendingPay.id, 'refund');
   assert.equal(dupRefunded.error, 'already_refunded');
 

@@ -69,22 +69,23 @@ Comparativa directa con el usuario promedio (4 pasos/postulación) y el usuario 
 
 ---
 
-## 5. Estructura de precios final y sustentada (validada contra factura real Google AI Studio)
+## 5. Estructura de precios final y sustentada (estándar industria Consumer AI: 50–58% de margen)
 
-Con base en la medición empírica en Google AI Studio (`S/ 5.41` por `415` llamadas Vision ≈ **`S/ 0.06 – S/ 0.12` reales por postulación completada**):
+Con base en la medición empírica en Google AI Studio (`S/ 5.41` por `415` llamadas Vision ≈ **`S/ 0.08 – S/ 0.12` reales por postulación completada**):
 
-| Plan | Créditos / Límite diario | Precio | Neto tras MP (`4.12% + S/ 1.18`) | Costo API real (`S/ 0.08–0.12/envío`) | Margen neto tuyo |
+| Plan | Créditos / Límite diario | Precio | Neto tras MP (`4.12% + S/ 1.18`) | Costo API prom. (`S/ 0.10/envío`) | Margen neto tuyo (uso 100%) |
 |---|---|---:|---:|---:|---:|
-| **Free** | **3 envíos** (3/día) | **S/ 0** | S/ 0.00 | S/ 0.24 – S/ 0.36 | -S/ 0.30 (adquisición) |
-| **Starter** (pago único) | **25 envíos** (10/día) | **S/ 15** (`S/ 0.60/envío`) | S/ 13.20 | S/ 2.00 – S/ 3.00 | **+S/ 10.20 a +S/ 11.20 (~77%)** |
-| **Pro** (30 días) | **100 envíos** (25/día) | **S/ 35** (`S/ 0.35/envío`) | S/ 32.38 | S/ 8.00 – S/ 12.00 | **+S/ 20.38 a +S/ 24.38 (~63–75%)** |
+| **Free** | **5 envíos** (5/día) | **S/ 0** | S/ 0.00 | S/ 0.50 | -S/ 0.50 (adquisición) |
+| **Starter** (pago único) | **45 envíos** (15/día) | **S/ 15** (`S/ 0.33/envío`) | S/ 13.20 | S/ 4.50 | **+S/ 8.70 (~58%)** |
+| **Plus** *(30 días — Recomendado)* | **90 envíos** (20/día) | **S/ 25** (`S/ 0.28/envío`) | S/ 22.79 | S/ 9.00 | **+S/ 13.79 (~55%)** |
+| **Pro** (30 días) | **150 envíos** (25/día) | **S/ 35** (`S/ 0.23/envío`) | S/ 32.38 | S/ 15.00 | **+S/ 17.38 (~50%)** |
 
 ### Punto de equilibrio (Break-even)
-1. **Cobertura de free-tier:** 1 sola venta de **Starter (S/ 15)** paga el costo real de **~35 cuentas gratis nuevas**.
+1. **Cobertura de free-tier:** 1 sola venta de **Starter (S/ 15)** cubre ~17 cuentas gratis completas.
 2. **Cobertura del VPS (~S/ 45/mes):**
-   - **4 ventas de Starter** (`4 × S/ 11.20 = S/ 44.80`), o
-   - **2 ventas de Pro** (`2 × S/ 22.38 = S/ 44.76`).
-   - A partir de la **3.ª venta Pro del mes**, todo margen operativo pasa a utilidad neta.
+   - **4 ventas de Plus (S/ 25)** (`4 × S/ 13.79 = S/ 55.16`), o
+   - **3 ventas de Pro (S/ 35)** (`3 × S/ 17.38 = S/ 52.14`).
+   - A partir de esa 3.ª–4.ª venta del mes, todo margen operativo pasa a utilidad neta.
 
 ---
 

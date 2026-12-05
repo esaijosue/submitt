@@ -1006,6 +1006,12 @@ body.modal-open {
   gap: 16px 20px;
 }
 
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
 .row {
   display: flex;
   align-items: center;
@@ -1318,7 +1324,8 @@ tr:last-child td {
   }
 
   .stats-row,
-  .grid-2 {
+  .grid-2,
+  .grid-3 {
     grid-template-columns: 1fr;
   }
 }
