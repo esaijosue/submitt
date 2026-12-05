@@ -905,7 +905,7 @@ try {
   assert.equal(overview.data.metrics.revenuePen, 15);
 
   // Páginas públicas con URLs limpias (sin .html) y compatibilidad retroactiva
-  for (const pagePath of ['/', '/login', '/cuenta', '/admin', '/blog', '/blog/', '/blog/pretension-salarial-computrabajo-bumeran', '/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran', '/privacidad', '/terminos', '/cookies', '/contacto', '/login.html']) {
+  for (const pagePath of ['/', '/login', '/cuenta', '/admin', '/blog', '/blog/', '/blog/cv-formato-ats-computrabajo-bumeran', '/blog/pretension-salarial-computrabajo-bumeran', '/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran', '/privacidad', '/terminos', '/cookies', '/contacto', '/login.html']) {
     const pageRes = await fetch(`${BASE}${pagePath}`);
     assert.equal(pageRes.status, 200, `${pagePath} debe responder 200`);
     assert.ok(pageRes.headers.get('content-type')?.includes('text/html'));
@@ -925,11 +925,15 @@ try {
   assert.equal(notFoundAsset.status, 404);
   assert.ok(notFoundAsset.headers.get('content-type')?.includes('text/plain'));
 
-  for (const coverPath of ['/public/blog/pretension-salarial-computrabajo-bumeran', '/public/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran']) {
+  for (const coverPath of ['/public/blog/cv-formato-ats-computrabajo-bumeran', '/public/blog/pretension-salarial-computrabajo-bumeran', '/public/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran']) {
     const imgRes = await fetch(`${BASE}${coverPath}`);
     assert.equal(imgRes.status, 200, `${coverPath} debe responder 200`);
     assert.ok(imgRes.headers.get('content-type')?.startsWith('image/'));
   }
+
+  const llmsRes = await fetch(`${BASE}/llms.txt`);
+  assert.equal(llmsRes.status, 200);
+  assert.ok(llmsRes.headers.get('content-type')?.includes('text/plain'));
 
   // Google OAuth endpoints: estado sin claves, rechazo CSRF y vinculación de cuenta
   const providersRes = await req('/api/auth/providers');
