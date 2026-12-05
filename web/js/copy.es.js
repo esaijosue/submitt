@@ -115,11 +115,11 @@ export const WEB_COPY = {
         {
           id: 'cv_activation',
           label: 'Activar CV + Extensión',
-          subject: '{nombre}, sube tu CV en PDF y prueba tus 3 envíos gratis',
+          subject: '{nombre}, sube tu CV en PDF y empieza a postular gratis',
           preheader: 'Empieza a postular en Computrabajo y Bumeran sin llenar formularios a mano.',
           headline: 'Completa tu perfil en 20 segundos',
           bodyText:
-            'Hola {nombre},\n\nVimos que ya creaste tu cuenta en Submitt y tienes tus **3 postulaciones gratuitas** listas para usar.\n\nPara empezar:\n- Sube tu CV en PDF en **Mi Cuenta → Perfil y CV**.\n- Fija tu pretensión salarial mínima en soles.\n- Abre una vacante en Computrabajo o Bumeran y lanza la extensión.',
+            'Hola {nombre},\n\nVimos que ya creaste tu cuenta en Submitt y tienes tu **plan gratuito** listo para usar.\n\nPara empezar:\n- Sube tu CV en PDF en **Mi Cuenta → Perfil y CV**.\n- Fija tu pretensión salarial mínima en soles.\n- Abre una vacante en Computrabajo o Bumeran y lanza la extensión.',
           highlightBox: 'Submitt nunca inventa datos: responde solo con lo que figura en tu CV real.',
           ctaLabel: 'Subir mi CV ahora',
           ctaPathOrUrl: '/cuenta?tab=profile',

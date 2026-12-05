@@ -87,7 +87,7 @@ const TEMPLATES = {
   // 1. REGISTERED_NO_CV
   nocv_quick_upload: ({ safeName }) => ({
     subject: `${safeName}, sube tu CV en PDF en 20 segundos y prueba Submitt`,
-    preheader: 'Tienes 3 postulaciones gratis listas para usar en Computrabajo y Bumeran.',
+    preheader: 'Tu plan gratuito ya está listo para usar en Computrabajo y Bumeran.',
     headline: `Tu cuenta está lista, ${safeName}`,
     paragraphs: [
       'Creaste tu cuenta gratuita en Submitt, pero todavía falta el paso principal: **cargar tu CV en PDF**.',
@@ -96,7 +96,7 @@ const TEMPLATES = {
     highlightBox: 'Paso único: entra a Mi Cuenta → Perfil y CV → Cargar CV (PDF máx. 5 MB).',
     ctaLabel: 'Subir mi CV ahora',
     ctaPath: '/cuenta?tab=profile',
-    psNote: 'P.D. Tus 3 envíos gratuitos de bienvenida siguen intactos esperando tu primer aviso.'
+    psNote: 'P.D. Tu plan gratuito de bienvenida sigue listo para tu primera postulación.'
   }),
 
   nocv_install_extension: ({ safeName }) => ({
@@ -434,12 +434,12 @@ const TEMPLATES = {
   }),
 
   // TRANSACTIONAL TEMPLATES
-  tx_welcome: ({ safeName, creditsBalance }) => ({
-    subject: `¡Bienvenido a Submitt, ${safeName}! Ya tienes ${creditsBalance} envíos gratis`,
+  tx_welcome: ({ safeName }) => ({
+    subject: `¡Bienvenido a Submitt, ${safeName}! Tu cuenta ya está lista`,
     preheader: 'Sube tu CV en PDF y postula en Computrabajo y Bumeran sin llenar formularios a mano.',
     headline: `Bienvenido a Submitt, ${safeName}`,
     paragraphs: [
-      'Tu cuenta fue creada correctamente. Ya tienes **3 postulaciones gratuitas** listas para probar la plataforma.',
+      'Tu cuenta fue creada correctamente. Ya tienes acceso a tu **plan gratuito** para probar la plataforma.',
       'Para empezar en menos de 1 minuto:\n- Sube tu CV en PDF en **Mi Cuenta → Perfil y CV**.\n- Instala la extensión de Chrome y fija tu pretensión salarial mínima.\n- Abre una oferta en Computrabajo o Bumeran y revisa tus respuestas antes de enviar.'
     ],
     ctaLabel: 'Subir mi CV y empezar',
