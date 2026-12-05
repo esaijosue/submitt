@@ -2,9 +2,9 @@
 
 Estas reglas son OBLIGATORIAS al crear o actualizar cualquier artículo en `web/blog/` o modificar `web/blog.html`.
 
-## 0. Fase Previa Obligatoria: Investigación de Demanda y SERP (Antes de Redactar)
-PROHIBIDO elegir un tema o redactar a ciegas sin pasar primero por este filtro:
-1. **Datos de demanda**: revisar CSV de Google Keyword Planner (Perú / Latam) o datos reales de Google Search Console si están disponibles. Si no hay CSV en la sesión, usar `search_web` para validar consultas reales, autocompletado y "Otras preguntas de los usuarios".
+## 0. Fase Previa Obligatoria: Investigación Autónoma de Demanda y SERP (Antes de Redactar)
+PROHIBIDO elegir un tema o redactar a ciegas, y prohibido pedir al usuario CSVs o investigaciones manuales: el agente realiza toda la investigación de forma autónoma antes de escribir:
+1. **Investigación de intención y voz real del candidato**: ejecutar búsquedas en `search_web` sobre la consulta objetivo y foros locales (ej. `r/PERU`, `r/Lima_Peru`, blogs de portales en Perú/Latam) para recoger dudas reales, términos exactos usados por postulantes y objeciones frecuentes. Si existe acceso configurado de Search Console/GA4 propio del proyecto (respetando aislamiento), cruzar impresiones reales.
 2. **Análisis del Top 5 en Google (SERP)**: buscar la consulta objetivo antes de escribir para identificar:
    - Qué dominios rankean hoy (portales de empleo como Computrabajo/Bumeran/Indeed, medios como Gestión/El Comercio, blogs de CV como Canva/Zety/LiveCareer).
    - Qué formato premia Google para esa búsqueda (guía paso a paso, ejemplos listos para copiar, tabla comparativa o lista de errores).

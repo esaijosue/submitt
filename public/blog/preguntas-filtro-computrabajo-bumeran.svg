@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="Ilustración editorial sobre preguntas filtro en Computrabajo y Bumeran pasando verificación hacia entrevista">
+  <defs>
+    <linearGradient id="bgGradFilter" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#F1F5F9" />
+    </linearGradient>
+    <pattern id="dotGridFilter" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="14" cy="14" r="1.2" fill="#CBD5E1" opacity="0.55" />
+    </pattern>
+    <filter id="shadowFilterMain" x="-10%" y="-10%" width="124%" height="126%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#0F172A" flood-opacity="0.07" />
+    </filter>
+    <filter id="shadowFilterMini" x="-10%" y="-12%" width="124%" height="132%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#0F172A" flood-opacity="0.05" />
+    </filter>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#bgGradFilter)" />
+  <rect x="96" y="64" width="1088" height="592" rx="28" fill="url(#dotGridFilter)" opacity="0.65" />
+
+  <!-- Líneas conectoras del embudo de preguntas filtro hacia tarjeta aprobada -->
+  <path d="M582 224 C662 224, 678 320, 744 338" fill="none" stroke="#93C5FD" stroke-width="2" stroke-dasharray="5 5" />
+  <path d="M582 360 L744 360" fill="none" stroke="#2563EB" stroke-width="2.4" />
+  <path d="M582 496 C662 496, 678 400, 744 382" fill="none" stroke="#93C5FD" stroke-width="2" stroke-dasharray="5 5" />
+
+  <!-- Pregunta filtro 1: Opción binaria (Sí / No) -->
+  <g filter="url(#shadowFilterMini)">
+    <rect x="206" y="172" width="376" height="104" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+    <rect x="234" y="198" width="176" height="10" rx="5" fill="#1E293B" />
+    <rect x="234" y="216" width="124" height="8" rx="4" fill="#CBD5E1" />
+    <!-- Pill activo Sí -->
+    <rect x="444" y="200" width="54" height="32" rx="16" fill="#2563EB" />
+    <path d="M463 216 L469 222 L480 210" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+    <!-- Pill inactivo No -->
+    <rect x="506" y="200" width="50" height="32" rx="16" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5" />
+  </g>
+
+  <!-- Pregunta filtro 2: Campo numérico / experiencia acumulada -->
+  <g filter="url(#shadowFilterMini)">
+    <rect x="206" y="308" width="376" height="104" rx="16" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8" />
+    <rect x="234" y="334" width="198" height="10" rx="5" fill="#1E293B" />
+    <rect x="234" y="352" width="142" height="8" rx="4" fill="#94A3B8" />
+    <rect x="444" y="336" width="112" height="40" rx="10" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.5" />
+    <rect x="466" y="352" width="68" height="8" rx="4" fill="#2563EB" />
+  </g>
+
+  <!-- Pregunta filtro 3: Respuesta corta estructurada -->
+  <g filter="url(#shadowFilterMini)">
+    <rect x="206" y="444" width="376" height="104" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+    <rect x="234" y="470" width="164" height="10" rx="5" fill="#1E293B" />
+    <rect x="234" y="492" width="322" height="34" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.4" />
+    <rect x="250" y="505" width="208" height="8" rx="4" fill="#64748B" />
+    <circle cx="536" cy="509" r="9" fill="#DBEAFE" />
+    <path d="M532 509 L535 512 L541 506" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <!-- Tarjeta derecha: Perfil que supera el filtro -->
+  <g filter="url(#shadowFilterMain)">
+    <rect x="744" y="218" width="330" height="284" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+    <circle cx="909" cy="306" r="42" fill="#2563EB" />
+    <circle cx="909" cy="306" r="54" fill="none" stroke="#DBEAFE" stroke-width="2" />
+    <path d="M891 306 L903 318 L928 292" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+    <rect x="814" y="382" width="190" height="12" rx="6" fill="#1E293B" />
+    <rect x="840" y="406" width="138" height="9" rx="4.5" fill="#94A3B8" />
+    <rect x="802" y="438" width="214" height="34" rx="17" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.4" />
+    <rect x="854" y="451" width="110" height="8" rx="4" fill="#2563EB" />
+  </g>
+</svg>
