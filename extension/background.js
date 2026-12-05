@@ -13,6 +13,7 @@ import { SP_COPY } from './shared/copy.es.js';
 import { executeAgentActions, observeTab } from './background/cdp-agent.js';
 import {
   AUTOPILOT_ALARM,
+  checkCatchUpAutopilotOnStartup,
   getAutopilotSnapshot,
   runAutopilotCycle,
   saveAutopilotConfig,
@@ -82,7 +83,7 @@ chrome.runtime.onInstalled.addListener(() => {
 
 chrome.runtime.onStartup.addListener(() => {
   syncAllOpenTabs();
-  syncAutopilotAlarm().catch(() => {});
+  checkCatchUpAutopilotOnStartup().catch(() => {});
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {

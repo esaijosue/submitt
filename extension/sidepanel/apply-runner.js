@@ -1,7 +1,15 @@
 import { LIMITS, MSG_TYPES, TIMINGS } from '../shared/constants.js';
 import { SP_COPY } from '../shared/copy.es.js';
 import { abortableSleep, navigateTabAndWait, runAgentJobLoop } from '../shared/agent-core.js';
-import { escapeHtml, evaluateJobLocalFilters } from '../shared/dom-utils.js';
+import {
+  canApplySafely,
+  computeStepCooldownMs,
+  getSkippedUrlsSet,
+  markUrlSkipped,
+  recordAppliedEvent,
+  triggerCircuitBreaker
+} from '../shared/anti-ban.js';
+import { escapeHtml, evaluateJobLocalFilters, normalizeOfferUrl } from '../shared/dom-utils.js';
 import { agentActOnTab, agentObserveTab, els, sendTabCommand, state } from './state.js';
 import {
   appendFeedCard,
@@ -185,17 +193,35 @@ export async function runBatchFromSearchList(tabId, portal) {
   state.abortBatch = false;
   clearFeedCards();
   if (!checkQuotaBeforeRun()) return;
+  const safety = await canApplySafely();
+  if (!safety.ok) {
+    const mins = Math.max(1, Math.ceil(safety.waitMs / 60_000));
+    appendFeedCard({
+      title: SP_COPY.batch.pausedTitle,
+      bodyHtml: `<p class="small">${escapeHtml(safety.reason === 'circuit_breaker' ? SP_COPY.batch.circuitBreakerActive : SP_COPY.batch.hourlyCapReached(mins))}</p>`,
+      tone: 'warn'
+    });
+    return;
+  }
   state.batchAbortController = new AbortController();
   const signal = state.batchAbortController.signal;
   els.stopRunBtn.classList.remove('hidden');
 
   try {
-    const listRes = await sendTabCommand(tabId, { type: MSG_TYPES.scanOfferLinks });
+    const [listRes, skippedSeenSet] = await Promise.all([
+      sendTabCommand(tabId, { type: MSG_TYPES.scanOfferLinks }),
+      getSkippedUrlsSet()
+    ]);
     const items = listRes?.items || [];
 
     let skippedKeywords = 0;
     let skippedSalary = 0;
+    let skippedSeen = 0;
     const filtered = items.filter((item) => {
+      if (skippedSeenSet.has(normalizeOfferUrl(item.url))) {
+        skippedSeen += 1;
+        return false;
+      }
       const check = evaluateJobLocalFilters(`${item.title} ${item.snippet}`, state.preferences);
       if (!check.skip) return true;
       if (check.reason === 'low_salary') skippedSalary += 1;
@@ -206,6 +232,7 @@ export async function runBatchFromSearchList(tabId, portal) {
     const summaryParts = [];
     if (skippedKeywords) summaryParts.push(SP_COPY.batch.skippedKeywordCount(skippedKeywords));
     if (skippedSalary) summaryParts.push(SP_COPY.batch.skippedSalaryCount(skippedSalary));
+    if (skippedSeen) summaryParts.push(SP_COPY.batch.skippedSeenCount(skippedSeen));
 
     const limit = Math.min(filtered.length, LIMITS.maxBatchJobs);
     appendFeedCard({
@@ -213,20 +240,42 @@ export async function runBatchFromSearchList(tabId, portal) {
       bodyHtml: `<p class="small">${escapeHtml(SP_COPY.batch.filteredBody(filtered.length, items.length, summaryParts.join(', ')))}</p>`
     });
 
+    let batchAppliedCount = 0;
     for (let i = 0; i < limit; i++) {
       if (state.abortBatch || signal.aborted) {
         appendFeedCard({ title: SP_COPY.batch.stoppedTitle, bodyHtml: `<p class="small">${escapeHtml(SP_COPY.batch.stoppedBody)}</p>`, tone: 'warn' });
         break;
       }
 
+      const stepGate = await canApplySafely();
+      if (!stepGate.ok) {
+        const mins = Math.max(1, Math.ceil(stepGate.waitMs / 60_000));
+        appendFeedCard({
+          title: SP_COPY.batch.pausedTitle,
+          bodyHtml: `<p class="small">${escapeHtml(stepGate.reason === 'circuit_breaker' ? SP_COPY.batch.circuitBreakerActive : SP_COPY.batch.hourlyCapReached(mins))}</p>`,
+          tone: 'warn'
+        });
+        break;
+      }
+
       const jobItem = filtered[i];
       els.batchTitle.textContent = SP_COPY.batch.evaluating(i + 1, limit);
+      let didApplyThisItem = false;
       try {
         await navigateTabAndWait(tabId, jobItem.url, signal);
         if (state.abortBatch || signal.aborted) break;
 
         const out = await processSingleJobTab(tabId, portal, { strictMatch: true, preferences: state.preferences, signal });
-        if (out.status === 'blocked' || out.status === 'stopped') {
+        if (out.status === 'applied') {
+          batchAppliedCount += 1;
+          didApplyThisItem = true;
+          await recordAppliedEvent();
+        } else if (out.status === 'skipped') {
+          await markUrlSkipped(jobItem.url);
+        } else if (out.status === 'blocked') {
+          await triggerCircuitBreaker();
+          break;
+        } else if (out.status === 'stopped') {
           break;
         }
       } catch (err) {
@@ -235,9 +284,13 @@ export async function runBatchFromSearchList(tabId, portal) {
       }
 
       if (i < limit - 1 && !state.abortBatch) {
-        const waitMs = TIMINGS.batchCooldownBaseMs + Math.floor(Math.random() * TIMINGS.batchCooldownJitterMs);
-        els.batchTitle.textContent = SP_COPY.batch.safeCooldown(i + 2, limit);
-        await abortableSleep(waitMs, signal);
+        const { ms, isWaveRest } = computeStepCooldownMs(didApplyThisItem ? batchAppliedCount : 0);
+        if (isWaveRest) {
+          els.batchTitle.textContent = SP_COPY.batch.waveCooldown(Math.max(1, Math.ceil(ms / 60_000)));
+        } else {
+          els.batchTitle.textContent = SP_COPY.batch.safeCooldown(i + 2, limit);
+        }
+        await abortableSleep(ms, signal);
       }
     }
 

@@ -160,12 +160,12 @@ function performScrollInMain(direction, vw, vh) {
     const canScroll = /(auto|scroll)/.test(st.overflowY) && node.scrollHeight > node.clientHeight + 24;
     if (canScroll) {
       const prevTop = node.scrollTop;
-      node.scrollBy({ top: deltaY, behavior: 'instant' });
+      node.scrollBy({ top: deltaY, behavior: 'smooth' });
       if (node.scrollTop !== prevTop) return true;
     }
     node = node.parentElement;
   }
-  window.scrollBy({ top: deltaY, behavior: 'instant' });
+  window.scrollBy({ top: deltaY, behavior: 'smooth' });
   return true;
 }
 
@@ -414,22 +414,25 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
       }
 
       if (op === 'select') {
+        await sleep(240 + Math.floor(Math.random() * 340));
         const res = await dispatchElementAction(tabId, 'select', target, { option: act.option ?? act.text ?? '' });
-        await sleep(140);
+        await sleep(220 + Math.floor(Math.random() * 240));
         receipts.push({ op, ref: act.ref, ok: res.ok, readBack: res.readBack });
         continue;
       }
 
       if (op === 'type') {
+        await sleep(260 + Math.floor(Math.random() * 420));
         const res = await dispatchElementAction(tabId, 'type', target, { text: act.text ?? '' });
-        await sleep(80);
+        await sleep(180 + Math.floor(Math.random() * 260));
         receipts.push({ op, ref: act.ref, ok: res.ok, readBack: res.readBack });
         continue;
       }
 
       if (op === 'click') {
+        await sleep(280 + Math.floor(Math.random() * 420));
         const res = await dispatchElementAction(tabId, 'click', target, {});
-        await sleep(220);
+        await sleep(260 + Math.floor(Math.random() * 220));
         receipts.push({ op, ref: act.ref, ok: res.ok });
       }
     }

@@ -69,20 +69,22 @@ Comparativa directa con el usuario promedio (4 pasos/postulación) y el usuario 
 
 ---
 
-## 5. Estructura de precios recomendada y sustentada
+## 5. Estructura de precios final y sustentada (validada contra factura real Google AI Studio)
 
-| Plan | Créditos / Límite diario | Precio | Neto tras MP | Costo LLM (`2.5-flash`, 4–8 pasos) | Margen neto (`2.5-flash`) | Margen neto (`3.5-flash`, 4 pasos) |
-|---|---|---:|---:|---:|---:|---:|
-| **Free** | **3 envíos** (3/día) | **S/ 0** | S/ 0.00 | S/ 0.09 – S/ 0.18 | -S/ 0.09 a -S/ 0.18 | -S/ 0.40 |
-| **Starter** (pago único) | **30 envíos** (15/día) | **S/ 19** (`S/ 0.63/envío`) | S/ 17.04 | S/ 0.92 – S/ 1.84 | **+S/ 15.20 a +S/ 16.12 (85%)** | **+S/ 13.06 (69%)** |
-| **Pro** (30 días) | **120 envíos** (30/día) | **S/ 39** (`S/ 0.32/envío`) | S/ 36.21 | S/ 3.69 – S/ 7.38 | **+S/ 28.83 a +S/ 32.52 (83%)** | **+S/ 20.28 (52%)** |
+Con base en la medición empírica en Google AI Studio (`S/ 5.41` por `415` llamadas Vision ≈ **`S/ 0.06 – S/ 0.12` reales por postulación completada**):
+
+| Plan | Créditos / Límite diario | Precio | Neto tras MP (`4.12% + S/ 1.18`) | Costo API real (`S/ 0.08–0.12/envío`) | Margen neto tuyo |
+|---|---|---:|---:|---:|---:|
+| **Free** | **3 envíos** (3/día) | **S/ 0** | S/ 0.00 | S/ 0.24 – S/ 0.36 | -S/ 0.30 (adquisición) |
+| **Starter** (pago único) | **25 envíos** (10/día) | **S/ 15** (`S/ 0.60/envío`) | S/ 13.20 | S/ 2.00 – S/ 3.00 | **+S/ 10.20 a +S/ 11.20 (~77%)** |
+| **Pro** (30 días) | **100 envíos** (25/día) | **S/ 35** (`S/ 0.35/envío`) | S/ 32.38 | S/ 8.00 – S/ 12.00 | **+S/ 20.38 a +S/ 24.38 (~63–75%)** |
 
 ### Punto de equilibrio (Break-even)
-1. **Cobertura de free-tier:** 1 sola venta de **Starter (S/ 19)** en `gemini-2.5-flash` paga el costo completo de **~170 cuentas gratis nuevas** (o **~32 cuentas gratis** si corre en `gemini-3.5-flash`).
+1. **Cobertura de free-tier:** 1 sola venta de **Starter (S/ 15)** paga el costo real de **~35 cuentas gratis nuevas**.
 2. **Cobertura del VPS (~S/ 45/mes):**
-   - **3 ventas de Starter** (`3 × S/ 16.12 = S/ 48.36`), o
-   - **2 ventas de Pro** (`2 × S/ 32.52 = S/ 65.04`).
-   - A partir de la **3.ª venta del mes**, todo margen operativo pasa a utilidad neta.
+   - **4 ventas de Starter** (`4 × S/ 11.20 = S/ 44.80`), o
+   - **2 ventas de Pro** (`2 × S/ 22.38 = S/ 44.76`).
+   - A partir de la **3.ª venta Pro del mes**, todo margen operativo pasa a utilidad neta.
 
 ---
 

@@ -30,6 +30,7 @@ const { parseCvHeuristic, parseIntegerDigitsPreservingDecimals } = await import(
 const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults } = await import('../server/db/defaults.js');
 const { getClientIp } = await import('../server/http/rate-limit.js');
 const { escapeHtml, extractMaxOfferedSalaryPen, evaluateJobLocalFilters, normalizePortalSearchUrl } = await import('../extension/shared/dom-utils.js');
+const { computeStepCooldownMs, evaluateSafetyGate, pruneSkippedMap } = await import('../extension/shared/anti-ban.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -181,6 +182,21 @@ const verifiedOAuth = verifyOAuthState(oauthState, 'test-secret-key-1234567890')
 assert.equal(verifiedOAuth?.nonce, 'n123');
 assert.equal(verifiedOAuth?.extAuth, true);
 assert.equal(verifyOAuthState(`${oauthState}x`, 'test-secret-key-1234567890'), null);
+const normalCd = computeStepCooldownMs(2, () => 0.5);
+assert.equal(normalCd.isWaveRest, false);
+assert.ok(normalCd.ms >= 14_000 && normalCd.ms <= 26_000);
+const waveCd = computeStepCooldownMs(5, () => 0.5);
+assert.equal(waveCd.isWaveRest, true);
+assert.ok(waveCd.ms >= 120_000 && waveCd.ms <= 210_000);
+assert.equal(evaluateSafetyGate({ blockedUntil: Date.now() + 60_000 }, Date.now()).reason, 'circuit_breaker');
+assert.equal(
+  evaluateSafetyGate({ appliedTimestamps: Array.from({ length: 12 }, (_, i) => Date.now() - i * 1000) }, Date.now()).reason,
+  'hourly_cap'
+);
+assert.equal(
+  Object.keys(pruneSkippedMap({ 'https://a.test/1': Date.now(), 'https://old.test/2': Date.now() - 8 * 86_400_000 }, Date.now())).length,
+  1
+);
 assert.equal(canonicalizeEmail('J.uan.Perez+submitt@gmail.com'), 'juanperez@gmail.com');
 assert.equal(canonicalizeEmail('ana.test+promo@outlook.com'), 'ana.test@outlook.com');
 assert.equal(isDisposableEmail('temp@mailinator.com'), true);
@@ -481,8 +497,8 @@ try {
   const meAfter = await req('/api/auth/me', {
     headers: { Authorization: `Bearer ${userToken}` }
   });
-  assert.equal(meAfter.data.user.creditsBalance, 32);
-  assert.equal(meAfter.data.user.dailyLimit, 15);
+  assert.equal(meAfter.data.user.creditsBalance, 27);
+  assert.equal(meAfter.data.user.dailyLimit, 10);
 
   // Normalización estricta de Visión Set-of-Mark (filtra índices inválidos y limpia dígitos numéricos)
   const normVis = normalizeVisionResult(
@@ -719,7 +735,7 @@ try {
     headers: { Authorization: `Bearer ${adminToken}` }
   });
   assert.equal(overview.status, 200);
-  assert.equal(overview.data.metrics.revenuePen, 19);
+  assert.equal(overview.data.metrics.revenuePen, 15);
 
   // Páginas públicas con URLs limpias (sin .html) y compatibilidad retroactiva
   for (const pagePath of ['/', '/login', '/cuenta', '/admin', '/privacidad', '/terminos', '/cookies', '/contacto', '/login.html']) {
@@ -793,7 +809,7 @@ try {
     method: 'yape',
     currency: 'PEN',
     amount: 15,
-    creditsGranted: 30,
+    creditsGranted: 25,
     referenceCode: '',
     status: 'pending',
     createdAt: new Date().toISOString()
@@ -810,7 +826,7 @@ try {
     method: 'yape',
     currency: 'PEN',
     amount: 15,
-    creditsGranted: 30,
+    creditsGranted: 25,
     referenceCode: 'mp_12345',
     status: 'pending',
     createdAt: new Date().toISOString()
@@ -819,7 +835,7 @@ try {
   assert.equal(dupApproved.error, 'already_approved');
   const refundedPay = await server.repo.reviewPayment(pendingPay.id, 'refund');
   assert.equal(refundedPay.payment.status, 'refunded');
-  assert.equal(refundedPay.user.creditsBalance, approvedPay.user.creditsBalance - 30);
+  assert.equal(refundedPay.user.creditsBalance, approvedPay.user.creditsBalance - 25);
   const dupRefunded = await server.repo.reviewPayment(pendingPay.id, 'refund');
   assert.equal(dupRefunded.error, 'already_refunded');
 

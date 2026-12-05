@@ -17,7 +17,8 @@ export const STORAGE_KEYS = {
   portalConfigsFetchedAt: 'portalConfigsFetchedAt',
   manuallyOpenedTabs: 'manuallyOpenedTabs',
   autopilotConfig: 'autopilotConfig',
-  autopilotState: 'autopilotState'
+  autopilotState: 'autopilotState',
+  antiBanState: 'antiBanState'
 };
 
 export const WEB_STORAGE_KEYS = {
@@ -135,8 +136,8 @@ export const LIMITS = {
 
 export const TIMINGS = {
   portalConfigTtlMs: 60 * 60 * 1000,
-  batchCooldownBaseMs: 12000,
-  batchCooldownJitterMs: 10000,
+  batchCooldownBaseMs: 14000,
+  batchCooldownJitterMs: 12000,
   tabNavigationTimeoutMs: 10000,
   domWaitTimeoutMs: 1800
 };

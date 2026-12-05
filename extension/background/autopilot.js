@@ -4,13 +4,20 @@ import {
   LIMITS,
   MSG_TYPES,
   PORTALS,
-  STORAGE_KEYS,
-  TIMINGS
+  STORAGE_KEYS
 } from '../shared/constants.js';
 import { SP_COPY } from '../shared/copy.es.js';
 import { apiFetch } from '../shared/api.js';
-import { evaluateJobLocalFilters, normalizePortalSearchUrl } from '../shared/dom-utils.js';
+import { evaluateJobLocalFilters, normalizeOfferUrl, normalizePortalSearchUrl } from '../shared/dom-utils.js';
 import { abortableSleep, navigateTabAndWait, runAgentJobLoop } from '../shared/agent-core.js';
+import {
+  canApplySafely,
+  computeStepCooldownMs,
+  getSkippedUrlsSet,
+  markUrlSkipped,
+  recordAppliedEvent,
+  triggerCircuitBreaker
+} from '../shared/anti-ban.js';
 
 export const AUTOPILOT_ALARM = 'submitt-autopilot-tick';
 const MAX_SAVED_URLS = 10;
@@ -102,16 +109,33 @@ async function updateAutopilotState(patch) {
 
 function computeNextScheduleMs(schedulePreset) {
   const spec = SCHEDULE_PRESETS[schedulePreset] || SCHEDULE_PRESETS.interval_6h;
+  const jitterMs = Math.floor(Math.random() * 11) * 60_000;
   if (spec.kind === 'interval') {
     const periodMinutes = spec.hours * 60;
-    return { when: Date.now() + periodMinutes * 60_000, periodInMinutes: periodMinutes };
+    return { when: Date.now() + periodMinutes * 60_000 + jitterMs, periodInMinutes: periodMinutes };
   }
   const target = new Date();
   target.setHours(spec.hour, spec.minute, 0, 0);
   if (target.getTime() <= Date.now() + 60_000) {
     target.setDate(target.getDate() + 1);
   }
-  return { when: target.getTime(), periodInMinutes: 24 * 60 };
+  return { when: target.getTime() + jitterMs, periodInMinutes: 24 * 60 };
+}
+
+export async function checkCatchUpAutopilotOnStartup() {
+  const { config, state } = await getAutopilotSnapshot();
+  if (!config.enabled || !config.urls.some((u) => u.enabled)) return null;
+  const dueAt = state.nextRunAt ? new Date(state.nextRunAt).getTime() : 0;
+  if (dueAt > 0 && dueAt <= Date.now()) {
+    const { periodInMinutes } = computeNextScheduleMs(config.schedulePreset);
+    const catchUpAt = Date.now() + 45_000;
+    await chrome.alarms.clear(AUTOPILOT_ALARM);
+    await chrome.alarms.create(AUTOPILOT_ALARM, { when: catchUpAt, periodInMinutes });
+    const iso = new Date(catchUpAt).toISOString();
+    await updateAutopilotState({ nextRunAt: iso });
+    return iso;
+  }
+  return syncAutopilotAlarm();
 }
 
 export async function syncAutopilotAlarm({ forceReset = false } = {}) {
@@ -193,6 +217,19 @@ export async function runAutopilotCycle({ trigger = 'manual', sendToTabSafe, obs
     return { started: false, error: SP_COPY.autopilot.alreadyRunning };
   }
 
+  const safetyGate = await canApplySafely();
+  if (!safetyGate.ok) {
+    const mins = Math.max(1, Math.ceil(safetyGate.waitMs / 60_000));
+    const msg = safetyGate.reason === 'circuit_breaker'
+      ? SP_COPY.autopilot.circuitBreakerPaused
+      : SP_COPY.autopilot.hourlyCapPaused(mins);
+    await updateAutopilotState({
+      phase: safetyGate.reason === 'circuit_breaker' ? 'blocked' : 'done',
+      statusText: msg
+    });
+    return { started: false, error: msg };
+  }
+
   const snapshot = await getAutopilotSnapshot();
   const activeUrls = snapshot.config.urls.filter((u) => u.enabled);
   if (!activeUrls.length) {
@@ -263,14 +300,27 @@ export async function runAutopilotCycle({ trigger = 'manual', sendToTabSafe, obs
         workerTabId = await openOrReuseWorkerTab(workerTabId, pageUrl);
         if (signal.aborted) break;
 
-        const listRes = await sendToTabSafe(workerTabId, { type: MSG_TYPES.scanOfferLinks }).catch(() => null);
+        const [listRes, skippedSeenSet] = await Promise.all([
+          sendToTabSafe(workerTabId, { type: MSG_TYPES.scanOfferLinks }).catch(() => null),
+          getSkippedUrlsSet()
+        ]);
         const visibleItems = listRes?.items || [];
         const filtered = visibleItems
+          .filter((item) => !skippedSeenSet.has(normalizeOfferUrl(item.url)))
           .filter((item) => !evaluateJobLocalFilters(`${item.title} ${item.snippet}`, me.preferences).skip)
           .slice(0, LIMITS.maxBatchJobs);
 
         for (const item of filtered) {
           if (signal.aborted || appliedCount >= budget || blockedReason) break;
+
+          const stepGate = await canApplySafely();
+          if (!stepGate.ok) {
+            const mins = Math.max(1, Math.ceil(stepGate.waitMs / 60_000));
+            blockedReason = stepGate.reason === 'circuit_breaker'
+              ? SP_COPY.autopilot.circuitBreakerPaused
+              : SP_COPY.autopilot.hourlyCapPaused(mins);
+            break;
+          }
 
           await updateAutopilotState({
             running: true,
@@ -301,20 +351,26 @@ export async function runAutopilotCycle({ trigger = 'manual', sendToTabSafe, obs
 
           if (out.status === 'applied') {
             appliedCount += 1;
+            await recordAppliedEvent();
           } else if (out.status === 'blocked') {
+            await triggerCircuitBreaker();
             blockedReason = out.reason || SP_COPY.apply.loginRequiredBody;
             break;
           } else if (out.status === 'stopped') {
             break;
           } else {
             skippedCount += 1;
+            await markUrlSkipped(item.url);
           }
 
           if (!signal.aborted && !blockedReason && appliedCount < budget) {
-            const waitMs = TIMINGS.batchCooldownBaseMs + Math.floor(Math.random() * TIMINGS.batchCooldownJitterMs);
+            const { ms: waitMs, isWaveRest } = computeStepCooldownMs(out.status === 'applied' ? appliedCount : 0);
+            const mins = Math.max(1, Math.ceil(waitMs / 60_000));
             await updateAutopilotState({
               running: true,
-              statusText: SP_COPY.autopilot.cooldownStep(appliedCount, budget)
+              statusText: isWaveRest
+                ? SP_COPY.autopilot.waveCooldownStep(appliedCount, budget, mins)
+                : SP_COPY.autopilot.cooldownStep(appliedCount, budget)
             });
             await waitWithSwKeepalive(waitMs, signal);
           }

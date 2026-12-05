@@ -40,20 +40,20 @@ export function defaultPlans() {
     {
       id: 'pack_30',
       name: 'Starter',
-      pricePen: 19,
-      priceUsd: 5,
-      credits: 30,
-      dailyLimit: 15,
+      pricePen: 15,
+      priceUsd: 4,
+      credits: 25,
+      dailyLimit: 10,
       billingType: 'one_time',
       description: 'Para postular a tu ritmo.'
     },
     {
       id: 'pro_150',
       name: 'Pro',
-      pricePen: 39,
-      priceUsd: 10.4,
-      credits: 120,
-      dailyLimit: 30,
+      pricePen: 35,
+      priceUsd: 9.3,
+      credits: 100,
+      dailyLimit: 25,
       billingType: 'monthly',
       description: 'Para búsqueda diaria.'
     }

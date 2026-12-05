@@ -1,3 +1,7 @@
+import { normalizeOfferUrl } from '../shared/dom-utils.js';
+
+export { normalizeOfferUrl };
+
 export function cleanText(text) {
   return String(text || '')
     .replace(/[\uE000-\uF8FF\u200B\uFEFF\u202F]/g, '')
@@ -22,18 +26,6 @@ export function fnv1aHash(str) {
     h = Math.imul(h, 16777619);
   }
   return (h >>> 0).toString(16);
-}
-
-export function normalizeOfferUrl(rawUrl) {
-  const raw = String(rawUrl || '').trim();
-  if (!raw) return '';
-  const hashIdx = raw.indexOf('#');
-  if (hashIdx < 0) return raw.slice(0, 600);
-  const hashPart = raw.slice(hashIdx + 1);
-  if (/^[A-Za-z0-9_-]{8,}$/.test(hashPart) || hashPart.startsWith('/')) {
-    return raw.slice(0, 600);
-  }
-  return raw.slice(0, hashIdx).slice(0, 600);
 }
 
 export function extractSelectedOfferMeta() {

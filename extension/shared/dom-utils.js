@@ -81,6 +81,18 @@ export function evaluateJobLocalFilters(text, prefs = {}, { checkMissingSalary =
   return { skip: false, offeredPen };
 }
 
+export function normalizeOfferUrl(rawUrl) {
+  const raw = String(rawUrl || '').trim();
+  if (!raw) return '';
+  const hashIdx = raw.indexOf('#');
+  if (hashIdx < 0) return raw.slice(0, 600);
+  const hashPart = raw.slice(hashIdx + 1);
+  if (/^[A-Za-z0-9_-]{8,}$/.test(hashPart) || hashPart.startsWith('/')) {
+    return raw.slice(0, 600);
+  }
+  return raw.slice(0, hashIdx).slice(0, 600);
+}
+
 export function normalizePortalSearchUrl(rawUrl) {
   let parsed;
   try {
