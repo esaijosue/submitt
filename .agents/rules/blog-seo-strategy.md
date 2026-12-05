@@ -2,6 +2,15 @@
 
 Estas reglas son OBLIGATORIAS al crear o actualizar cualquier artículo en `web/blog/` o modificar `web/blog.html`.
 
+## 0. Fase Previa Obligatoria: Investigación de Demanda y SERP (Antes de Redactar)
+PROHIBIDO elegir un tema o redactar a ciegas sin pasar primero por este filtro:
+1. **Datos de demanda**: revisar CSV de Google Keyword Planner (Perú / Latam) o datos reales de Google Search Console si están disponibles. Si no hay CSV en la sesión, usar `search_web` para validar consultas reales, autocompletado y "Otras preguntas de los usuarios".
+2. **Análisis del Top 5 en Google (SERP)**: buscar la consulta objetivo antes de escribir para identificar:
+   - Qué dominios rankean hoy (portales de empleo como Computrabajo/Bumeran/Indeed, medios como Gestión/El Comercio, blogs de CV como Canva/Zety/LiveCareer).
+   - Qué formato premia Google para esa búsqueda (guía paso a paso, ejemplos listos para copiar, tabla comparativa o lista de errores).
+   - Qué dudas exactas dejan sin responder (ej. sueldos en soles vs. dólares, AFP/ONP, filtros reales de Perú/Latam que blogs españoles o genéricos ignoran).
+3. **Regla de Information-Gain**: definir en una frase qué aporta el artículo de Submitt que los resultados actuales del Top 5 no tienen (ej. cálculo real de planilla en Perú, prueba práctica en Bloc de notas, tabla exacta por régimen o ejemplos copiables adaptados a Computrabajo/Bumeran). Si no hay ángulo superior claro, no se redacta.
+
 ## 1. Arquitectura de URL, Título y Metadatos (On-Page SEO)
 - **Slug de URL**: minúsculas, separado por guiones, sin tildes, sin años ni números cambiantes (ej. `cv-formato-ats-computrabajo-bumeran`), servido limpio en `/blog/<slug>`.
 - **Title Tag (`<title>`)**:
