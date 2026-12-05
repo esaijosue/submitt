@@ -11,11 +11,13 @@ import {
   FIRST_USER_BOOTSTRAP_LIMITS,
   MAX_PREPARE_CACHE_ENTRIES,
   MAX_TELEMETRY_ALERTS,
+  computeCycleExpiryIso,
   computeMetricsSummary,
   defaultPlans,
   defaultPortalConfigs,
   defaultSettings,
-  mergePortalConfigDefaults
+  mergePortalConfigDefaults,
+  resolveExpiredCycle
 } from './defaults.js';
 
 export async function createLocalJsonRepo(config) {
@@ -130,10 +132,28 @@ export async function createLocalJsonRepo(config) {
       return cur;
     },
     async findUserByEmail(email) {
-      return (await load()).users.find((u) => u.email === email) || null;
+      const s = await load();
+      const user = s.users.find((u) => u.email === email) || null;
+      if (!user) return null;
+      const freePlan = s.plans.find((p) => p.id === 'free');
+      const resetPatch = resolveExpiredCycle(user, freePlan);
+      if (resetPatch) {
+        Object.assign(user, resetPatch);
+        await persist();
+      }
+      return user;
     },
     async findUserById(id) {
-      return (await load()).users.find((u) => u.id === id) || null;
+      const s = await load();
+      const user = s.users.find((u) => u.id === id) || null;
+      if (!user) return null;
+      const freePlan = s.plans.find((p) => p.id === 'free');
+      const resetPatch = resolveExpiredCycle(user, freePlan);
+      if (resetPatch) {
+        Object.assign(user, resetPatch);
+        await persist();
+      }
+      return user;
     },
     async countUsers() {
       return (await load()).users.length;
@@ -156,6 +176,7 @@ export async function createLocalJsonRepo(config) {
         planId: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
         creditsBalance: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
         dailyLimit: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
+        creditsExpiresAt: isFirstUser ? null : computeCycleExpiryIso(),
         status: 'active',
         createdAt: new Date().toISOString()
       };
@@ -199,6 +220,7 @@ export async function createLocalJsonRepo(config) {
         planId: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
         creditsBalance: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
         dailyLimit: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
+        creditsExpiresAt: isFirstUser ? null : computeCycleExpiryIso(),
         status: 'active',
         createdAt: new Date().toISOString()
       };
@@ -410,15 +432,21 @@ export async function createLocalJsonRepo(config) {
         pay.status = 'approved';
         if (u) {
           const plan = s.plans.find((p) => p.id === pay.planId);
-          u.creditsBalance += pay.creditsGranted;
+          u.creditsBalance = pay.creditsGranted;
           u.planId = pay.planId;
           if (plan?.dailyLimit) {
-            u.dailyLimit = Math.max(u.dailyLimit || 0, plan.dailyLimit);
+            u.dailyLimit = plan.dailyLimit;
+          }
+          if (u.role !== 'admin') {
+            u.creditsExpiresAt = computeCycleExpiryIso();
           }
         }
       } else if (action === 'refund') {
         if (pay.status === 'approved' && u) {
+          const freePlan = s.plans.find((p) => p.id === 'free');
           u.creditsBalance = Math.max(0, u.creditsBalance - pay.creditsGranted);
+          u.planId = 'free';
+          if (freePlan?.dailyLimit) u.dailyLimit = freePlan.dailyLimit;
         }
         pay.status = 'refunded';
       } else {

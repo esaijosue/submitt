@@ -100,6 +100,12 @@ function updateHeaderAndAvatar(me) {
 
   document.getElementById('creditsPill').textContent = `${me.user.creditsBalance}`;
   document.getElementById('dailyCounterPill').textContent = `${me.todayCount} / ${me.user.dailyLimit}`;
+  const cycleNoteEl = document.getElementById('billingCycleNote');
+  if (cycleNoteEl) {
+    cycleNoteEl.textContent = me.user.creditsExpiresAt
+      ? WEB_COPY.landing.pricing.creditsExpiresOn(formatDatePe(me.user.creditsExpiresAt))
+      : '';
+  }
   if (me.user.role === 'admin') {
     document.getElementById('adminLink')?.classList.remove('hidden');
   }

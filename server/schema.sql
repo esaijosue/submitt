@@ -36,11 +36,14 @@ CREATE TABLE IF NOT EXISTS users (
   daily_limit INT NOT NULL DEFAULT 5,
   status TEXT NOT NULL DEFAULT 'active',
   canonical_email TEXT NOT NULL DEFAULT '',
+  credits_expires_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS canonical_email TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS credits_expires_at TIMESTAMPTZ;
+UPDATE users SET credits_expires_at = created_at + INTERVAL '30 days' WHERE role <> 'admin' AND credits_expires_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub <> '';
 CREATE INDEX IF NOT EXISTS idx_users_canonical_email ON users(canonical_email) WHERE canonical_email <> '';

@@ -41,6 +41,7 @@ export function sanitizeUser(user) {
     planId: user.planId,
     creditsBalance: user.creditsBalance,
     dailyLimit: user.dailyLimit,
+    creditsExpiresAt: user.creditsExpiresAt || null,
     status: user.status,
     createdAt: user.createdAt
   };

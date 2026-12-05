@@ -73,12 +73,14 @@ Comparativa directa con el usuario promedio (4 pasos/postulación) y el usuario 
 
 Con base en la medición empírica en Google AI Studio (`S/ 5.41` por `415` llamadas Vision ≈ **`S/ 0.08 – S/ 0.12` reales por postulación completada**):
 
-| Plan | Créditos / Límite diario | Precio | Neto tras MP (`4.12% + S/ 1.18`) | Costo API prom. (`S/ 0.10/envío`) | Margen neto tuyo (uso 100%) |
+| Plan | Créditos / Límite diario (30 días, no acumulables) | Precio | Neto tras MP (`4.12% + S/ 1.18`) | Costo API prom. (`S/ 0.10/envío`) | Margen neto tuyo (uso 100%) |
 |---|---|---:|---:|---:|---:|
-| **Free** | **5 envíos** (5/día) | **S/ 0** | S/ 0.00 | S/ 0.50 | -S/ 0.50 (adquisición) |
-| **Starter** (pago único) | **45 envíos** (15/día) | **S/ 15** (`S/ 0.33/envío`) | S/ 13.20 | S/ 4.50 | **+S/ 8.70 (~58%)** |
+| **Free** (mensual, pago único S/ 0) | **5 envíos** (5/día) | **S/ 0** | S/ 0.00 | S/ 0.50 | -S/ 0.50 (adquisición) |
+| **Starter** (30 días, sin cobro auto.) | **45 envíos** (15/día) | **S/ 15** (`S/ 0.33/envío`) | S/ 13.20 | S/ 4.50 | **+S/ 8.70 (~58%)** |
 | **Plus** *(30 días — Recomendado)* | **90 envíos** (20/día) | **S/ 25** (`S/ 0.28/envío`) | S/ 22.79 | S/ 9.00 | **+S/ 13.79 (~55%)** |
 | **Pro** (30 días) | **150 envíos** (25/día) | **S/ 35** (`S/ 0.23/envío`) | S/ 32.38 | S/ 15.00 | **+S/ 17.38 (~50%)** |
+
+> **Regla de vencimiento y cero acumulación (`credits_expires_at`):** todos los planes tienen vigencia exacta de 30 días desde la activación o renovación manual. Al pagar un nuevo plan, el saldo se fija al cupo de ese plan (no suma remanentes anteriores) y si vence el mes sin renovarse, regresa al ciclo Free sin arrastrar créditos no usados.
 
 ### Punto de equilibrio (Break-even)
 1. **Cobertura de free-tier:** 1 sola venta de **Starter (S/ 15)** cubre ~17 cuentas gratis completas.

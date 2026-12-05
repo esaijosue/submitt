@@ -17,6 +17,26 @@ export const FIRST_USER_BOOTSTRAP_LIMITS = {
 
 export const MAX_TELEMETRY_ALERTS = 50;
 export const MAX_PREPARE_CACHE_ENTRIES = 500;
+export const CREDIT_CYCLE_DAYS = 30;
+export const CREDIT_CYCLE_MS = CREDIT_CYCLE_DAYS * 24 * 60 * 60 * 1000;
+
+export function computeCycleExpiryIso(fromMs = Date.now()) {
+  return new Date(fromMs + CREDIT_CYCLE_MS).toISOString();
+}
+
+export function resolveExpiredCycle(user, freePlan, nowMs = Date.now()) {
+  if (!user || user.role === 'admin' || !user.creditsExpiresAt) return null;
+  const expiresMs = Date.parse(user.creditsExpiresAt);
+  if (!Number.isFinite(expiresMs) || nowMs < expiresMs) return null;
+  const credits = Number(freePlan?.credits ?? 5);
+  const dailyLimit = Number(freePlan?.dailyLimit ?? 5);
+  return {
+    planId: 'free',
+    creditsBalance: credits,
+    dailyLimit,
+    creditsExpiresAt: computeCycleExpiryIso(nowMs)
+  };
+}
 
 export function buildDefaultPreferences(config) {
   return {
@@ -34,7 +54,7 @@ export function defaultPlans() {
       priceUsd: 0,
       credits: 5,
       dailyLimit: 5,
-      billingType: 'one_time',
+      billingType: 'monthly',
       description: 'Para probar con tu CV.'
     },
     {
@@ -44,7 +64,7 @@ export function defaultPlans() {
       priceUsd: 4,
       credits: 45,
       dailyLimit: 15,
-      billingType: 'one_time',
+      billingType: 'monthly',
       description: 'Para postular a tu ritmo.'
     },
     {

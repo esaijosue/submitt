@@ -27,7 +27,7 @@ const { buildCompactPromptsInput } = await import('../server/llm/prompts.js');
 const { buildPrepareCacheKey, normalizeOfferUrl } = await import('../server/routes/apply.routes.js');
 const { safeJsonParse, sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult, normalizeAgentStepResult } = await import('../server/llm-gateway.js');
 const { parseCvHeuristic, parseIntegerDigitsPreservingDecimals } = await import('../server/llm/heuristics.js');
-const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults } = await import('../server/db/defaults.js');
+const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults, resolveExpiredCycle } = await import('../server/db/defaults.js');
 const { getClientIp } = await import('../server/http/rate-limit.js');
 const { escapeHtml, extractMaxOfferedSalaryPen, evaluateJobLocalFilters, normalizePortalSearchUrl } = await import('../extension/shared/dom-utils.js');
 const { computeStepCooldownMs, evaluateSafetyGate, pruneSkippedMap } = await import('../extension/shared/anti-ban.js');
@@ -197,6 +197,12 @@ assert.equal(
   Object.keys(pruneSkippedMap({ 'https://a.test/1': Date.now(), 'https://old.test/2': Date.now() - 8 * 86_400_000 }, Date.now())).length,
   1
 );
+assert.equal(resolveExpiredCycle({ role: 'user', creditsExpiresAt: new Date(Date.now() + 60_000).toISOString() }, { credits: 5, dailyLimit: 5 }), null);
+assert.equal(resolveExpiredCycle({ role: 'admin', creditsExpiresAt: new Date(Date.now() - 60_000).toISOString() }, { credits: 5, dailyLimit: 5 }), null);
+const expReset = resolveExpiredCycle({ role: 'user', planId: 'pro_150', creditsBalance: 99, creditsExpiresAt: new Date(Date.now() - 1000).toISOString() }, { credits: 5, dailyLimit: 5 });
+assert.equal(expReset.planId, 'free');
+assert.equal(expReset.creditsBalance, 5);
+assert.equal(expReset.dailyLimit, 5);
 assert.equal(canonicalizeEmail('J.uan.Perez+submitt@gmail.com'), 'juanperez@gmail.com');
 assert.equal(canonicalizeEmail('ana.test+promo@outlook.com'), 'ana.test@outlook.com');
 assert.equal(isDisposableEmail('temp@mailinator.com'), true);
@@ -499,8 +505,9 @@ try {
   const meAfter = await req('/api/auth/me', {
     headers: { Authorization: `Bearer ${userToken}` }
   });
-  assert.equal(meAfter.data.user.creditsBalance, 49);
+  assert.equal(meAfter.data.user.creditsBalance, 45);
   assert.equal(meAfter.data.user.dailyLimit, 15);
+  assert.ok(Date.parse(meAfter.data.user.creditsExpiresAt) > Date.now() + 25 * 86_400_000);
 
   // Normalización estricta de Visión Set-of-Mark (filtra índices inválidos y limpia dígitos numéricos)
   const normVis = normalizeVisionResult(
@@ -818,6 +825,7 @@ try {
   });
   const approvedPay = await server.repo.reviewPayment(pendingPay.id, 'approve', { referenceCode: 'mp_12345' });
   assert.ok(approvedPay.user?.id === linkedUser.id, 'reviewPayment debe incluir user para emitSync');
+  assert.equal(approvedPay.user.creditsBalance, 45, 'Los créditos pagados no se acumulan sobre remanentes previos');
   assert.equal(approvedPay.payment.referenceCode, 'mp_12345');
   const dupPay = await server.repo.createPayment({
     id: 'pay_reg_dup',
@@ -926,6 +934,21 @@ try {
     })
   });
   assert.equal(zeroCreditCv.status, 402);
+
+  // Regresión: al vencer el ciclo mensual de 30 días, créditos no usados expiran sin acumularse y reinician al ciclo Free
+  const capUserLive = await server.repo.findUserById('usr_cap_test');
+  capUserLive.planId = 'pro_150';
+  capUserLive.creditsBalance = 88;
+  capUserLive.dailyLimit = 25;
+  capUserLive.creditsExpiresAt = new Date(Date.now() - 60_000).toISOString();
+  const expiredCycleMe = await req('/api/auth/me', {
+    headers: { Authorization: `Bearer ${capToken}` }
+  });
+  assert.equal(expiredCycleMe.status, 200);
+  assert.equal(expiredCycleMe.data.user.planId, 'free');
+  assert.equal(expiredCycleMe.data.user.creditsBalance, 5);
+  assert.equal(expiredCycleMe.data.user.dailyLimit, 5);
+  assert.ok(Date.parse(expiredCycleMe.data.user.creditsExpiresAt) > Date.now() + 25 * 86_400_000);
 
   console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Caché) verificado');
 } finally {

@@ -11,11 +11,13 @@ import {
   FIRST_USER_BOOTSTRAP_LIMITS,
   MAX_PREPARE_CACHE_ENTRIES,
   MAX_TELEMETRY_ALERTS,
+  computeCycleExpiryIso,
   computeMetricsSummary,
   defaultPlans,
   defaultPortalConfigs,
   defaultSettings,
-  mergePortalConfigDefaults
+  mergePortalConfigDefaults,
+  resolveExpiredCycle
 } from './defaults.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -33,6 +35,7 @@ const mapUser = (r) => r && ({
   creditsBalance: r.credits_balance,
   dailyLimit: r.daily_limit,
   status: r.status,
+  creditsExpiresAt: r.credits_expires_at instanceof Date ? r.credits_expires_at.toISOString() : (r.credits_expires_at || null),
   createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
 });
 
@@ -72,6 +75,7 @@ const mapPayment = (r) => ({
   creditsGranted: r.credits_granted,
   referenceCode: r.reference_code,
   status: r.status,
+  creditsExpiresAt: r.credits_expires_at instanceof Date ? r.credits_expires_at.toISOString() : (r.credits_expires_at || null),
   createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
 });
 
@@ -250,11 +254,31 @@ export async function createPostgresRepo(config) {
     },
     async findUserByEmail(email) {
       const { rows } = await pool.query(`SELECT * FROM users WHERE email = $1`, [email]);
-      return mapUser(rows[0]);
+      const user = mapUser(rows[0]);
+      if (!user) return null;
+      const freeRows = await pool.query(`SELECT credits, daily_limit FROM plans WHERE id = 'free' LIMIT 1`);
+      const freePlan = freeRows.rows[0] ? { credits: freeRows.rows[0].credits, dailyLimit: freeRows.rows[0].daily_limit } : null;
+      const resetPatch = resolveExpiredCycle(user, freePlan);
+      if (!resetPatch) return user;
+      const { rows: upd } = await pool.query(
+        `UPDATE users SET plan_id = $1, credits_balance = $2, daily_limit = $3, credits_expires_at = $4 WHERE id = $5 RETURNING *`,
+        [resetPatch.planId, resetPatch.creditsBalance, resetPatch.dailyLimit, resetPatch.creditsExpiresAt, user.id]
+      );
+      return mapUser(upd[0]);
     },
     async findUserById(id) {
       const { rows } = await pool.query(`SELECT * FROM users WHERE id = $1`, [id]);
-      return mapUser(rows[0]);
+      const user = mapUser(rows[0]);
+      if (!user) return null;
+      const freeRows = await pool.query(`SELECT credits, daily_limit FROM plans WHERE id = 'free' LIMIT 1`);
+      const freePlan = freeRows.rows[0] ? { credits: freeRows.rows[0].credits, dailyLimit: freeRows.rows[0].daily_limit } : null;
+      const resetPatch = resolveExpiredCycle(user, freePlan);
+      if (!resetPatch) return user;
+      const { rows: upd } = await pool.query(
+        `UPDATE users SET plan_id = $1, credits_balance = $2, daily_limit = $3, credits_expires_at = $4 WHERE id = $5 RETURNING *`,
+        [resetPatch.planId, resetPatch.creditsBalance, resetPatch.dailyLimit, resetPatch.creditsExpiresAt, user.id]
+      );
+      return mapUser(upd[0]);
     },
     async countUsers() {
       const { rows } = await pool.query(`SELECT COUNT(*)::int AS c FROM users`);
@@ -277,8 +301,8 @@ export async function createPostgresRepo(config) {
         const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS c FROM users`);
         const isFirstUser = countRows[0].c === 0;
         const { rows } = await client.query(
-          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active') RETURNING *`,
+          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'active') RETURNING *`,
           [
             id,
             email,
@@ -289,7 +313,8 @@ export async function createPostgresRepo(config) {
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.role : 'user',
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
-            isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit
+            isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
+            isFirstUser ? null : computeCycleExpiryIso()
           ]
         );
         await client.query('COMMIT');
@@ -332,8 +357,8 @@ export async function createPostgresRepo(config) {
         const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS c FROM users`);
         const isFirstUser = countRows[0].c === 0;
         const { rows } = await client.query(
-          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active') RETURNING *`,
+          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'active') RETURNING *`,
           [
             id,
             email,
@@ -344,7 +369,8 @@ export async function createPostgresRepo(config) {
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.role : 'user',
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
-            isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit
+            isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
+            isFirstUser ? null : computeCycleExpiryIso()
           ]
         );
         await client.query('COMMIT');
@@ -359,7 +385,7 @@ export async function createPostgresRepo(config) {
     async deductOneCredit(userId) {
       const { rows } = await pool.query(
         `UPDATE users SET credits_balance = credits_balance - 1
-         WHERE id = $1 AND credits_balance > 0 RETURNING credits_balance`,
+         WHERE id = $1 AND credits_balance > 0 AND (credits_expires_at IS NULL OR credits_expires_at > NOW()) RETURNING credits_balance`,
         [userId]
       );
       return rows[0] ? rows[0].credits_balance : null;
@@ -651,19 +677,27 @@ export async function createPostgresRepo(config) {
         if (action === 'approve') {
           const { rows: planRows } = await client.query(`SELECT daily_limit FROM plans WHERE id = $1`, [pay.plan_id]);
           const planDailyLimit = planRows[0]?.daily_limit ?? null;
+          const nextExpiresAt = computeCycleExpiryIso();
           const { rows: userRows } = await client.query(
             `UPDATE users
-             SET credits_balance = credits_balance + $1,
+             SET credits_balance = $1,
                  plan_id = $2,
-                 daily_limit = COALESCE(GREATEST(daily_limit, $3), daily_limit)
-             WHERE id = $4 RETURNING *`,
-            [pay.credits_granted, pay.plan_id, planDailyLimit, pay.user_id]
+                 daily_limit = COALESCE($3, daily_limit),
+                 credits_expires_at = CASE WHEN role = 'admin' THEN NULL ELSE $4::timestamptz END
+             WHERE id = $5 RETURNING *`,
+            [pay.credits_granted, pay.plan_id, planDailyLimit, nextExpiresAt, pay.user_id]
           );
           updatedUser = userRows[0] ? mapUser(userRows[0]) : null;
         } else if (action === 'refund' && pay.status === 'approved') {
+          const { rows: freeRows } = await client.query(`SELECT daily_limit FROM plans WHERE id = 'free' LIMIT 1`);
+          const freeDailyLimit = freeRows[0]?.daily_limit ?? 5;
           const { rows: userRows } = await client.query(
-            `UPDATE users SET credits_balance = GREATEST(0, credits_balance - $1) WHERE id = $2 RETURNING *`,
-            [pay.credits_granted, pay.user_id]
+            `UPDATE users
+             SET credits_balance = GREATEST(0, credits_balance - $1),
+                 plan_id = 'free',
+                 daily_limit = $2
+             WHERE id = $3 RETURNING *`,
+            [pay.credits_granted, freeDailyLimit, pay.user_id]
           );
           updatedUser = userRows[0] ? mapUser(userRows[0]) : null;
         }

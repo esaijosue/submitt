@@ -34,16 +34,11 @@ function renderPricingCards(plans, isLoggedIn) {
     .map((plan) => {
       const isFree = Number(plan.pricePen || 0) <= 0;
       const isFeatured = plan.id === 'plus_90';
-      const cycleText = isFree
-        ? ''
-        : (plan.billingType === 'monthly' ? copy.billingMonthlyCycle : copy.billingOnceCycle);
+      const cycleText = copy.billingMonthlyCycle;
       const specs = [
         copy.creditsLabel(plan.credits),
         copy.dailyLimitLabel(plan.dailyLimit)
       ];
-      if (!isFree) {
-        specs.push(plan.billingType === 'monthly' ? copy.monthlyValidityNote : copy.noExpiryNote);
-      }
       const ctaHref = isLoggedIn ? (isFree ? ROUTES.account : `${ROUTES.account}?tab=billing`) : `${ROUTES.login}?mode=register`;
       const ctaLabel = isLoggedIn ? (isFree ? copy.accountFreeCta : copy.accountCta) : (isFree ? copy.freeCta : copy.paidCta);
 

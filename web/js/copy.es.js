@@ -167,16 +167,11 @@ export const WEB_COPY = {
       accountCta: 'Comprar',
       priceFree: 'S/ 0',
       pricePen: (n) => `S/ ${n}`,
-      billingOnceCycle: '/ pago único',
       billingMonthlyCycle: '/ mes',
-      noExpiryNote: 'No caducan',
-      monthlyValidityNote: 'Vigencia de 30 días',
-      accountPlanPrice: (pricePen, billingType) =>
-        billingType === 'monthly' ? `S/ ${pricePen} / mes` : `S/ ${pricePen}`,
-      accountPlanMeta: (credits, dailyLimit, billingType) =>
-        billingType === 'monthly'
-          ? `${credits} postulaciones · máx. ${dailyLimit}/día · 30 días`
-          : `${credits} postulaciones · máx. ${dailyLimit}/día · no caducan`
+      accountPlanPrice: (pricePen) => `S/ ${pricePen} / mes`,
+      accountPlanMeta: (credits, dailyLimit) =>
+        `${credits} postulaciones · máx. ${dailyLimit}/día · 30 días (no acumulables)`,
+      creditsExpiresOn: (dateStr) => `Vence el ${dateStr} · No acumulables`
     },
     contact: {
       missingFields: 'Completa tu correo, asunto y mensaje antes de enviar.',
