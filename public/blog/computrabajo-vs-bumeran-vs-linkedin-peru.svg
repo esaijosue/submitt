@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="Ilustración editorial comparando tres portales de empleo en Perú: volumen operativo, corporativo formal y red profesional">
+  <defs>
+    <linearGradient id="bgGradPortals" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#F1F5F9" />
+    </linearGradient>
+    <pattern id="dotGridPortals" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="14" cy="14" r="1.2" fill="#CBD5E1" opacity="0.55" />
+    </pattern>
+    <filter id="shadowPortalCard" x="-10%" y="-10%" width="124%" height="126%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.06" />
+    </filter>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#bgGradPortals)" />
+  <rect x="96" y="64" width="1088" height="592" rx="28" fill="url(#dotGridPortals)" opacity="0.65" />
+
+  <!-- Conector entre dos portales automatizados -->
+  <path d="M312 186 C312 136, 640 136, 640 186" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-dasharray="6 6" />
+  <circle cx="476" cy="148" r="16" fill="#2563EB" />
+  <path d="M469 148 L474 153 L483 143" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Tarjeta 1: Portal masivo operativo/PyME -->
+  <g filter="url(#shadowPortalCard)">
+    <rect x="172" y="196" width="280" height="360" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6" />
+    <rect x="204" y="232" width="44" height="44" rx="12" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.4" />
+    <rect x="218" y="246" width="16" height="16" rx="4" fill="#2563EB" />
+    <rect x="264" y="240" width="124" height="11" rx="5.5" fill="#1E293B" />
+    <rect x="264" y="260" width="82" height="8" rx="4" fill="#94A3B8" />
+    <line x1="204" y1="298" x2="420" y2="298" stroke="#E2E8F0" stroke-width="1.5" />
+    <!-- Barras de volumen -->
+    <rect x="204" y="324" width="216" height="12" rx="6" fill="#F1F5F9" />
+    <rect x="204" y="324" width="186" height="12" rx="6" fill="#2563EB" />
+    <rect x="204" y="356" width="216" height="12" rx="6" fill="#F1F5F9" />
+    <rect x="204" y="356" width="152" height="12" rx="6" fill="#93C5FD" />
+    <rect x="204" y="388" width="216" height="12" rx="6" fill="#F1F5F9" />
+    <rect x="204" y="388" width="120" height="12" rx="6" fill="#CBD5E1" />
+    <!-- Chip inferior -->
+    <rect x="204" y="486" width="216" height="36" rx="10" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.2" />
+    <rect x="252" y="500" width="120" height="8" rx="4" fill="#2563EB" />
+  </g>
+
+  <!-- Tarjeta 2 (central destacada): Portal corporativo formal -->
+  <g filter="url(#shadowPortalCard)">
+    <rect x="500" y="196" width="280" height="360" rx="18" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8" />
+    <rect x="532" y="232" width="44" height="44" rx="12" fill="#2563EB" />
+    <circle cx="554" cy="254" r="9" fill="#FFFFFF" />
+    <rect x="592" y="240" width="132" height="11" rx="5.5" fill="#1E293B" />
+    <rect x="592" y="260" width="90" height="8" rx="4" fill="#94A3B8" />
+    <line x1="532" y1="298" x2="748" y2="298" stroke="#E2E8F0" stroke-width="1.5" />
+    <!-- Barras de perfil corporativo -->
+    <rect x="532" y="324" width="216" height="12" rx="6" fill="#F1F5F9" />
+    <rect x="532" y="324" width="160" height="12" rx="6" fill="#93C5FD" />
+    <rect x="532" y="356" width="216" height="12" rx="6" fill="#F1F5F9" />
+    <rect x="532" y="356" width="194" height="12" rx="6" fill="#2563EB" />
+    <rect x="532" y="388" width="216" height="12" rx="6" fill="#F1F5F9" />
+    <rect x="532" y="388" width="144" height="12" rx="6" fill="#93C5FD" />
+    <!-- Chip inferior -->
+    <rect x="532" y="486" width="216" height="36" rx="10" fill="#2563EB" />
+    <rect x="580" y="500" width="120" height="8" rx="4" fill="#FFFFFF" />
+  </g>
+
+  <!-- Tarjeta 3: Red profesional / networking -->
+  <g filter="url(#shadowPortalCard)">
+    <rect x="828" y="196" width="280" height="360" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6" />
+    <rect x="860" y="232" width="44" height="44" rx="12" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.4" />
+    <circle cx="882" cy="254" r="8" fill="#64748B" />
+    <rect x="920" y="240" width="118" height="11" rx="5.5" fill="#1E293B" />
+    <rect x="920" y="260" width="76" height="8" rx="4" fill="#94A3B8" />
+    <line x1="860" y1="298" x2="1076" y2="298" stroke="#E2E8F0" stroke-width="1.5" />
+    <!-- Nodos de red / contactos -->
+    <rect x="860" y="324" width="216" height="12" rx="6" fill="#F1F5F9" />
+    <rect x="860" y="324" width="110" height="12" rx="6" fill="#CBD5E1" />
+    <rect x="860" y="356" width="216" height="12" rx="6" fill="#F1F5F9" />
+    <rect x="860" y="356" width="136" height="12" rx="6" fill="#CBD5E1" />
+    <rect x="860" y="388" width="216" height="12" rx="6" fill="#F1F5F9" />
+    <rect x="860" y="388" width="188" height="12" rx="6" fill="#64748B" />
+    <!-- Chip inferior -->
+    <rect x="860" y="486" width="216" height="36" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.4" />
+    <rect x="908" y="500" width="120" height="8" rx="4" fill="#64748B" />
+  </g>
+</svg>

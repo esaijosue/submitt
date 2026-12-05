@@ -905,7 +905,7 @@ try {
   assert.equal(overview.data.metrics.revenuePen, 15);
 
   // Páginas públicas con URLs limpias (sin .html) y compatibilidad retroactiva
-  for (const pagePath of ['/', '/login', '/cuenta', '/admin', '/blog', '/blog/', '/blog/cv-formato-ats-computrabajo-bumeran', '/blog/pretension-salarial-computrabajo-bumeran', '/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran', '/blog/preguntas-filtro-computrabajo-bumeran', '/privacidad', '/terminos', '/cookies', '/contacto', '/login.html']) {
+  for (const pagePath of ['/', '/login', '/cuenta', '/admin', '/blog', '/blog/', '/blog/cv-formato-ats-computrabajo-bumeran', '/blog/pretension-salarial-computrabajo-bumeran', '/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran', '/blog/preguntas-filtro-computrabajo-bumeran', '/blog/computrabajo-vs-bumeran-vs-linkedin-peru', '/privacidad', '/terminos', '/cookies', '/contacto', '/login.html']) {
     const pageRes = await fetch(`${BASE}${pagePath}`);
     assert.equal(pageRes.status, 200, `${pagePath} debe responder 200`);
     assert.ok(pageRes.headers.get('content-type')?.includes('text/html'));
@@ -925,7 +925,7 @@ try {
   assert.equal(notFoundAsset.status, 404);
   assert.ok(notFoundAsset.headers.get('content-type')?.includes('text/plain'));
 
-  for (const coverPath of ['/public/blog/cv-formato-ats-computrabajo-bumeran', '/public/blog/pretension-salarial-computrabajo-bumeran', '/public/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran', '/public/blog/preguntas-filtro-computrabajo-bumeran']) {
+  for (const coverPath of ['/public/blog/cv-formato-ats-computrabajo-bumeran', '/public/blog/pretension-salarial-computrabajo-bumeran', '/public/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran', '/public/blog/preguntas-filtro-computrabajo-bumeran', '/public/blog/computrabajo-vs-bumeran-vs-linkedin-peru']) {
     const imgRes = await fetch(`${BASE}${coverPath}`);
     assert.equal(imgRes.status, 200, `${coverPath} debe responder 200`);
     assert.ok(imgRes.headers.get('content-type')?.startsWith('image/'));
