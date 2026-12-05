@@ -10,6 +10,7 @@ import { initAdminPage } from './js/pages/admin.js';
 import { initLandingPage } from './js/pages/landing.js';
 import { initContactPage } from './js/pages/contact.js';
 import { initUnsubscribePage } from './js/pages/unsubscribe.js';
+import { initBlogPage } from './js/pages/blog.js';
 
 initAnalytics();
 initThemeSwitcher();
@@ -68,4 +69,6 @@ if (pageKind === 'landing') {
   initAdminPage();
 } else if (pageKind === 'unsubscribe') {
   initUnsubscribePage();
+} else if (pageKind === 'blog' || pageKind === 'blog-article') {
+  initBlogPage();
 }

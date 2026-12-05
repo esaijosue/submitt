@@ -95,6 +95,26 @@ export async function serveStaticAsset(req, res, pathname, mounts, config) {
   let resolvedPath = target.fullPath;
   let stat = await fsp.stat(resolvedPath).catch(() => null);
 
+  if (decodedPath.startsWith('/public/blog/')) {
+    const ext = path.extname(resolvedPath);
+    const stem = ext ? resolvedPath.slice(0, -ext.length) : resolvedPath;
+    let newestStat = stat && stat.isFile() ? stat : null;
+    let newestPath = newestStat ? resolvedPath : null;
+    for (const candidateExt of ['.webp', '.png', '.jpg', '.jpeg', '.svg']) {
+      const altPath = `${stem}${candidateExt}`;
+      if (!isWithinBaseDir(target.baseDir, altPath)) continue;
+      const altStat = await fsp.stat(altPath).catch(() => null);
+      if (altStat && altStat.isFile() && (!newestStat || altStat.mtimeMs > newestStat.mtimeMs)) {
+        newestStat = altStat;
+        newestPath = altPath;
+      }
+    }
+    if (newestStat && newestPath) {
+      stat = newestStat;
+      resolvedPath = newestPath;
+    }
+  }
+
   if ((!stat || stat.isDirectory()) && target.allowCleanHtml) {
     const htmlCandidate = `${resolvedPath}.html`;
     if (isWithinBaseDir(target.baseDir, htmlCandidate)) {

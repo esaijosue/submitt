@@ -925,6 +925,12 @@ try {
   assert.equal(notFoundAsset.status, 404);
   assert.ok(notFoundAsset.headers.get('content-type')?.includes('text/plain'));
 
+  for (const coverPath of ['/public/blog/pretension-salarial-computrabajo-bumeran', '/public/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran']) {
+    const imgRes = await fetch(`${BASE}${coverPath}`);
+    assert.equal(imgRes.status, 200, `${coverPath} debe responder 200`);
+    assert.ok(imgRes.headers.get('content-type')?.startsWith('image/'));
+  }
+
   // Google OAuth endpoints: estado sin claves, rechazo CSRF y vinculación de cuenta
   const providersRes = await req('/api/auth/providers');
   assert.equal(providersRes.status, 200);

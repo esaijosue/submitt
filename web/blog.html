@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Blog | Submitt</title>
-  <meta name="description" content="Guías prácticas sobre búsqueda de empleo, pretensión salarial y postulaciones en Computrabajo y Bumeran." />
+  <meta name="description" content="Estrategia práctica de CV, filtros salariales y postulación en Computrabajo y Bumeran." />
   <link rel="canonical" href="https://submittcv.com/blog" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Blog | Submitt" />
-  <meta property="og:description" content="Guías prácticas sobre búsqueda de empleo, pretensión salarial y postulaciones en Computrabajo y Bumeran." />
+  <meta property="og:description" content="Estrategia práctica de CV, filtros salariales y postulación en Computrabajo y Bumeran." />
   <meta property="og:url" content="https://submittcv.com/blog" />
-  <meta property="og:image" content="https://submittcv.com/public/og-submitt.png" />
+  <meta property="og:image" content="https://submittcv.com/public/blog/pretension-salarial-computrabajo-bumeran" />
   <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
   <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -53,60 +53,81 @@
   </header>
 
   <main class="l-blog-wrap">
-    <header class="l-blog-head">
-      <p class="l-eyebrow">Blog de Submitt</p>
-      <h1 class="l-h1">Notas reales sobre buscar trabajo en Perú y LATAM</h1>
-      <p class="l-hero-lead">
-        Guías cortas sobre filtros de sueldo, CVs en PDF y cómo moverse en Computrabajo y Bumeran sin perder el fin de semana llenando formularios.
+    <header class="l-blog-hero">
+      <span class="l-blog-kicker">Recursos Submitt</span>
+      <h1 class="l-blog-title">Guías para conseguir entrevistas</h1>
+      <p class="l-blog-sub">
+        Estrategia práctica de CV, filtros salariales y postulación en Computrabajo y Bumeran.
       </p>
     </header>
 
+    <div class="l-blog-filters" role="group" aria-label="Filtrar artículos por tema">
+      <button type="button" class="l-blog-filter-btn active" data-cat="all">Todos</button>
+      <button type="button" class="l-blog-filter-btn" data-cat="salarios">Salarios</button>
+      <button type="button" class="l-blog-filter-btn" data-cat="postulaciones">Postulaciones</button>
+    </div>
+
+    <!-- Grilla de artículos -->
     <section class="l-blog-grid" aria-label="Artículos publicados">
-      <article class="l-post-card">
-        <div>
-          <div class="l-post-meta">
-            <span class="pill pill-accent">Salarios y filtros</span>
-            <span>5 dic 2026</span>
-            <span>4 min de lectura</span>
+      <article class="l-post-card" data-blog-cat="salarios">
+        <a href="/blog/pretension-salarial-computrabajo-bumeran" class="l-post-media" aria-label="Leer: Pretensión salarial en Computrabajo y Bumeran">
+          <img src="/public/blog/pretension-salarial-computrabajo-bumeran" alt="Ilustración sobre pretensión salarial y filtros" width="1280" height="720" loading="eager" />
+        </a>
+        <div class="l-post-content">
+          <div>
+            <div class="l-post-meta">
+              <span class="pill pill-accent">Salarios</span>
+              <span>5 dic 2026</span>
+              <span>·</span>
+              <span>4 min</span>
+            </div>
+            <h2 class="l-post-title">
+              <a href="/blog/pretension-salarial-computrabajo-bumeran">Pretensión salarial en Computrabajo y Bumeran: qué número poner</a>
+            </h2>
+            <p class="l-post-excerpt">
+              Cómo evitar que el filtro automático descarte tu CV por formato y calcular bien la diferencia entre sueldo bruto y neto en Perú.
+            </p>
           </div>
-          <h2 class="l-post-title">
-            <a href="/blog/pretension-salarial-computrabajo-bumeran">Qué poner en pretensión salarial en Computrabajo y Bumeran (sin quedar fuera del filtro)</a>
-          </h2>
-          <p class="l-post-excerpt">
-            Por qué escribir "a tratar" o "S/ 3,500" rompe formularios numéricos, la diferencia real entre bruto y neto en planilla peruana y cómo fijar un piso antes de postular.
-          </p>
-        </div>
-        <div>
-          <a href="/blog/pretension-salarial-computrabajo-bumeran" class="l-inline-link">Leer artículo →</a>
+          <div class="l-post-foot">
+            <span class="l-author-chip"><span class="l-author-dot">S</span> Equipo Submitt</span>
+            <a href="/blog/pretension-salarial-computrabajo-bumeran" class="l-inline-link">Leer guía →</a>
+          </div>
         </div>
       </article>
 
-      <article class="l-post-card">
-        <div>
-          <div class="l-post-meta">
-            <span class="pill pill-ok">Postulaciones</span>
-            <span>5 dic 2026</span>
-            <span>4 min de lectura</span>
+      <article class="l-post-card" data-blog-cat="postulaciones">
+        <a href="/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran" class="l-post-media" aria-label="Leer: Por qué no te llaman de Computrabajo y Bumeran">
+          <img src="/public/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran" alt="Ilustración sobre lectura de CV y filtros en portales de empleo" width="1280" height="720" loading="eager" />
+        </a>
+        <div class="l-post-content">
+          <div>
+            <div class="l-post-meta">
+              <span class="pill pill-ok">Postulaciones</span>
+              <span>5 dic 2026</span>
+              <span>·</span>
+              <span>4 min</span>
+            </div>
+            <h2 class="l-post-title">
+              <a href="/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran">Por qué no te llaman de Computrabajo y Bumeran (y cómo corregirlo)</a>
+            </h2>
+            <p class="l-post-excerpt">
+              Cuatro fallos silenciosos que frenan tu CV antes de llegar a una entrevista: antigüedad del aviso, preguntas filtro y formato del PDF.
+            </p>
           </div>
-          <h2 class="l-post-title">
-            <a href="/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran">Por qué postulas a 40 avisos y casi nadie te llama (y qué cambiar esta semana)</a>
-          </h2>
-          <p class="l-post-excerpt">
-            Avisos viejos con 250 candidatos, inconsistencias en preguntas de experiencia acumulada y PDFs de dos columnas que se rompen al leerse.
-          </p>
-        </div>
-        <div>
-          <a href="/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran" class="l-inline-link">Leer artículo →</a>
+          <div class="l-post-foot">
+            <span class="l-author-chip"><span class="l-author-dot">S</span> Equipo Submitt</span>
+            <a href="/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran" class="l-inline-link">Leer guía →</a>
+          </div>
         </div>
       </article>
     </section>
 
-    <section class="l-article-cta mt-md">
+    <section class="l-article-cta">
       <div>
-        <h3>¿Buscas trabajo en Computrabajo o Bumeran?</h3>
-        <p>Sube tu CV en PDF y prueba 3 postulaciones asistidas gratis sin inventar experiencia.</p>
+        <h3>Automatiza tus postulaciones sin perder el control</h3>
+        <p>Sube tu CV en PDF, fija tu salario mínimo y revisa cada respuesta antes de enviar.</p>
       </div>
-      <a href="/login?mode=register" class="btn btn-primary" data-logged-cta>Probar gratis</a>
+      <a href="/login?mode=register" class="btn btn-primary" data-logged-cta>Probar 3 envíos gratis</a>
     </section>
   </main>
 
