@@ -74,6 +74,8 @@ export const els = {
   autopilotStopBtn: document.getElementById('autopilotStopBtn'),
 
   prefSalary: document.getElementById('prefSalary'),
+  prefPhone: document.getElementById('prefPhone'),
+  prefRequireSalary: document.getElementById('prefRequireSalary'),
   prefDistrict: document.getElementById('prefDistrict'),
   prefAvailability: document.getElementById('prefAvailability'),
   prefMinMatch: document.getElementById('prefMinMatch'),

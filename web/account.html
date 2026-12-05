@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,6 +10,7 @@
   <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="styles.css" />
 </head>
+
 <body class="shell" data-page="account">
   <aside class="sidebar">
     <div>
@@ -17,34 +19,53 @@
           <img src="/public/LogoSubmittBlue.png" alt="Submitt" width="84" height="17" class="brand-logo logo-light" />
           <img src="/public/LogoSubmittWhite.png" alt="Submitt" width="84" height="17" class="brand-logo logo-dark" />
         </a>
-        <button type="button" id="sidebarToggleBtn" class="sidebar-toggle-btn" title="Contraer barra lateral" aria-label="Contraer barra lateral">
-          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="14" y2="6"/><line x1="3" y1="12" x2="11" y2="12"/><line x1="3" y1="18" x2="14" y2="18"/><polyline class="sidebar-chevron" points="19 8 15 12 19 16"/></svg>
+        <button type="button" id="sidebarToggleBtn" class="sidebar-toggle-btn" title="Contraer barra lateral"
+          aria-label="Contraer barra lateral">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"
+            stroke-linecap="round" stroke-linejoin="round">
+            <line x1="3" y1="6" x2="14" y2="6" />
+            <line x1="3" y1="12" x2="11" y2="12" />
+            <line x1="3" y1="18" x2="14" y2="18" />
+            <polyline class="sidebar-chevron" points="19 8 15 12 19 16" />
+          </svg>
         </button>
       </div>
 
       <nav class="side-nav" aria-label="Navegación">
         <button type="button" class="nav-item active" data-tab="apps" title="Postulaciones">
           <span class="nav-item-left">
-            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+              <rect x="9" y="3" width="6" height="4" rx="1" />
+              <path d="M9 12h6M9 16h4" />
+            </svg>
             <span class="nav-label">Postulaciones</span>
           </span>
         </button>
         <button type="button" class="nav-item" data-tab="profile" title="Perfil y CV">
           <span class="nav-item-left">
-            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 20a8 8 0 0 1 16 0" />
+            </svg>
             <span class="nav-label">Perfil y CV</span>
           </span>
         </button>
         <button type="button" class="nav-item" data-tab="billing" title="Créditos">
           <span class="nav-item-left">
-            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <rect x="2" y="5" width="20" height="14" rx="2" />
+              <path d="M2 10h20" />
+            </svg>
             <span class="nav-label">Créditos</span>
           </span>
           <span id="creditsPill" class="pill pill-accent nav-badge">0</span>
         </button>
         <a id="adminLink" class="nav-item hidden" href="/admin" title="Admin">
           <span class="nav-item-left">
-            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 2l3 3h4v4l3 3-3 3v4h-4l-3 3-3-3H5v-4l-3-3 3-3V5h4z"/></svg>
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M12 2l3 3h4v4l3 3-3 3v4h-4l-3 3-3-3H5v-4l-3-3 3-3V5h4z" />
+            </svg>
             <span class="nav-label">Admin</span>
           </span>
         </a>
@@ -59,19 +80,35 @@
           <span>Tema</span>
           <div class="theme-icon-group" data-theme-switcher>
             <button type="button" class="theme-icon-btn" data-theme-val="light" title="Claro" aria-label="Claro">
-              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.8">
+                <circle cx="12" cy="12" r="4" />
+                <path
+                  d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
             </button>
             <button type="button" class="theme-icon-btn" data-theme-val="system" title="Sistema" aria-label="Sistema">
-              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.8">
+                <rect x="2" y="3" width="20" height="14" rx="2" />
+                <path d="M8 21h8M12 17v4" />
+              </svg>
             </button>
             <button type="button" class="theme-icon-btn" data-theme-val="dark" title="Oscuro" aria-label="Oscuro">
-              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.8">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
             </button>
           </div>
         </div>
         <div class="popover-sep"></div>
         <button id="logoutBtn" type="button" class="popover-item">
-          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
           <span>Cerrar sesión</span>
         </button>
       </div>
@@ -84,7 +121,10 @@
             <div class="small muted">Hoy: <span id="dailyCounterPill">0 / 0</span></div>
           </div>
         </div>
-        <svg class="svg-icon muted account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="6 9 12 15 18 9"/></svg>
+        <svg class="svg-icon muted account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.8">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
       </button>
     </div>
   </aside>
@@ -107,14 +147,15 @@
               <span id="onboardExtBadge" class="pill pill-warn">Pendiente</span>
             </div>
             <p class="small muted m-0">Instala Submitt en tu navegador.</p>
-            <a id="onboardExtLink" href="https://chromewebstore.google.com/detail/dcinjcbdnocoimebcfdcepoholcjblin" target="_blank" rel="noreferrer" class="btn btn-secondary btn-sm">Instalar</a>
+            <a id="onboardExtLink" href="https://chromewebstore.google.com/detail/dcinjcbdnocoimebcfdcepoholcjblin"
+              target="_blank" rel="noreferrer" class="btn btn-secondary btn-sm">Instalar</a>
           </div>
           <div id="onboardStepCv" class="onboard-step">
             <div class="onboard-step-top">
-              <strong>2. CV y sueldo</strong>
+              <strong>2. CV</strong>
               <span id="onboardCvBadge" class="pill pill-warn">Falta PDF</span>
             </div>
-            <p class="small muted m-0">Sube tu PDF y fija tu sueldo mínimo.</p>
+            <p class="small muted m-0">Sube tu PDF y fija tu salario mínimo.</p>
             <button type="button" id="onboardGoProfileBtn" class="btn btn-secondary btn-sm">Subir CV</button>
           </div>
           <div id="onboardStepApp" class="onboard-step">
@@ -124,8 +165,10 @@
             </div>
             <p class="small muted m-0">Abre una oferta y pulsa la extensión.</p>
             <div class="row gap-sm">
-              <a id="onboardCtLink" href="https://www.computrabajo.com/" target="_blank" rel="noreferrer" class="btn btn-ghost btn-sm">Computrabajo</a>
-              <a id="onboardBumLink" href="https://www.bumeran.com.pe/" target="_blank" rel="noreferrer" class="btn btn-ghost btn-sm">Bumeran</a>
+              <a id="onboardCtLink" href="https://www.computrabajo.com/" target="_blank" rel="noreferrer"
+                class="btn btn-ghost btn-sm">Computrabajo</a>
+              <a id="onboardBumLink" href="https://www.bumeran.com.pe/" target="_blank" rel="noreferrer"
+                class="btn btn-ghost btn-sm">Bumeran</a>
             </div>
           </div>
         </div>
@@ -159,7 +202,11 @@
       <div class="cv-banner">
         <div class="cv-file-meta">
           <div class="cv-icon-box">
-            <svg id="cvBannerIcon" class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+            <svg id="cvBannerIcon" class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.75">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <path d="M14 2v6h6" />
+            </svg>
             <span id="cvBannerSpinner" class="spinner hidden"></span>
           </div>
           <div>
@@ -223,9 +270,20 @@
           </label>
         </div>
 
-        <label class="field">
-          <span>Afinidad mínima (%)</span>
-          <input type="number" id="profMinMatch" min="0" max="100" placeholder="55" />
+        <div class="grid-2">
+          <label class="field">
+            <span>Celular / WhatsApp</span>
+            <input type="tel" id="profPhone" placeholder="999888777" />
+          </label>
+          <label class="field">
+            <span>Afinidad mínima (%)</span>
+            <input type="number" id="profMinMatch" min="0" max="100" placeholder="55" />
+          </label>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="profRequireSalary" />
+          <span>En lote y piloto automático, omitir avisos que no publiquen salario</span>
         </label>
 
         <div class="row">
@@ -266,11 +324,13 @@
           <div class="grid-2">
             <label class="field">
               <span>Celular</span>
-              <input type="tel" id="yapePhoneInput" autocomplete="tel" inputmode="numeric" maxlength="9" placeholder="999888777" required />
+              <input type="tel" id="yapePhoneInput" autocomplete="tel" inputmode="numeric" maxlength="9"
+                placeholder="999888777" required />
             </label>
             <label class="field">
               <span>Código de aprobación</span>
-              <input type="text" id="yapeOtpInput" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="123456" required />
+              <input type="text" id="yapeOtpInput" autocomplete="one-time-code" inputmode="numeric" maxlength="6"
+                placeholder="123456" required />
             </label>
           </div>
           <label class="field">
@@ -339,15 +399,20 @@
   <!-- VISOR PDF MODAL LIMPIO ENCIMA DE TODO -->
   <div id="pdfPreviewWrap" class="pdf-modal hidden" role="dialog" aria-modal="true" aria-label="Visor de CV">
     <button type="button" id="closePdfModalBtn" class="pdf-modal-close" title="Cerrar (Esc)" aria-label="Cerrar">
-      <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="18" y1="6" x2="6" y2="18" />
+        <line x1="6" y1="6" x2="18" y2="18" />
+      </svg>
     </button>
     <div id="pdfPagesContainer" class="pdf-modal-pages"></div>
     <div id="cvTextFallbackWrap" class="pdf-fallback-card hidden">
-      <div class="small muted mb-sm">Este CV se subió antes de habilitar el visor. Sube el PDF nuevamente para verlo aquí.</div>
+      <div class="small muted mb-sm">Este CV se subió antes de habilitar el visor. Sube el PDF nuevamente para verlo
+        aquí.</div>
       <pre id="cvTextFallbackContent" class="cv-text-fallback"></pre>
     </div>
   </div>
 
   <script type="module" src="app.js"></script>
 </body>
+
 </html>

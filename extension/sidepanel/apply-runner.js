@@ -52,7 +52,7 @@ function buildDoneSummaryBody(lastJobMeta, doneSummary, answerCount) {
   return parts.join('');
 }
 
-export async function processSingleJobTab(tabId, portal, { strictMatch = false, signal = null } = {}) {
+export async function processSingleJobTab(tabId, portal, { strictMatch = false, preferences = null, signal = null } = {}) {
   if (!checkQuotaBeforeRun()) {
     return { status: 'stopped' };
   }
@@ -106,6 +106,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
       apiBase: state.apiBase,
       token: state.token,
       strictMatch,
+      preferences,
       reviewBeforeSubmit,
       interactive: true,
       signal: localAbortCtrl.signal,
@@ -224,7 +225,7 @@ export async function runBatchFromSearchList(tabId, portal) {
         await navigateTabAndWait(tabId, jobItem.url, signal);
         if (state.abortBatch || signal.aborted) break;
 
-        const out = await processSingleJobTab(tabId, portal, { strictMatch: true, signal });
+        const out = await processSingleJobTab(tabId, portal, { strictMatch: true, preferences: state.preferences, signal });
         if (out.status === 'blocked' || out.status === 'stopped') {
           break;
         }

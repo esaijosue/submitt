@@ -90,8 +90,11 @@ export const SP_COPY = {
     skippedLowMatchTitle: (score) => `Omitido · Match ${score}%`,
     matchedLabel: 'Coincidencias detectadas',
     missingLabel: (reqs) => `Falta: ${reqs.join(', ')}`,
-    lowSalarySkipTitle: (offered) => `Omitido · Sueldo S/ ${offered}`,
-    lowSalaryWarn: (offered, target) => `Aviso: sueldo publicado S/ ${offered} (menor a tu objetivo S/ ${target}).`,
+    lowSalarySkipTitle: (offered) => `Omitido · Salario S/ ${offered}`,
+    lowSalaryWarn: (offered, target) => `Aviso: salario publicado S/ ${offered} (menor a tu objetivo S/ ${target}).`,
+    missingSalarySkip: 'Omitido: el aviso no publica salario.',
+    excludedSkipReason: (word) => `Omitido por palabra excluida: ${word}`,
+    missingRequiredSkip: 'Omitido: falta palabra clave obligatoria.',
     excludedSkipTitle: 'Omitido por tus filtros de palabras',
     nextStepQuestionsTitle: 'Preguntas adicionales del aviso',
     nextStepQuestionsBody: 'Responde las preguntas del modal para completar el envío.',
@@ -162,7 +165,7 @@ export const SP_COPY = {
     filteredBody: (fitCount, visibleCount, extra = '') =>
       `${fitCount} ofertas aptas de ${visibleCount} visibles${extra ? ` (${extra})` : ''}.`,
     skippedKeywordCount: (n) => `${n} por palabras clave`,
-    skippedSalaryCount: (n) => `${n} por sueldo menor`,
+    skippedSalaryCount: (n) => `${n} por salario menor`,
     stoppedTitle: 'Detenido',
     stoppedBody: 'Lote detenido.',
     evaluating: (idx, total) => `Evaluando ${idx} de ${total}`,
@@ -179,7 +182,7 @@ export const SP_COPY = {
     applyBtnMissing: 'No se encontró el botón Postularme en la oferta.',
     submitBtnMissing: 'No se encontró el botón de envío.',
     defaultFieldLabel: 'Pregunta',
-    bumeranSalaryLabel: 'Sueldo bruto pretendido (solo números)'
+    bumeranSalaryLabel: 'Salario bruto pretendido (solo números)'
   },
   background: {
     unsupportedAction: 'Acción no soportada',

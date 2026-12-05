@@ -19,6 +19,10 @@ function setInputIfIdle(inputEl, nextVal) {
 function hydratePrefsUI() {
   const p = state.preferences || {};
   setInputIfIdle(els.prefSalary, p.expectedSalaryPen ?? '');
+  if (els.prefPhone) setInputIfIdle(els.prefPhone, state.profile?.phone || '');
+  if (els.prefRequireSalary && document.activeElement !== els.prefRequireSalary) {
+    els.prefRequireSalary.checked = Boolean(p.requirePublishedSalary);
+  }
   setInputIfIdle(els.prefDistrict, p.district || '');
   setInputIfIdle(els.prefAvailability, p.availability || SP_COPY.common.defaultAvailability);
   setInputIfIdle(els.prefMinMatch, p.minMatchScore ?? 55);
@@ -429,8 +433,12 @@ export function createSessionController({ onRefreshTabState }) {
         const res = await apiFetch(state.apiBase, state.token, ENDPOINTS.profile, {
           method: 'PUT',
           body: JSON.stringify({
+            profile: {
+              phone: els.prefPhone?.value.trim() || ''
+            },
             preferences: {
               expectedSalaryPen: els.prefSalary.value ? Number(els.prefSalary.value) : null,
+              requirePublishedSalary: Boolean(els.prefRequireSalary?.checked),
               district: els.prefDistrict.value.trim(),
               availability: els.prefAvailability.value.trim() || SP_COPY.common.defaultAvailability,
               minMatchScore: Number(els.prefMinMatch.value || 55),
@@ -439,6 +447,7 @@ export function createSessionController({ onRefreshTabState }) {
             }
           })
         });
+        state.profile = res.profile;
         state.preferences = res.preferences;
         chrome.runtime.sendMessage({ type: MSG_TYPES.notifyWebProfileUpdated }).catch(() => {});
         els.prefsMsg.textContent = SP_COPY.common.saved;

@@ -283,7 +283,7 @@ export async function agentStepWithGateway({
       titulo: syntheticJob.title,
       empresa: syntheticJob.company,
       ubicacion: cachedCtx.location || observation?.digest?.location || '',
-      sueldoPublicado: cachedCtx.salary || observation?.digest?.salary || '',
+      salarioPublicado: cachedCtx.salary || observation?.digest?.salary || '',
       resumenYRequisitos: String(syntheticJob.description || '').slice(0, 1100)
     },
     urlActual: observation?.url || observation?.digest?.fullUrl || '',

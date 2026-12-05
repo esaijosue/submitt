@@ -1,6 +1,7 @@
 import { ENDPOINTS, TIMINGS } from './constants.js';
 import { SP_COPY } from './copy.es.js';
 import { apiFetch } from './api.js';
+import { evaluateJobLocalFilters } from './dom-utils.js';
 
 export const MAX_AGENT_STEPS = 10;
 const GENERIC_BUTTON_LABEL_RE = /^(postular(me)?|enviar(\s+mi\s+cv|\s+postulaci[oó]n)?|siguiente|continuar|usar\s+respuesta|aceptar|cerrar)$/i;
@@ -155,6 +156,7 @@ export async function runAgentJobLoop({
   apiBase,
   token,
   strictMatch = false,
+  preferences = null,
   reviewBeforeSubmit = false,
   interactive = true,
   signal = null,
@@ -226,6 +228,26 @@ export async function runAgentJobLoop({
           salary: obs.digest.salary || '',
           summary: obs.digest.jobSummary || obs.digest.textDigest || ''
         };
+      }
+
+      if (step === 1 && strictMatch && preferences) {
+        const detailCorpus = `${obs.digest?.heading || ''} ${obs.digest?.salary || ''} ${obs.digest?.jobSummary || obs.outlineText || ''}`;
+        const localFilter = evaluateJobLocalFilters(detailCorpus, preferences, {
+          checkMissingSalary: Boolean(preferences.requirePublishedSalary)
+        });
+        if (localFilter.skip) {
+          const skipLabel = localFilter.reason === 'low_salary'
+            ? SP_COPY.apply.lowSalaryWarn(localFilter.offeredPen, localFilter.targetSalary)
+            : localFilter.reason === 'missing_salary'
+              ? SP_COPY.apply.missingSalarySkip
+              : localFilter.reason === 'excluded'
+                ? SP_COPY.apply.excludedSkipReason(localFilter.matched)
+                : SP_COPY.apply.missingRequiredSkip;
+          lastJobMeta.title = cachedJobContext?.title || obs.digest?.heading || obs.digest?.title || lastJobMeta.title;
+          callbacks.onJobMeta?.(lastJobMeta);
+          callbacks.onFinish?.(SP_COPY.apply.agentSkipTitle, skipLabel, 'warn');
+          return { status: 'skipped', jobMeta: lastJobMeta, reason: skipLabel };
+        }
       }
 
       const shouldReviewBeforeSubmit = interactive ? Boolean(reviewBeforeSubmit) : false;

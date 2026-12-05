@@ -157,24 +157,34 @@
         </div>
         <div class="row">
           <label class="field flex-1">
-            <span>Sueldo (S/)</span>
-            <input type="number" id="prefSalary" placeholder="ej. 3000" />
+            <span>Salario mín. (S/)</span>
+            <input type="number" id="prefSalary" placeholder="ej. 4000" />
           </label>
           <label class="field flex-1">
-            <span>Ciudad</span>
-            <input type="text" id="prefDistrict" placeholder="Tu ciudad" />
+            <span>Celular</span>
+            <input type="tel" id="prefPhone" placeholder="999888777" />
           </label>
         </div>
         <div class="row">
           <label class="field flex-1">
+            <span>Ciudad</span>
+            <input type="text" id="prefDistrict" placeholder="Tu ciudad" />
+          </label>
+          <label class="field flex-1">
             <span>Disponibilidad</span>
             <input type="text" id="prefAvailability" placeholder="Inmediata" />
           </label>
+        </div>
+        <div class="row">
           <label class="field flex-1">
             <span>Match mín. %</span>
             <input type="number" id="prefMinMatch" min="0" max="100" value="55" />
           </label>
         </div>
+        <label class="check-row">
+          <input type="checkbox" id="prefRequireSalary" />
+          <span>Omitir avisos sin salario publicado en lote y piloto</span>
+        </label>
         <label class="field">
           <span>Incluir palabras (opcional)</span>
           <input type="text" id="prefRequired" placeholder="ej. contabilidad, ventas, remoto" />

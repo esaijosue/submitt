@@ -23,6 +23,7 @@ const { timingSafeEqualHex } = await import('../server/auth/jwt.js');
 const { signOAuthState, verifyOAuthState } = await import('../server/auth/google-oauth.js');
 const { makePasswordHash, verifyPassword } = await import('../server/auth/password.js');
 const { canonicalizeEmail, isDisposableEmail } = await import('../server/auth/email-guard.js');
+const { buildCompactPromptsInput } = await import('../server/llm/prompts.js');
 const { buildPrepareCacheKey, normalizeOfferUrl } = await import('../server/routes/apply.routes.js');
 const { safeJsonParse, sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult, normalizeAgentStepResult } = await import('../server/llm-gateway.js');
 const { parseCvHeuristic, parseIntegerDigitsPreservingDecimals } = await import('../server/llm/heuristics.js');
@@ -102,7 +103,9 @@ assert.equal(
   'Buscamos ingeniero HSE.'
 );
 assert.equal(extractMaxOfferedSalaryPen('Planilla S/. 1.130,00 mensual'), 1130);
-assert.equal(extractMaxOfferedSalaryPen('Sueldo S/ 2,200 - S/ 3,800 más bonos'), 3800);
+assert.equal(extractMaxOfferedSalaryPen('Salario S/ 2,200 - S/ 3,800 más bonos'), 3800);
+assert.equal(extractMaxOfferedSalaryPen('S/ 4,500 a 5,500 mensual'), 5500);
+assert.equal(extractMaxOfferedSalaryPen('Remuneración 4800 soles'), 4800);
 assert.equal(extractMaxOfferedSalaryPen('Salario acorde al mercado'), null);
 assert.deepEqual(
   evaluateJobLocalFilters('Supervisor SSOMA · S/. 1.130,00', { expectedSalaryPen: 3500, excludedKeywords: ['trainee'] }),
@@ -117,9 +120,24 @@ assert.equal(
   'missing_required'
 );
 assert.equal(
-  evaluateJobLocalFilters('Ingeniero HSE · S/ 3,200', { expectedSalaryPen: 3500, requiredKeywords: ['hse'] }).skip,
+  evaluateJobLocalFilters('Ingeniero HSE · S/ 3,200', { expectedSalaryPen: 3500, requiredKeywords: ['hse'] }).reason,
+  'low_salary'
+);
+assert.equal(
+  evaluateJobLocalFilters('Ingeniero HSE · S/ 4,500 a 5,500', { expectedSalaryPen: 5000, requiredKeywords: ['hse'] }).skip,
   false
 );
+assert.equal(
+  evaluateJobLocalFilters('Supervisor HSE · Salario a convenir', { expectedSalaryPen: 5000 }, { checkMissingSalary: true }).reason,
+  'missing_salary'
+);
+const promptBundle = buildCompactPromptsInput(
+  { fullName: 'Ana Pérez', email: 'ana@prueba.pe', phone: '999888777', skills: ['sap'] },
+  { expectedSalaryPen: 4500 },
+  { title: 'Supervisor HSE', company: 'Andes', description: 'Experiencia HSE' }
+);
+assert.equal(promptBundle.compactProfile.telefono, '999888777');
+assert.equal(promptBundle.compactProfile.correo, 'ana@prueba.pe');
 
 const upgradedPortals = mergePortalConfigDefaults({
   computrabajo: { portal: 'computrabajo', label: 'Computrabajo', enabled: false, version: 1, selectors: { jobCards: 'legacy' } }

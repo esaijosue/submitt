@@ -38,6 +38,8 @@ export function buildCompactPromptsInput(profile = {}, prefs = {}, normalizedJob
 
   const compactProfile = {
     nombre: p.fullName || '',
+    correo: p.email || '',
+    telefono: p.phone || '',
     ubicacion: pf.district || p.district || p.location || '',
     titular: p.headline || '',
     aniosExperiencia: p.yearsExperience ?? null,

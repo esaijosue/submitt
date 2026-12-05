@@ -30,23 +30,33 @@ export function readFileAsBase64(file) {
   });
 }
 
+function parsePenToken(rawToken) {
+  let rawNum = String(rawToken || '').replace(/[.,\s]+$/, '');
+  rawNum = rawNum.replace(/[.,]\d{2}$/, '');
+  const digits = rawNum.replace(/[^\d]/g, '');
+  const value = Number(digits);
+  return Number.isFinite(value) && value >= 300 && value <= 100000 ? value : null;
+}
+
 export function extractMaxOfferedSalaryPen(text) {
   const src = String(text || '');
-  const matches = [...src.matchAll(/(?:s\/\.?|pen)\s*(\d[\d.,]*)/gi)];
   const amounts = [];
-  for (const m of matches) {
-    let rawNum = m[1].replace(/[.,]$/, '');
-    rawNum = rawNum.replace(/[.,]\d{2}$/, '');
-    const digits = rawNum.replace(/[^\d]/g, '');
-    const value = Number(digits);
-    if (Number.isFinite(value) && value >= 300 && value <= 100000) {
-      amounts.push(value);
-    }
+  const pushVal = (tok) => {
+    const v = parsePenToken(tok);
+    if (v !== null) amounts.push(v);
+  };
+
+  for (const m of src.matchAll(/(?:s\/\.?|pen)\s*(\d[\d.,\s]*)(?:\s*(?:-|–|a|hasta)\s*(?:s\/\.?|pen)?\s*(\d[\d.,\s]*))?/gi)) {
+    pushVal(m[1]);
+    if (m[2]) pushVal(m[2]);
+  }
+  for (const m of src.matchAll(/(\d[\d.,]*)\s*soles\b/gi)) {
+    pushVal(m[1]);
   }
   return amounts.length ? Math.max(...amounts) : null;
 }
 
-export function evaluateJobLocalFilters(text, prefs = {}) {
+export function evaluateJobLocalFilters(text, prefs = {}, { checkMissingSalary = false } = {}) {
   const corpus = String(text || '').toLowerCase();
   const excluded = (prefs.excludedKeywords || []).map((k) => String(k).trim().toLowerCase()).filter(Boolean);
   const hitExcluded = excluded.find((kw) => corpus.includes(kw));
@@ -61,8 +71,11 @@ export function evaluateJobLocalFilters(text, prefs = {}) {
 
   const offeredPen = extractMaxOfferedSalaryPen(text);
   const targetSalary = Number(prefs.expectedSalaryPen || 0);
-  if (targetSalary > 0 && offeredPen !== null && offeredPen < Math.round(targetSalary * 0.8)) {
+  if (targetSalary > 0 && offeredPen !== null && offeredPen < targetSalary) {
     return { skip: true, reason: 'low_salary', offeredPen, targetSalary };
+  }
+  if (checkMissingSalary && targetSalary > 0 && offeredPen === null) {
+    return { skip: true, reason: 'missing_salary', offeredPen: null, targetSalary };
   }
 
   return { skip: false, offeredPen };

@@ -29,6 +29,7 @@ function sanitizeProfilePatch(existing, patch, { replaceAll = false } = {}) {
   const textFields = [
     ['fullName', 140],
     ['headline', 160],
+    ['email', 140],
     ['phone', 40],
     ['location', 120],
     ['district', 120],
@@ -68,6 +69,9 @@ function sanitizePrefsPatch(existing, patch) {
   const next = { ...existing };
   if ('expectedSalaryPen' in patch) {
     next.expectedSalaryPen = sanitizeOptionalNumber(patch.expectedSalaryPen, { min: 0, max: 500_000 });
+  }
+  if ('requirePublishedSalary' in patch) {
+    next.requirePublishedSalary = Boolean(patch.requirePublishedSalary);
   }
   if ('district' in patch) next.district = String(patch.district || '').trim().slice(0, 120);
   if ('availability' in patch) next.availability = String(patch.availability || MESSAGES.profile.defaultAvailability).trim().slice(0, 80);
@@ -139,6 +143,12 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
     });
 
     const prev = await repo.getProfile(user.id);
+    if (!profile.phone && prev?.structured?.phone) {
+      profile.phone = prev.structured.phone;
+    }
+    if (!profile.email) {
+      profile.email = prev?.structured?.email || user.email || '';
+    }
     const preferences = { ...(prev?.preferences || buildDefaultPreferences(config)) };
     if (!preferences.district && (profile.district || profile.location)) {
       preferences.district = profile.district || profile.location;

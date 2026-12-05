@@ -109,6 +109,8 @@ function hydrateProfileForm(me) {
   const p = me.profile || {};
   const prefs = me.preferences || {};
   document.getElementById('profName').value = p.fullName || me.user.fullName || '';
+  const phoneEl = document.getElementById('profPhone');
+  if (phoneEl) phoneEl.value = p.phone || '';
   document.getElementById('profYears').value = p.yearsExperience ?? '';
   document.getElementById('profSalary').value = prefs.expectedSalaryPen ?? '';
   document.getElementById('profDistrict').value = prefs.district || '';
@@ -121,6 +123,8 @@ function hydrateProfileForm(me) {
   if (reqEl) reqEl.value = (prefs.requiredKeywords || []).join(', ');
   const matchEl = document.getElementById('profMinMatch');
   if (matchEl) matchEl.value = prefs.minMatchScore ?? 55;
+  const reqSalEl = document.getElementById('profRequireSalary');
+  if (reqSalEl) reqSalEl.checked = Boolean(prefs.requirePublishedSalary);
 
   if (me.profile) {
     document.getElementById('cvFileNameLabel').textContent = me.cvFileName || WEB_COPY.cv.loadedTitle;
@@ -325,11 +329,13 @@ export function initAccountPage() {
           body: JSON.stringify({
             profile: {
               fullName: document.getElementById('profName').value.trim(),
+              phone: document.getElementById('profPhone')?.value.trim() || '',
               yearsExperience: document.getElementById('profYears').value ? Number(document.getElementById('profYears').value) : null,
               skills: document.getElementById('profSkills').value.split(',').map((s) => s.trim()).filter(Boolean)
             },
             preferences: {
               expectedSalaryPen: document.getElementById('profSalary').value ? Number(document.getElementById('profSalary').value) : null,
+              requirePublishedSalary: Boolean(document.getElementById('profRequireSalary')?.checked),
               district: document.getElementById('profDistrict').value.trim(),
               availability: document.getElementById('profAvailability').value.trim(),
               driverLicense: document.getElementById('profLicense').value.trim() || null,

@@ -285,6 +285,7 @@ export async function runAutopilotCycle({ trigger = 'manual', sendToTabSafe, obs
             apiBase,
             token,
             strictMatch: true,
+            preferences: me.preferences,
             reviewBeforeSubmit: false,
             interactive: false,
             signal,

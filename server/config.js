@@ -132,6 +132,7 @@ export function getRuntimeConfig() {
     },
     defaultPreferences: {
       expectedSalaryPen: null,
+      requirePublishedSalary: false,
       district: '',
       availability: 'Inmediata',
       driverLicense: null,

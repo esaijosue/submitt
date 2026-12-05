@@ -343,7 +343,10 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
       incomingReservationId: body.reservationId,
       execute: ({ settings }) =>
         agentStepWithGateway({
-          profile: profileEntry.structured,
+          profile: {
+            ...(profileEntry.structured || {}),
+            email: profileEntry.structured?.email || user.email || ''
+          },
           prefs: profileEntry.preferences,
           observation,
           history: Array.isArray(body.history) ? body.history.slice(-6) : [],
@@ -363,6 +366,18 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
         await repo.updateProfilePreferences(user.id, updatedPrefs);
         realtime?.emitSync(user.id, 'profile');
         payload.updatedPreferences = updatedPrefs;
+      }
+      const qLearned = String(body.learnedFact.question || '');
+      const aLearned = String(body.learnedFact.answer || '').trim();
+      if (/(tel[eé]fono|celular|whatsapp|m[oó]vil)/i.test(qLearned) && /\d{7,}/.test(aLearned) && !profileEntry.structured?.phone) {
+        const fullProfile = await repo.getProfile(user.id);
+        if (fullProfile) {
+          await repo.upsertProfile(user.id, {
+            ...fullProfile,
+            structured: { ...(fullProfile.structured || {}), phone: aLearned.slice(0, 40) }
+          });
+          realtime?.emitSync(user.id, 'profile');
+        }
       }
     }
 
