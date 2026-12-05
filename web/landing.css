@@ -1578,6 +1578,62 @@
   }
 }
 
+/* ---- ERROR 404 ---- */
+.l-error-main {
+  min-height: calc(100vh - 196px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 24px 80px;
+  background: radial-gradient(circle at 50% 0%, var(--auth-glow) 0%, var(--bg) 68%);
+}
+
+.l-error-stage {
+  width: 100%;
+  max-width: 540px;
+  margin: 0 auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.l-error-art {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  display: block;
+  margin-bottom: 6px;
+  filter: drop-shadow(0 14px 28px rgba(15, 23, 42, 0.12));
+}
+
+.l-error-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(26px, 3.6vw, 36px);
+  font-weight: 600;
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.l-error-desc {
+  margin: 0;
+  max-width: 44ch;
+  font-size: 15.5px;
+  line-height: 1.62;
+  color: var(--muted);
+}
+
+.l-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
 /* ---- RESPONSIVE ---- */
 @media (max-width: 1080px) {
   .l-plans-grid {

@@ -920,6 +920,11 @@ try {
   assert.ok(notFoundPage.headers.get('content-type')?.includes('text/html'));
   const notFoundHtml = await notFoundPage.text();
   assert.ok(notFoundHtml.includes('Esta página no existe'));
+  assert.ok(notFoundHtml.includes('/public/error/404.png'));
+
+  const err404ImgRes = await fetch(`${BASE}/public/error/404.png`);
+  assert.equal(err404ImgRes.status, 200);
+  assert.equal(err404ImgRes.headers.get('content-type'), 'image/png');
 
   const notFoundAsset = await fetch(`${BASE}/archivo-inexistente.js`);
   assert.equal(notFoundAsset.status, 404);
