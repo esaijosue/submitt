@@ -261,6 +261,13 @@ export async function agentStepWithGateway({
     };
   }
 
+  const isFirstStep = !Array.isArray(history) || history.length === 0;
+  const compactHistory = (Array.isArray(history) ? history : []).slice(-5).map((h) => {
+    if (!h || typeof h !== 'object') return h;
+    const { thought: _omittedThought, ...rest } = h;
+    return rest;
+  });
+
   const { compactProfile } = buildCompactPromptsInput(profile, prefs, syntheticJob, cfg);
   const { datosAprendidos, ...staticProfile } = compactProfile;
   const staticUserPrompt = JSON.stringify({
@@ -282,11 +289,12 @@ export async function agentStepWithGateway({
       empresa: syntheticJob.company,
       ubicacion: cachedCtx.location || observation?.digest?.location || '',
       salarioPublicado: cachedCtx.salary || observation?.digest?.salary || '',
-      resumenYRequisitos: String(syntheticJob.description || '').slice(0, 1100)
+      resumenYRequisitos: String(syntheticJob.description || '').slice(0, isFirstStep ? 1100 : 420)
     }
   });
 
   const userPrompt = JSON.stringify({
+    paso: (Array.isArray(history) ? history.length : 0) + 1,
     datosAprendidos,
     envioConfirmadoPorUsuario: Boolean(userConfirmedSubmit),
     urlActual: observation?.url || observation?.digest?.fullUrl || '',
@@ -296,7 +304,7 @@ export async function agentStepWithGateway({
       viewportH: observation?.digest?.innerHeight ?? 720,
       totalH: observation?.digest?.scrollHeight ?? 720
     },
-    historialPasos: (history || []).slice(-6),
+    historialPasos: compactHistory,
     respuestaRecienteUsuario: userResponse || '',
     arbolAX: String(observation?.outlineText || '').slice(0, 5500)
   });

@@ -151,6 +151,74 @@ export async function logApplicationRecord({
   return res;
 }
 
+const FINAL_SUBMIT_BTN_RE = /(enviar\s+(?:mi\s+cv|postulaci[oó]n|solicitud)|finalizar\s+postulaci[oó]n|postular(?:me)?|responder)/i;
+const CONFIRM_TEXT_RE = /¡?\s*(?:postulaci[oó]n\s+(?:enviada|exitosa)|te\s+has\s+postulado|te\s+postulaste\s+correctamente|ya\s+te\s+has\s+postulado)/i;
+const SEARCH_BAR_INPUT_RE = /^(?:cargo|lugar|buscar|qu[eé]\s+empleo|d[oó]nde)/i;
+
+function didClickFinalSubmitButton(actions = [], refs = {}, receipts = []) {
+  const okByIdx = new Map((receipts || []).map((r, i) => [i, r.ok !== false]));
+  return (actions || []).some((act, idx) => {
+    if (!act || act.op !== 'click' || okByIdx.get(idx) === false) return false;
+    const refMeta = refs?.[act.ref] || refs?.[String(act.ref)];
+    const label = String(refMeta?.name || refMeta?.placeholder || '').trim();
+    return FINAL_SUBMIT_BTN_RE.test(label);
+  });
+}
+
+async function finalizeAppliedSuccess({
+  apiBase,
+  token,
+  portal,
+  lastJobMeta,
+  capturedAnswers,
+  usageTotal,
+  reservationId,
+  doneSummary,
+  signal,
+  callbacks
+}) {
+  let logSaved = true;
+  try {
+    await logApplicationRecord({
+      apiBase,
+      token,
+      portal,
+      detail: lastJobMeta,
+      matchScore: lastJobMeta.matchScore || 75,
+      status: 'applied',
+      usage: usageTotal,
+      reservationId,
+      answers: capturedAnswers,
+      onCredits: callbacks.onCredits,
+      onApplied: callbacks.onApplied
+    });
+  } catch {
+    try {
+      await abortableSleep(500, signal);
+      await logApplicationRecord({
+        apiBase,
+        token,
+        portal,
+        detail: lastJobMeta,
+        matchScore: lastJobMeta.matchScore || 75,
+        status: 'applied',
+        usage: usageTotal,
+        reservationId,
+        answers: capturedAnswers,
+        onCredits: callbacks.onCredits,
+        onApplied: callbacks.onApplied
+      });
+    } catch {
+      logSaved = false;
+    }
+  }
+  const summary = logSaved
+    ? doneSummary
+    : `${doneSummary ? `${doneSummary} · ` : ''}${SP_COPY.agent.logSyncWarning}`;
+  callbacks.onDone?.(lastJobMeta, summary, capturedAnswers.length);
+  return { status: 'applied', jobMeta: lastJobMeta, answerCount: capturedAnswers.length };
+}
+
 export async function runAgentJobLoop({
   tabId,
   portal,
@@ -179,6 +247,8 @@ export async function runAgentJobLoop({
   let lastActionSig = '';
   let repeatSigCount = 0;
   let interactiveRetries = 0;
+  let emptyRefsWaitCount = 0;
+  let clickedSubmitBtn = false;
   let applicationSubmitted = false;
   const maxInteractiveRetries = 6;
 
@@ -229,6 +299,42 @@ export async function runAgentJobLoop({
           salary: obs.digest.salary || '',
           summary: obs.digest.jobSummary || obs.digest.textDigest || ''
         };
+      }
+
+      const refList = Object.values(obs.refs || {});
+      const hasOpenInputs = refList.some(
+        (r) => ['textbox', 'combobox', 'spinbutton'].includes(r.role)
+          && !SEARCH_BAR_INPUT_RE.test(String(r.name || r.placeholder || '').trim())
+      );
+      const hasConfirmText = Boolean(
+        obs.digest?.alreadyApplied
+        || CONFIRM_TEXT_RE.test(obs.digest?.textDigest || '')
+      );
+
+      if (clickedSubmitBtn && hasConfirmText && !hasOpenInputs && !obs.digest?.hasCaptcha) {
+        applicationSubmitted = true;
+        return finalizeAppliedSuccess({
+          apiBase,
+          token,
+          portal,
+          lastJobMeta,
+          capturedAnswers,
+          usageTotal,
+          reservationId,
+          doneSummary: lastJobMeta.title || '',
+          signal,
+          callbacks
+        });
+      }
+
+      if (refList.length === 0 && !hasConfirmText && !obs.digest?.hasCaptcha && emptyRefsWaitCount < 2) {
+        emptyRefsWaitCount += 1;
+        await abortableSleep(900, signal);
+        step -= 1;
+        continue;
+      }
+      if (refList.length > 0) {
+        emptyRefsWaitCount = 0;
       }
 
       if (step === 1 && strictMatch && preferences) {
@@ -289,13 +395,18 @@ export async function runAgentJobLoop({
 
       const decision = stepPayload.result || {};
       if (decision.job) {
+        const keepPriorMatch = step > 1 && lastJobMeta.matchScore > 0;
         lastJobMeta = {
           url: jobUrl,
           title: decision.job.title || lastJobMeta.title || obs.digest?.heading || obs.digest?.title || '',
           company: decision.job.company || lastJobMeta.company || '',
-          matchScore: decision.job.matchScore ?? lastJobMeta.matchScore,
-          matchedKeywords: decision.job.matchedKeywords?.length ? decision.job.matchedKeywords : lastJobMeta.matchedKeywords,
-          missingRequirements: decision.job.missingRequirements?.length ? decision.job.missingRequirements : lastJobMeta.missingRequirements
+          matchScore: keepPriorMatch ? lastJobMeta.matchScore : (decision.job.matchScore ?? lastJobMeta.matchScore),
+          matchedKeywords: keepPriorMatch
+            ? lastJobMeta.matchedKeywords
+            : (decision.job.matchedKeywords?.length ? decision.job.matchedKeywords : lastJobMeta.matchedKeywords),
+          missingRequirements: keepPriorMatch
+            ? lastJobMeta.missingRequirements
+            : (decision.job.missingRequirements?.length ? decision.job.missingRequirements : lastJobMeta.missingRequirements)
         };
         callbacks.onJobMeta?.(lastJobMeta);
       }
@@ -324,46 +435,18 @@ export async function runAgentJobLoop({
 
       if (decision.status === 'done') {
         applicationSubmitted = true;
-        let logSaved = true;
-        try {
-          await logApplicationRecord({
-            apiBase,
-            token,
-            portal,
-            detail: lastJobMeta,
-            matchScore: lastJobMeta.matchScore || 75,
-            status: 'applied',
-            usage: usageTotal,
-            reservationId,
-            answers: capturedAnswers,
-            onCredits: callbacks.onCredits,
-            onApplied: callbacks.onApplied
-          });
-        } catch {
-          try {
-            await abortableSleep(500, signal);
-            await logApplicationRecord({
-              apiBase,
-              token,
-              portal,
-              detail: lastJobMeta,
-              matchScore: lastJobMeta.matchScore || 75,
-              status: 'applied',
-              usage: usageTotal,
-              reservationId,
-              answers: capturedAnswers,
-              onCredits: callbacks.onCredits,
-              onApplied: callbacks.onApplied
-            });
-          } catch {
-            logSaved = false;
-          }
-        }
-        const summary = logSaved
-          ? decision.doneSummary
-          : `${decision.doneSummary ? `${decision.doneSummary} · ` : ''}${SP_COPY.agent.logSyncWarning}`;
-        callbacks.onDone?.(lastJobMeta, summary, capturedAnswers.length);
-        return { status: 'applied', jobMeta: lastJobMeta, answerCount: capturedAnswers.length };
+        return finalizeAppliedSuccess({
+          apiBase,
+          token,
+          portal,
+          lastJobMeta,
+          capturedAnswers,
+          usageTotal,
+          reservationId,
+          doneSummary: decision.doneSummary,
+          signal,
+          callbacks
+        });
       }
 
       if (decision.status === 'blocked') {
@@ -377,7 +460,7 @@ export async function runAgentJobLoop({
           callbacks.onFinish?.(SP_COPY.apply.agentStoppedTitle, decision.blockedReason || SP_COPY.apply.agentStoppedBody, 'warn');
           return { status: 'blocked', reason: decision.blockedReason || '' };
         }
-        history.push({ step, thought: decision.thought, userAction: SP_COPY.agent.resolvedBlockThought });
+        history.push({ step, userAction: SP_COPY.agent.resolvedBlockThought });
         continue;
       }
 
@@ -389,7 +472,10 @@ export async function runAgentJobLoop({
             callbacks.onProgress?.(SP_COPY.apply.agentRunningTitle, SP_COPY.apply.agentSubmittingBody);
             const submitRes = await actOnTabFn(tabId, pendingSubmitActions, obs.refs);
             captureActionsIntoAnswers(capturedAnswers, pendingSubmitActions, obs.refs, submitRes?.receipts);
-            history.push({ step, thought: SP_COPY.agent.directSubmitThought, actions: pendingSubmitActions });
+            if (didClickFinalSubmitButton(pendingSubmitActions, obs.refs, submitRes?.receipts)) {
+              clickedSubmitBtn = true;
+            }
+            history.push({ step, actions: pendingSubmitActions });
             continue;
           }
           stallCount += 1;
@@ -398,7 +484,7 @@ export async function runAgentJobLoop({
             callbacks.onFinish?.(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
             return { status: 'stalled', jobMeta: lastJobMeta };
           }
-          history.push({ step, thought: decision.thought, note: SP_COPY.agent.noActionsReobservingNote });
+          history.push({ step, note: SP_COPY.agent.noActionsReobservingNote });
           continue;
         }
         const choice = await callbacks.onConfirmSubmit(lastJobMeta.title);
@@ -412,7 +498,10 @@ export async function runAgentJobLoop({
         if (pendingSubmitActions.length) {
           const submitRes = await actOnTabFn(tabId, pendingSubmitActions, obs.refs);
           captureActionsIntoAnswers(capturedAnswers, pendingSubmitActions, obs.refs, submitRes?.receipts);
-          history.push({ step, thought: SP_COPY.agent.confirmedSubmitThought, actions: pendingSubmitActions });
+          if (didClickFinalSubmitButton(pendingSubmitActions, obs.refs, submitRes?.receipts)) {
+            clickedSubmitBtn = true;
+          }
+          history.push({ step, actions: pendingSubmitActions });
           continue;
         }
         if (interactiveRetries < maxInteractiveRetries) {
@@ -472,7 +561,7 @@ export async function runAgentJobLoop({
           callbacks.onFinish?.(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
           return { status: 'stalled', jobMeta: lastJobMeta };
         }
-        history.push({ step, thought: decision.thought, note: SP_COPY.agent.noActionsReobservingNote });
+        history.push({ step, note: SP_COPY.agent.noActionsReobservingNote });
         continue;
       }
 
@@ -499,12 +588,14 @@ export async function runAgentJobLoop({
 
       const actRes = await actOnTabFn(tabId, dispatchActions, obs.refs);
       captureActionsIntoAnswers(capturedAnswers, dispatchActions, obs.refs, actRes?.receipts);
+      if (didClickFinalSubmitButton(dispatchActions, obs.refs, actRes?.receipts)) {
+        clickedSubmitBtn = true;
+      }
       const changed = actRes?.evidence?.urlChanged || actRes?.evidence?.contentChanged || actions.some((a) => a.op === 'type' || a.op === 'select');
       stallCount = changed ? 0 : stallCount + 1;
 
       history.push({
         step,
-        thought: decision.thought,
         actions,
         receipts: (actRes?.receipts || []).map((r) => ({ op: r.op, ref: r.ref, ok: r.ok, readBack: r.readBack })),
         urlChanged: Boolean(actRes?.evidence?.urlChanged),

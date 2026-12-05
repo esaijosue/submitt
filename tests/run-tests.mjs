@@ -35,6 +35,7 @@ const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults, resolveExpiredCycle }
 const { getClientIp } = await import('../server/http/rate-limit.js');
 const { escapeHtml, extractMaxOfferedSalaryPen, evaluateJobLocalFilters, normalizePortalSearchUrl } = await import('../extension/shared/dom-utils.js');
 const { computeStepCooldownMs, evaluateSafetyGate, pruneSkippedMap } = await import('../extension/shared/anti-ban.js');
+const { runAgentJobLoop } = await import('../extension/shared/agent-core.js');
 const { classifyUserLifecycleState, LIFECYCLE_SEQUENCES } = await import('../server/marketing/sequences.js');
 const { renderLifecycleTemplate, renderCustomBroadcastEmail } = await import('../server/marketing/templates.js');
 const { resolveEmailPublicOrigin } = await import('../server/marketing/origin.js');
@@ -788,6 +789,61 @@ try {
   assert.equal(agentStep2.status, 200);
   assert.equal(agentStep2.data.reservationId, agentStep1.data.reservationId);
   assert.equal(agentStep2.data.creditsBalance, agentStep1.data.creditsBalance);
+
+  // Regresión: omisión de job desde paso 2 y atajo local para espera de carga y confirmación tras envío final
+  const normStep2NullJob = normalizeAgentStepResult(
+    { status: 'continue', thought: 'Envio final', actions: [{ op: 'click', ref: 9 }] },
+    { 9: { ref: 9, role: 'button', name: 'Enviar mi CV' } },
+    { skills: ['HSE'] },
+    { title: 'Supervisor HSE' }
+  );
+  assert.equal(normStep2NullJob.status, 'continue');
+  assert.equal(normStep2NullJob.actions[0].ref, 9);
+
+  let observeTick = 0;
+  let stepApiHitCount = 0;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('/api/agent/step')) stepApiHitCount += 1;
+    return origFetch(url, init);
+  };
+  try {
+    const loopRes = await runAgentJobLoop({
+      tabId: 1,
+      portal: 'computrabajo',
+      apiBase: BASE,
+      token: userToken,
+      strictMatch: false,
+      reviewBeforeSubmit: false,
+      interactive: true,
+      observeTabFn: async () => {
+        observeTick += 1;
+        if (observeTick === 1) {
+          return { ok: true, refs: {}, outlineText: '', digest: { url: 'https://pe.computrabajo.com/trabajo-de-hse#OPT1', fullUrl: 'https://pe.computrabajo.com/trabajo-de-hse#OPT1', textDigest: 'Cargando...' } };
+        }
+        if (observeTick === 2) {
+          return {
+            ok: true,
+            refs: { 9: { ref: 9, role: 'button', name: 'Enviar mi CV' } },
+            outlineText: '[9] button "Enviar mi CV"',
+            digest: { url: 'https://pe.computrabajo.com/trabajo-de-hse#OPT1', fullUrl: 'https://pe.computrabajo.com/trabajo-de-hse#OPT1', pageKind: 'job_offer', heading: 'Supervisor HSE', company: 'Alfa' }
+          };
+        }
+        return {
+          ok: true,
+          refs: { 1: { ref: 1, role: 'textbox', name: 'Cargo, categoría o empresa' } },
+          outlineText: '[1] textbox "Cargo"',
+          digest: { url: 'https://pe.computrabajo.com/trabajo-de-hse#OPT1', fullUrl: 'https://pe.computrabajo.com/trabajo-de-hse#OPT1', alreadyApplied: true, textDigest: '¡Te postulaste correctamente!' }
+        };
+      },
+      actOnTabFn: async () => ({ ok: true, receipts: [{ op: 'click', ref: 9, ok: true }], evidence: { urlChanged: false, contentChanged: true } })
+    });
+    assert.equal(loopRes.status, 'applied');
+    assert.equal(observeTick, 3, 'Debe esperar carga en tick 1, enviar en tick 2 y confirmar en tick 3');
+    assert.equal(stepApiHitCount, 1, 'Debe hacer 1 sola llamada LLM evitando wait vacío y confirmación final');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 
   // Split-view SPA hashes (Computrabajo #HEX) must stay distinct and never collide on findAppliedByUrl
   assert.equal(
