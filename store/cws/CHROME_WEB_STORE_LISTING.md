@@ -58,7 +58,7 @@ Al crear tu cuenta recibes 5 postulaciones gratuitas para probarlo.
 - **Idioma:** `Español (Latinoamérica)` *(o `Español`)*
 - **URL oficial (Official URL):** `https://submittcv.com` *(verificar dominio en Search Console con la misma cuenta Google del Developer Dashboard)*
 - **URL de página principal:** `https://submittcv.com`
-- **URL de soporte:** `https://submittcv.com/contacto`
+- **URL de soporte:** `https://submittcv.com/contacto` (`soporte@submittcv.com` / `hola@submittcv.com`)
 - **URL de política de privacidad:** `https://submittcv.com/privacidad`
 
 ---
@@ -121,7 +121,7 @@ Marcar las **3 declaraciones de Uso Limitado**:
 
 Pegar en el cuadro de instrucciones de revisión si te lo piden:
 ```text
-1. Install the extension and open https://submittcv.com/login to create a free test account (includes 5 free test credits) or sign in with Google.
+1. Install the extension and open https://submittcv.com/login to create a free test account (includes 3 free test credits) or sign in with Google.
 2. Upload any sample PDF resume in the side panel or at https://submittcv.com/cuenta.
 3. Open a public job listing on https://pe.computrabajo.com or https://www.bumeran.com.pe and click the Submitt extension icon to open the side panel.
 4. Keep "Revisar antes de enviar" enabled to inspect how the extension matches the offer and fills form fields without submitting automatically.
