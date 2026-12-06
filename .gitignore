@@ -8,3 +8,4 @@ data/
 *.log
 .agents/.secrets/
 dist/
+proyectos-open-source/
