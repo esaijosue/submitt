@@ -8,7 +8,7 @@
 - [Contacto](https://submittcv.com/contacto): Soporte directo por correo (`hola@submittcv.com`).
 
 ## Planes (PEN)
-- **Free**: S/ 0 (3 postulaciones al mes, hasta 3 por día).
+- **Prueba inicial**: Bono único de 5 postulaciones gratis al registrarte con tu CV (sin renovación mensual gratis).
 - **Starter**: S/ 15 al mes (60 postulaciones, hasta 15 por día).
 - **Plus**: S/ 25 al mes (120 postulaciones, hasta 20 por día).
 - **Pro**: S/ 35 al mes (180 postulaciones, hasta 30 por día).

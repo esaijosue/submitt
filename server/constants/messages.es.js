@@ -27,6 +27,7 @@ export const MESSAGES = {
     pdfHeaderInvalid: 'Formato no permitido. Solo se aceptan archivos PDF válidos (.pdf).',
     pdfUnreadable: 'El PDF no contiene texto legible.',
     cvRequiresCredits: 'Necesitas al menos 1 crédito disponible para analizar o actualizar tu CV con IA.',
+    duplicateFreeTrialBlocked: 'Este CV o teléfono ya utilizó la prueba gratuita en otra cuenta. Activa un plan desde S/ 15 para continuar.',
     scannedPdfHeuristicDisabled: 'Tu PDF parece escaneado como imagen. Activa OpenRouter/Gemini para procesarlo.',
     pdfNotFound: 'No hay PDF cargado.',
     defaultFileName: 'cv.pdf',

@@ -98,7 +98,7 @@ export const LIFECYCLE_SEQUENCES = {
   CV_READY_INACTIVE: {
     state: 'CV_READY_INACTIVE',
     label: 'CV listo, sin postular',
-    description: 'Ya subieron su CV en PDF pero aún tienen intactos sus 3 envíos gratis (0 postulaciones).',
+    description: 'Ya subieron su CV en PDF pero aún tienen intacto su bono de prueba (0 postulaciones).',
     exitCondition: 'Sale en cuanto registra su primera postulación o cambia de plan.',
     tone: 'accent',
     steps: [
@@ -159,7 +159,7 @@ export const LIFECYCLE_SEQUENCES = {
         delayDays: 11,
         templateKey: 'exploring_starter_anchor',
         angle: 'Anclaje Starter (S/ 15)',
-        goal: 'Comparar S/ 0.60 por postulación (25 envíos) vs horas llenando formularios'
+        goal: 'Comparar S/ 0.25 por postulación (60 envíos) vs horas llenando formularios'
       },
       {
         step: 4,

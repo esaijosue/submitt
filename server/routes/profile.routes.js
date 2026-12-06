@@ -4,7 +4,7 @@ import { corsHeadersFor, readJsonBody, sendJson } from '../http/response.js';
 import { getAuthUser } from '../auth/jwt.js';
 import { extractTextFromPdfBase64 } from '../pdf-parser.js';
 import { mergeProfileWithPortalGateway, parseCvWithGateway } from '../llm-gateway.js';
-import { buildDefaultPreferences } from '../db/defaults.js';
+import { buildCvFingerprint, buildDefaultPreferences, normalizePhoneTail } from '../db/defaults.js';
 import { hasUserCvPdf, readUserCvPdf, saveUserCvPdf } from '../storage/cv-storage.js';
 
 function sanitizeStringArray(raw, { lowercase = false, maxItems = 60 } = {}) {
@@ -130,6 +130,17 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
       throw httpError.badRequest(MESSAGES.profile.pdfUnreadable);
     }
 
+    const prev = await repo.getProfile(user.id);
+    const cvFingerprint = buildCvFingerprint(rawText);
+    const canAuditTrial = user.planId === 'free' && user.creditsBalance > 0 && user.role !== 'admin' && !prev?.structured;
+    if (canAuditTrial && cvFingerprint) {
+      const isDupCv = await repo.hasDuplicateTrialProfile({ excludeUserId: user.id, cvFingerprint, phoneTail: '' });
+      if (isDupCv) {
+        await repo.adjustUserCredits(user.id, -user.creditsBalance, { planId: 'free' });
+        throw httpError.paymentRequired(MESSAGES.profile.duplicateFreeTrialBlocked);
+      }
+    }
+
     const settings = await repo.getSettings();
     if (pdfBase64ForFallback && settings.llm.provider === 'local_heuristic') {
       throw httpError.unprocessable(MESSAGES.profile.scannedPdfHeuristicDisabled);
@@ -142,7 +153,6 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
       runtimeConfig: config
     });
 
-    const prev = await repo.getProfile(user.id);
     if (!profile.phone && prev?.structured?.phone) {
       profile.phone = prev.structured.phone;
     }
@@ -167,9 +177,19 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
       extractionMethod,
       rawText: rawText.slice(0, 12000),
       pdfBase64: storedOnDisk ? '' : (pdfOut.cleanBase64 || prev?.pdfBase64 || ''),
+      cvFingerprint,
       structured: profile,
       preferences
     });
+
+    const phoneTail = normalizePhoneTail(profile.phone);
+    if (canAuditTrial && phoneTail) {
+      const isDupPhone = await repo.hasDuplicateTrialProfile({ excludeUserId: user.id, cvFingerprint: '', phoneTail });
+      if (isDupPhone) {
+        await repo.adjustUserCredits(user.id, -user.creditsBalance, { planId: 'free' });
+        throw httpError.paymentRequired(MESSAGES.profile.duplicateFreeTrialBlocked);
+      }
+    }
 
     const hasPdf = storedOnDisk || await hasUserCvPdf(config.dataDir, user.id, saved.pdfBase64);
 
@@ -222,14 +242,24 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
       preferences: buildDefaultPreferences(config)
     };
 
+    const nextStructured = sanitizeProfilePatch(existing.structured || {}, body.profile, { replaceAll: true });
     const saved = await repo.upsertProfile(user.id, {
       fileName: existing.fileName,
       extractionMethod: existing.extractionMethod,
       rawText: existing.rawText,
       pdfBase64: existing.pdfBase64 || '',
-      structured: sanitizeProfilePatch(existing.structured || {}, body.profile, { replaceAll: true }),
+      structured: nextStructured,
       preferences: sanitizePrefsPatch(existing.preferences, body.preferences)
     });
+
+    const editPhoneTail = normalizePhoneTail(nextStructured.phone);
+    if (user.planId === 'free' && user.creditsBalance > 0 && user.role !== 'admin' && !existing.structured?.phone && editPhoneTail) {
+      const isDupPhone = await repo.hasDuplicateTrialProfile({ excludeUserId: user.id, cvFingerprint: '', phoneTail: editPhoneTail });
+      if (isDupPhone) {
+        await repo.adjustUserCredits(user.id, -user.creditsBalance, { planId: 'free' });
+        throw httpError.paymentRequired(MESSAGES.profile.duplicateFreeTrialBlocked);
+      }
+    }
 
     realtime?.emitSync(user.id, 'profile');
     sendJson(req, res, 200, {

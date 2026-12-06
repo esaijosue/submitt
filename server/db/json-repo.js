@@ -11,6 +11,7 @@ import {
   FIRST_USER_BOOTSTRAP_LIMITS,
   MAX_PREPARE_CACHE_ENTRIES,
   MAX_TELEMETRY_ALERTS,
+  buildCvFingerprint,
   computeCycleExpiryIso,
   computeMetricsSummary,
   defaultMarketingConfig,
@@ -18,6 +19,7 @@ import {
   defaultPortalConfigs,
   defaultSettings,
   mergePortalConfigDefaults,
+  normalizePhoneTail,
   resolveExpiredCycle
 } from './defaults.js';
 
@@ -283,9 +285,24 @@ export async function createLocalJsonRepo(config) {
     },
     async upsertProfile(userId, profileData) {
       const s = await load();
-      s.profiles[userId] = { ...profileData, updatedAt: new Date().toISOString() };
+      const prevFp = s.profiles[userId]?.cvFingerprint || '';
+      const cvFingerprint = profileData.cvFingerprint ?? (profileData.rawText ? buildCvFingerprint(profileData.rawText) : prevFp);
+      s.profiles[userId] = { ...profileData, cvFingerprint, updatedAt: new Date().toISOString() };
       await persist();
       return s.profiles[userId];
+    },
+    async hasDuplicateTrialProfile({ excludeUserId, cvFingerprint = '', phoneTail = '' }) {
+      const cleanFp = String(cvFingerprint || '').trim();
+      const cleanPhone = String(phoneTail || '').trim();
+      if (!cleanFp && !cleanPhone) return false;
+      const s = await load();
+      return Object.entries(s.profiles || {}).some(([uid, prof]) => {
+        if (uid === excludeUserId || !prof) return false;
+        const otherFp = prof.cvFingerprint || (prof.rawText ? buildCvFingerprint(prof.rawText) : '');
+        if (cleanFp && otherFp && otherFp === cleanFp) return true;
+        if (cleanPhone && normalizePhoneTail(prof.structured?.phone) === cleanPhone) return true;
+        return false;
+      });
     },
     async countApplicationsToday(userId) {
       const s = await load();

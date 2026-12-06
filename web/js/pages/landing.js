@@ -30,7 +30,8 @@ function renderPricingCards(plans, isLoggedIn) {
   if (!container || !Array.isArray(plans) || !plans.length) return;
   const copy = WEB_COPY.landing.pricing;
 
-  container.innerHTML = plans
+  const paidPlans = plans.filter((plan) => Number(plan.pricePen || 0) > 0);
+  container.innerHTML = paidPlans
     .map((plan) => {
       const isFree = Number(plan.pricePen || 0) <= 0;
       const isFeatured = plan.id === 'plus_90';

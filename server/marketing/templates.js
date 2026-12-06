@@ -378,7 +378,7 @@ const TEMPLATES = {
     headline: 'Mantén tu ritmo sin interrupciones',
     paragraphs: [
       `Hola ${safeName}, tu ciclo ${planName} está en sus últimos días.`,
-      'Puedes renovar tu mismo plan con Yape o tarjeta desde Mi Cuenta, o elegir **Starter (S/ 15 / 25 envíos)** si ahora necesitas un volumen más moderado.'
+      'Puedes renovar tu mismo plan con Yape o tarjeta desde Mi Cuenta, o elegir **Starter (S/ 15 / 60 envíos)** si ahora necesitas un volumen más moderado.'
     ],
     ctaLabel: 'Elegir plan para mi próximo ciclo',
     ctaPath: '/cuenta?tab=billing'
@@ -387,22 +387,22 @@ const TEMPLATES = {
   // 7. CHURNED_EXPIRED
   churned_profile_preserved: ({ safeName }) => ({
     subject: 'Tu ciclo venció, pero tu CV e historial siguen guardados en Submitt',
-    preheader: 'Tu cuenta regresó al plan Free con 3 envíos mensuales.',
+    preheader: 'Tu CV, preferencias e historial siguen guardados en tu cuenta.',
     headline: 'Todo tu progreso sigue intacto',
     paragraphs: [
-      `Hola ${safeName}, tu ciclo anterior finalizó y tu cuenta pasó al plan Free (3 postulaciones al mes).`,
-      'Tu CV en PDF, tus preferencias salariales, respuestas aprendidas y todo tu historial de postulaciones siguen guardados para cuando los necesites.'
+      `Hola ${safeName}, tu ciclo de 30 días finalizó y tu saldo quedó en 0 créditos disponibles.`,
+      'Tu CV en PDF, tus preferencias salariales, respuestas aprendidas y todo tu historial de postulaciones siguen guardados para cuando decidas retomar.'
     ],
     ctaLabel: 'Ver Mi Cuenta',
     ctaPath: '/cuenta'
   }),
 
   churned_starter_return: ({ safeName }) => ({
-    subject: `${safeName}, ¿sigues buscando empleo? Reactiva 25 envíos por S/ 15`,
+    subject: `${safeName}, ¿sigues buscando empleo? Reactiva 60 envíos por S/ 15`,
     preheader: 'Activa Starter o Plus en segundos con Yape o tarjeta.',
     headline: 'Retoma tus postulaciones en segundos',
     paragraphs: [
-      `Hola ${safeName}, si todavía estás evaluando oportunidades en Computrabajo o Bumeran, puedes reactivar **Starter (25 envíos · S/ 15)** o **Plus (50 envíos · S/ 25)** al instante.`,
+      `Hola ${safeName}, si todavía estás evaluando oportunidades en Computrabajo o Bumeran, puedes reactivar **Starter (60 envíos · S/ 15)** o **Plus (120 envíos · S/ 25)** al instante.`,
       'Tu perfil y filtros ya están configurados: apenas actives tu plan, la extensión vuelve a postular a toda velocidad.'
     ],
     ctaLabel: 'Reactivar mi plan',

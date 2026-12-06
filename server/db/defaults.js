@@ -1,4 +1,16 @@
+import crypto from 'node:crypto';
 import { MESSAGES } from '../constants/messages.es.js';
+
+export function normalizePhoneTail(rawPhone) {
+  const digits = String(rawPhone || '').replace(/\D+/g, '');
+  return digits.length >= 7 ? digits.slice(-9) : '';
+}
+
+export function buildCvFingerprint(rawText) {
+  const normalized = String(rawText || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 4000);
+  if (normalized.length < 80) return '';
+  return crypto.createHash('sha256').update(normalized).digest('hex');
+}
 
 export const BOOTSTRAP_ADMIN_LIMITS = {
   fullName: MESSAGES.admin.defaultAdminName,
@@ -28,11 +40,10 @@ export function resolveExpiredCycle(user, freePlan, nowMs = Date.now()) {
   if (!user || user.role === 'admin' || !user.creditsExpiresAt) return null;
   const expiresMs = Date.parse(user.creditsExpiresAt);
   if (!Number.isFinite(expiresMs) || nowMs < expiresMs) return null;
-  const credits = Number(freePlan?.credits ?? 3);
-  const dailyLimit = Number(freePlan?.dailyLimit ?? 3);
+  const dailyLimit = Number(freePlan?.dailyLimit ?? 5);
   return {
     planId: 'free',
-    creditsBalance: credits,
+    creditsBalance: 0,
     dailyLimit,
     creditsExpiresAt: computeCycleExpiryIso(nowMs)
   };
@@ -52,10 +63,10 @@ export function defaultPlans() {
       name: 'Free',
       pricePen: 0,
       priceUsd: 0,
-      credits: 3,
-      dailyLimit: 3,
-      billingType: 'monthly',
-      description: 'Para probar con tu CV.'
+      credits: 5,
+      dailyLimit: 5,
+      billingType: 'once',
+      description: 'Prueba de bienvenida única al crear tu cuenta.'
     },
     {
       id: 'pack_30',

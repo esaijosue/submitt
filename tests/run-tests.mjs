@@ -207,12 +207,19 @@ assert.equal(
   Object.keys(pruneSkippedMap({ 'https://a.test/1': Date.now(), 'https://old.test/2': Date.now() - 8 * 86_400_000 }, Date.now())).length,
   1
 );
-assert.equal(resolveExpiredCycle({ role: 'user', creditsExpiresAt: new Date(Date.now() + 60_000).toISOString() }, { credits: 3, dailyLimit: 3 }), null);
-assert.equal(resolveExpiredCycle({ role: 'admin', creditsExpiresAt: new Date(Date.now() - 60_000).toISOString() }, { credits: 3, dailyLimit: 3 }), null);
-const expReset = resolveExpiredCycle({ role: 'user', planId: 'pro_150', creditsBalance: 99, creditsExpiresAt: new Date(Date.now() - 1000).toISOString() }, { credits: 3, dailyLimit: 3 });
+assert.equal(resolveExpiredCycle({ role: 'user', creditsExpiresAt: new Date(Date.now() + 60_000).toISOString() }, { credits: 5, dailyLimit: 5 }), null);
+assert.equal(resolveExpiredCycle({ role: 'admin', creditsExpiresAt: new Date(Date.now() - 60_000).toISOString() }, { credits: 5, dailyLimit: 5 }), null);
+const expReset = resolveExpiredCycle({ role: 'user', planId: 'pro_150', creditsBalance: 99, creditsExpiresAt: new Date(Date.now() - 1000).toISOString() }, { credits: 5, dailyLimit: 5 });
 assert.equal(expReset.planId, 'free');
-assert.equal(expReset.creditsBalance, 3);
-assert.equal(expReset.dailyLimit, 3);
+assert.equal(expReset.creditsBalance, 0, 'Al vencer el ciclo mensual ya no regala créditos gratis');
+assert.equal(expReset.dailyLimit, 5);
+const { buildCvFingerprint, normalizePhoneTail } = await import('../server/db/defaults.js');
+assert.equal(normalizePhoneTail('+51 999 888 777'), '999888777');
+assert.equal(normalizePhoneTail('12345'), '');
+assert.equal(
+  buildCvFingerprint('Ingeniero   Industrial con 7 anos   de experiencia en SSOMA Mineria Peru ' + 'x'.repeat(40)),
+  buildCvFingerprint('ingeniero industrial con 7 anos de experiencia en ssoma mineria peru ' + 'X'.repeat(40))
+);
 assert.equal(canonicalizeEmail('J.uan.Perez+submitt@gmail.com'), 'juanperez@gmail.com');
 assert.equal(canonicalizeEmail('ana.test+promo@outlook.com'), 'ana.test@outlook.com');
 assert.equal(isDisposableEmail('temp@mailinator.com'), true);
@@ -419,8 +426,8 @@ try {
   });
   assert.equal(reg.status, 201);
   assert.equal(reg.data.user.role, 'user');
-  assert.equal(reg.data.user.creditsBalance, 3);
-  assert.equal(reg.data.user.dailyLimit, 3);
+  assert.equal(reg.data.user.creditsBalance, 5);
+  assert.equal(reg.data.user.dailyLimit, 5);
   const userToken = reg.data.token;
 
   // Usuario normal no puede acceder a /api/admin/*
@@ -504,7 +511,7 @@ try {
     })
   });
   assert.equal(prep.status, 200);
-  assert.equal(prep.data.creditsBalance, 2);
+  assert.equal(prep.data.creditsBalance, 4);
   assert.ok(prep.data.result.matchScore >= 60);
   assert.ok(Array.isArray(prep.data.result.matchedKeywords));
   assert.ok(prep.data.result.matchedKeywords.length >= 1);
@@ -583,7 +590,7 @@ try {
     })
   });
   assert.equal(prepFail.status, 200);
-  assert.equal(prepFail.data.creditsBalance, 1);
+  assert.equal(prepFail.data.creditsBalance, 3);
 
   // Paso 2 del mismo aviso (flujo conversacional) no debe cobrar segundo crédito
   const prepStep2 = await req('/api/apply/prepare', {
@@ -602,7 +609,7 @@ try {
     })
   });
   assert.equal(prepStep2.status, 200);
-  assert.equal(prepStep2.data.creditsBalance, 1);
+  assert.equal(prepStep2.data.creditsBalance, 3);
   assert.equal(prepStep2.data.reservationId, prepFail.data.reservationId);
 
   const refundOk = await req('/api/apply/refund', {
@@ -616,7 +623,7 @@ try {
     })
   });
   assert.equal(refundOk.status, 200);
-  assert.equal(refundOk.data.creditsBalance, 2);
+  assert.equal(refundOk.data.creditsBalance, 4);
 
   const refundDouble = await req('/api/apply/refund', {
     method: 'POST',
@@ -1089,14 +1096,14 @@ try {
     method: 'yape',
     currency: 'PEN',
     amount: 15,
-    creditsGranted: 25,
+    creditsGranted: 60,
     referenceCode: '',
     status: 'pending',
     createdAt: new Date().toISOString()
   });
   const approvedPay = await server.repo.reviewPayment(pendingPay.id, 'approve', { referenceCode: 'mp_12345' });
   assert.ok(approvedPay.user?.id === linkedUser.id, 'reviewPayment debe incluir user para emitSync');
-  assert.equal(approvedPay.user.creditsBalance, 25, 'Los créditos pagados no se acumulan sobre remanentes previos');
+  assert.equal(approvedPay.user.creditsBalance, 60, 'Los créditos pagados no se acumulan sobre remanentes previos');
   assert.equal(approvedPay.payment.referenceCode, 'mp_12345');
   const dupPay = await server.repo.createPayment({
     id: 'pay_reg_dup',
@@ -1107,7 +1114,7 @@ try {
     method: 'yape',
     currency: 'PEN',
     amount: 15,
-    creditsGranted: 25,
+    creditsGranted: 60,
     referenceCode: 'mp_12345',
     status: 'pending',
     createdAt: new Date().toISOString()
@@ -1116,7 +1123,7 @@ try {
   assert.equal(dupApproved.error, 'already_approved');
   const refundedPay = await server.repo.reviewPayment(pendingPay.id, 'refund');
   assert.equal(refundedPay.payment.status, 'refunded');
-  assert.equal(refundedPay.user.creditsBalance, approvedPay.user.creditsBalance - 25);
+  assert.equal(refundedPay.user.creditsBalance, approvedPay.user.creditsBalance - 60);
   const dupRefunded = await server.repo.reviewPayment(pendingPay.id, 'refund');
   assert.equal(dupRefunded.error, 'already_refunded');
 
@@ -1206,19 +1213,54 @@ try {
   });
   assert.equal(zeroCreditCv.status, 402);
 
-  // Regresión: al vencer el ciclo mensual de 30 días, créditos no usados expiran sin acumularse y reinician al ciclo Free
+  // Regresión anti-multicuentas: segunda cuenta Free con el mismo teléfono o CV pierde los 5 envíos de bienvenida
+  await server.repo.upsertProfile('usr_cap_test', {
+    fileName: 'cv_original.pdf',
+    extractionMethod: 'text',
+    rawText: 'CV original Ingeniero HSE con experiencia minera en Peru y Arequipa ' + 'Z'.repeat(50),
+    pdfBase64: '',
+    structured: { fullName: 'Diego Original', phone: '+51 987 654 321' },
+    preferences: {}
+  });
+  const dupTrialUser = await server.repo.createUserWithBootstrap({
+    id: 'usr_dup_trial',
+    email: 'multicuenta_cv@outlook.com',
+    canonicalEmail: 'multicuenta_cv@outlook.com',
+    fullName: 'Multicuenta CV',
+    passwordHash: await makePasswordHash('password123'),
+    freePlan: { credits: 5, dailyLimit: 5 }
+  });
+  const dupLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'multicuenta_cv@outlook.com', password: 'password123' })
+  });
+  assert.equal(dupLogin.status, 200);
+  const dupTrialToken = dupLogin.data.token;
+  const dupProfilePhoneRes = await req('/api/profile', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${dupTrialToken}` },
+    body: JSON.stringify({
+      profile: { fullName: 'Diego Clón', phone: '987-654-321' },
+      preferences: {}
+    })
+  });
+  assert.equal(dupProfilePhoneRes.status, 402, 'Debe bloquear bono gratis si el teléfono ya usó prueba gratuita en otra cuenta');
+  const dupTrialAfter = await server.repo.findUserById(dupTrialUser.id);
+  assert.equal(dupTrialAfter.creditsBalance, 0);
+
+  // Regresión: al vencer el ciclo mensual de 30 días, créditos no usados expiran sin acumularse y pasan a 0
   const capUserLive = await server.repo.findUserById('usr_cap_test');
   capUserLive.planId = 'pro_150';
   capUserLive.creditsBalance = 88;
-  capUserLive.dailyLimit = 25;
+  capUserLive.dailyLimit = 30;
   capUserLive.creditsExpiresAt = new Date(Date.now() - 60_000).toISOString();
   const expiredCycleMe = await req('/api/auth/me', {
     headers: { Authorization: `Bearer ${capToken}` }
   });
   assert.equal(expiredCycleMe.status, 200);
   assert.equal(expiredCycleMe.data.user.planId, 'free');
-  assert.equal(expiredCycleMe.data.user.creditsBalance, 3);
-  assert.equal(expiredCycleMe.data.user.dailyLimit, 3);
+  assert.equal(expiredCycleMe.data.user.creditsBalance, 0);
+  assert.equal(expiredCycleMe.data.user.dailyLimit, 5);
   assert.ok(Date.parse(expiredCycleMe.data.user.creditsExpiresAt) > Date.now() + 25 * 86_400_000);
 
   // =========================================================================

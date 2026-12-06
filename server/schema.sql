@@ -32,8 +32,8 @@ CREATE TABLE IF NOT EXISTS users (
   google_sub TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL DEFAULT 'user',
   plan_id TEXT NOT NULL DEFAULT 'free',
-  credits_balance INT NOT NULL DEFAULT 3,
-  daily_limit INT NOT NULL DEFAULT 3,
+  credits_balance INT NOT NULL DEFAULT 5,
+  daily_limit INT NOT NULL DEFAULT 5,
   status TEXT NOT NULL DEFAULT 'active',
   canonical_email TEXT NOT NULL DEFAULT '',
   credits_expires_at TIMESTAMPTZ,
@@ -59,12 +59,15 @@ CREATE TABLE IF NOT EXISTS candidate_profiles (
   extraction_method TEXT NOT NULL DEFAULT 'text',
   raw_text TEXT NOT NULL DEFAULT '',
   pdf_base64 TEXT NOT NULL DEFAULT '',
+  cv_fingerprint TEXT NOT NULL DEFAULT '',
   structured JSONB NOT NULL,
   preferences JSONB NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE candidate_profiles ADD COLUMN IF NOT EXISTS pdf_base64 TEXT NOT NULL DEFAULT '';
+ALTER TABLE candidate_profiles ADD COLUMN IF NOT EXISTS cv_fingerprint TEXT NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS idx_profiles_cv_fingerprint ON candidate_profiles(cv_fingerprint) WHERE cv_fingerprint <> '';
 
 CREATE TABLE IF NOT EXISTS applications (
   id TEXT PRIMARY KEY,

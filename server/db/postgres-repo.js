@@ -12,6 +12,7 @@ import {
   FIRST_USER_BOOTSTRAP_LIMITS,
   MAX_PREPARE_CACHE_ENTRIES,
   MAX_TELEMETRY_ALERTS,
+  buildCvFingerprint,
   computeCycleExpiryIso,
   computeMetricsSummary,
   defaultMarketingConfig,
@@ -19,6 +20,7 @@ import {
   defaultPortalConfigs,
   defaultSettings,
   mergePortalConfigDefaults,
+  normalizePhoneTail,
   resolveExpiredCycle
 } from './defaults.js';
 
@@ -497,14 +499,16 @@ export async function createPostgresRepo(config) {
       };
     },
     async upsertProfile(userId, profileData) {
+      const cvFingerprint = profileData.cvFingerprint ?? (profileData.rawText ? buildCvFingerprint(profileData.rawText) : '');
       const { rows } = await pool.query(
-        `INSERT INTO candidate_profiles (user_id, file_name, extraction_method, raw_text, pdf_base64, structured, preferences, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, NOW())
+        `INSERT INTO candidate_profiles (user_id, file_name, extraction_method, raw_text, pdf_base64, cv_fingerprint, structured, preferences, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, NOW())
          ON CONFLICT (user_id) DO UPDATE SET
            file_name = EXCLUDED.file_name,
            extraction_method = EXCLUDED.extraction_method,
            raw_text = EXCLUDED.raw_text,
            pdf_base64 = EXCLUDED.pdf_base64,
+           cv_fingerprint = COALESCE(NULLIF(EXCLUDED.cv_fingerprint, ''), candidate_profiles.cv_fingerprint),
            structured = EXCLUDED.structured,
            preferences = EXCLUDED.preferences,
            updated_at = NOW()
@@ -515,11 +519,32 @@ export async function createPostgresRepo(config) {
           profileData.extractionMethod || 'text',
           profileData.rawText || '',
           profileData.pdfBase64 || '',
+          cvFingerprint,
           JSON.stringify(profileData.structured || {}),
           JSON.stringify(profileData.preferences || {})
         ]
       );
       return mapProfile(rows[0]);
+    },
+    async hasDuplicateTrialProfile({ excludeUserId, cvFingerprint = '', phoneTail = '' }) {
+      const cleanFp = String(cvFingerprint || '').trim();
+      const cleanPhone = String(phoneTail || '').trim();
+      if (!cleanFp && !cleanPhone) return false;
+      const { rows } = await pool.query(
+        `SELECT 1 FROM candidate_profiles
+         WHERE user_id <> $1
+           AND (
+             ($2 <> '' AND cv_fingerprint = $2)
+             OR (
+               $3 <> ''
+               AND LENGTH(regexp_replace(COALESCE(structured->>'phone', ''), '[^0-9]', '', 'g')) >= 7
+               AND RIGHT(regexp_replace(COALESCE(structured->>'phone', ''), '[^0-9]', '', 'g'), 9) = $3
+             )
+           )
+         LIMIT 1`,
+        [excludeUserId, cleanFp, cleanPhone]
+      );
+      return rows.length > 0;
     },
     async updateProfilePreferences(userId, preferences) {
       await pool.query(
