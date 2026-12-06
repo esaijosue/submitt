@@ -22,6 +22,32 @@ import {
   sanitizeNumericFieldValue
 } from './llm/heuristics.js';
 
+export function clipOutlineHeadTail(text, maxChars = 5500) {
+  const src = String(text || '');
+  if (src.length <= maxChars) return src;
+  const lines = src.split('\n');
+  const headBudget = Math.floor(maxChars * 0.78);
+  const tailBudget = Math.max(180, maxChars - headBudget - 48);
+  const head = [];
+  let headLen = 0;
+  for (const line of lines) {
+    if (headLen + line.length + 1 > headBudget) break;
+    head.push(line);
+    headLen += line.length + 1;
+  }
+  const tail = [];
+  let tailLen = 0;
+  for (let i = lines.length - 1; i >= head.length; i--) {
+    const line = lines[i];
+    if (tailLen + line.length + 1 > tailBudget) break;
+    tail.unshift(line);
+    tailLen += line.length + 1;
+  }
+  const omitted = Math.max(0, lines.length - head.length - tail.length);
+  if (omitted === 0) return src.slice(0, maxChars);
+  return [...head, `... (${omitted} líneas intermedias omitidas) ...`, ...tail].join('\n').slice(0, maxChars);
+}
+
 export {
   buildDistilledJobSpec,
   buildSalaryTip,
@@ -306,7 +332,7 @@ export async function agentStepWithGateway({
     },
     historialPasos: compactHistory,
     respuestaRecienteUsuario: userResponse || '',
-    arbolAX: String(observation?.outlineText || '').slice(0, 5500)
+    arbolAX: clipOutlineHeadTail(observation?.outlineText || '', 5500)
   });
 
   const res = await callProvider({

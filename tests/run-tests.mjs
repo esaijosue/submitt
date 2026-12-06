@@ -1541,6 +1541,177 @@ try {
     else globalThis.document = prevDocument;
   }
 
+  // Regresión mejoras OSS: corte 80/20 de outlineText, detección modal Bumeran + controles bajo vh y validationHints en history
+  const { clipOutlineHeadTail: serverClipOutline } = await import('../server/llm-gateway.js');
+  const { clipOutlineHeadTail: extClipOutline } = await import('../extension/shared/dom-utils.js');
+  const longLines = [
+    '[1] textbox "Pregunta inicial"',
+    ...Array.from({ length: 120 }, (_, i) => `Descripción larga línea ${i} con relleno de requisitos extensos del puesto`),
+    '[99] button "Enviar mi CV"'
+  ].join('\n');
+  for (const clipFn of [serverClipOutline, extClipOutline]) {
+    const clipped = clipFn(longLines, 1200);
+    assert.ok(clipped.length <= 1200, 'El recorte 80/20 debe respetar el presupuesto máximo');
+    assert.ok(clipped.includes('[1] textbox "Pregunta inicial"'), 'Debe conservar controles iniciales');
+    assert.ok(clipped.includes('[99] button "Enviar mi CV"'), 'Debe conservar botón final en la cola (tail 20%)');
+    assert.ok(clipped.includes('líneas intermedias omitidas'));
+  }
+
+  const prevWinSom = globalThis.window;
+  const prevDocSom = globalThis.document;
+  const prevNodeFilter = globalThis.NodeFilter;
+  const prevShadowRoot = globalThis.ShadowRoot;
+  try {
+    globalThis.ShadowRoot = class {};
+    const { scanExtraClickableIcons } = await import('../extension/agent/som-overlay.js');
+    const createNode = ({ tag, attrs = {}, text = '', rect, style = {} }) => {
+      const n = {
+        nodeType: 1,
+        tagName: tag.toUpperCase(),
+        children: [],
+        attributes: Object.entries(attrs).map(([name, value]) => ({ name, value })),
+        ownerDocument: null,
+        parentElement: null,
+        parentNode: null,
+        innerText: text,
+        textContent: text,
+        disabled: false,
+        isContentEditable: false,
+        value: attrs.value || '',
+        getAttribute: (k) => (k in attrs ? attrs[k] : null),
+        hasAttribute: (k) => k in attrs,
+        setAttribute: (k, v) => { attrs[k] = String(v); },
+        removeAttribute: (k) => { delete attrs[k]; },
+        getBoundingClientRect: () => ({ left: rect.x - rect.w / 2, top: rect.y - rect.h / 2, right: rect.x + rect.w / 2, bottom: rect.y + rect.h / 2, width: rect.w, height: rect.h }),
+        matches: (sel) => (tag === 'div' && sel.includes('modal') && String(attrs.class || '').includes('modal')),
+        closest: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        contains: (other) => n === other || n.children.includes(other),
+        __style: { display: 'block', visibility: 'visible', opacity: '1', cursor: 'auto', position: 'static', zIndex: '0', ...style }
+      };
+      return n;
+    };
+
+    const modalCloseBtn = createNode({ tag: 'button', text: 'Cerrar modal de postulación y aviso', rect: { x: 880, y: 120, w: 32, h: 32 }, style: { cursor: 'pointer' } });
+    const modalQ1 = createNode({ tag: 'textarea', attrs: { placeholder: '¿Disponibilidad inmediata?' }, rect: { x: 640, y: 260, w: 400, h: 60 } });
+    const modalQ2 = createNode({ tag: 'textarea', attrs: { placeholder: '¿Experiencia en alta tensión?' }, rect: { x: 640, y: 920, w: 400, h: 60 } });
+    const modalSubmit = createNode({ tag: 'button', text: 'Responder', rect: { x: 640, y: 1020, w: 140, h: 42 }, style: { cursor: 'pointer' } });
+    const bgFollowBtn = createNode({ tag: 'button', text: 'Seguir empresa', rect: { x: 200, y: 180, w: 120, h: 36 }, style: { cursor: 'pointer' } });
+
+    const bumeranModal = createNode({
+      tag: 'div',
+      attrs: { class: 'sc-ModalWrapper' },
+      rect: { x: 640, y: 360, w: 560, h: 620 },
+      style: { position: 'fixed', zIndex: '100' }
+    });
+    bumeranModal.children = [modalCloseBtn, modalQ1, modalQ2, modalSubmit];
+    for (const c of bumeranModal.children) {
+      c.parentElement = bumeranModal;
+      c.parentNode = bumeranModal;
+    }
+    bumeranModal.querySelectorAll = (sel) => {
+      if (sel.includes('textarea') && sel.includes('button')) return [modalCloseBtn, modalQ1, modalQ2, modalSubmit];
+      if (sel.includes('textarea')) return [modalQ1, modalQ2];
+      if (sel.includes('button')) return [modalCloseBtn, modalSubmit];
+      return [];
+    };
+
+    const docStub = {
+      body: createNode({ tag: 'body', rect: { x: 640, y: 360, w: 1280, h: 720 } }),
+      documentElement: null,
+      elementFromPoint: () => modalCloseBtn,
+      getComputedStyle: (el) => el.__style,
+      querySelectorAll: (sel) => {
+        if (sel.includes('Modal')) return [bumeranModal];
+        return [];
+      },
+      createTreeWalker: (root) => {
+        const flat = root === bumeranModal ? [bumeranModal, ...bumeranModal.children] : [bgFollowBtn];
+        let idx = 0;
+        return {
+          currentNode: flat[0],
+          nextNode: () => (++idx < flat.length ? flat[idx] : null)
+        };
+      }
+    };
+    docStub.defaultView = { innerWidth: 1280, innerHeight: 720, getComputedStyle: (el) => el.__style };
+    for (const node of [bumeranModal, ...bumeranModal.children, bgFollowBtn, docStub.body]) {
+      node.ownerDocument = docStub;
+    }
+
+    globalThis.NodeFilter = { SHOW_ELEMENT: 1 };
+    globalThis.window = docStub.defaultView;
+    globalThis.document = docStub;
+
+    const somOut = scanExtraClickableIcons([], 1, true);
+    assert.equal(somOut.modalScoped, true, 'Debe detectar modal fixed de Bumeran aunque no use role=dialog');
+    const names = somOut.extras.map((e) => e.placeholder || e.name);
+    assert.ok(!names.some((n) => n.includes('Seguir empresa')), 'No debe incluir botones de fondo fuera del modal');
+    assert.ok(names.some((n) => n.includes('alta tensión')), 'Debe capturar pregunta debajo de vh (720px) dentro del modal');
+    assert.ok(names.some((n) => n === 'Responder'), 'Debe capturar botón Responder debajo de vh dentro del modal');
+    assert.ok(somOut.outlineText.includes('Responder'));
+  } finally {
+    if (prevWinSom === undefined) delete globalThis.window;
+    else globalThis.window = prevWinSom;
+    if (prevDocSom === undefined) delete globalThis.document;
+    else globalThis.document = prevDocSom;
+    if (prevNodeFilter === undefined) delete globalThis.NodeFilter;
+    else globalThis.NodeFilter = prevNodeFilter;
+    if (prevShadowRoot === undefined) delete globalThis.ShadowRoot;
+    else globalThis.ShadowRoot = prevShadowRoot;
+  }
+
+  let historyWithValidation = null;
+  let valTick = 0;
+  const prevFetchVal = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('/api/agent/step') && init?.body) {
+      const parsedBody = JSON.parse(init.body);
+      if (parsedBody.history?.length) historyWithValidation = parsedBody.history;
+    }
+    return prevFetchVal(url, init);
+  };
+  try {
+    const valLoop = await runAgentJobLoop({
+      tabId: 2,
+      portal: 'bumeran',
+      apiBase: BASE,
+      token: userToken,
+      strictMatch: false,
+      reviewBeforeSubmit: false,
+      interactive: true,
+      observeTabFn: async () => {
+        valTick += 1;
+        if (valTick <= 2) {
+          return {
+            ok: true,
+            refs: { 9: { ref: 9, role: 'button', name: 'Enviar mi CV' } },
+            outlineText: '[9] button "Enviar mi CV"',
+            digest: { url: 'https://www.bumeran.com.pe/empleos/val-test-1111111.html', fullUrl: 'https://www.bumeran.com.pe/empleos/val-test-1111111.html', pageKind: 'job_offer', heading: 'Ing. Prueba' }
+          };
+        }
+        return {
+          ok: true,
+          refs: {},
+          outlineText: '',
+          digest: { url: 'https://www.bumeran.com.pe/empleos/val-test-1111111.html', fullUrl: 'https://www.bumeran.com.pe/empleos/val-test-1111111.html', alreadyApplied: true, textDigest: '¡Postulación enviada!' }
+        };
+      },
+      actOnTabFn: async () => ({
+        ok: true,
+        receipts: [{ op: 'click', ref: 9, ok: true }],
+        evidence: { urlChanged: false, contentChanged: false, validationHints: ['validation: Ingresa solo números'] }
+      })
+    });
+    assert.ok(['applied', 'stalled', 'skipped'].includes(valLoop.status));
+    assert.ok(Array.isArray(historyWithValidation?.[0]?.validationHints), 'Debe enviar validationHints al historial del siguiente turno');
+    assert.equal(historyWithValidation[0].validationHints[0], 'validation: Ingresa solo números');
+    console.log('✓ Mejoras OSS (corte 80/20, modal Bumeran bajo vh y validationHints) verificadas');
+  } finally {
+    globalThis.fetch = prevFetchVal;
+  }
+
   console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Caché) verificado');
 } finally {
   server.close();

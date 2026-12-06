@@ -1,4 +1,5 @@
 import { SP_COPY } from '../shared/copy.es.js';
+import { clipOutlineHeadTail } from '../shared/dom-utils.js';
 import { cleanText, getLightweightDigest, isVisible, scanVisibleOfferLinks } from './offer-meta.js';
 
 export { getLightweightDigest, scanVisibleOfferLinks };
@@ -180,7 +181,7 @@ function getAccessibleFieldLabel(scope, el, tag) {
   );
 }
 
-function buildDomOutlineText(scopes, refLineMap) {
+function buildDomOutlineText(scopes, refLineMap, maxExtendedY = (typeof window !== 'undefined' ? window.innerHeight : 720) + 60) {
   const lines = [];
   let lastLine = '';
   const pushUnique = (line) => {
@@ -205,7 +206,9 @@ function buildDomOutlineText(scopes, refLineMap) {
         } else if (!node.closest?.('nav, [role="navigation"]') && isVisible(node)) {
           const rect = node.getBoundingClientRect();
           const topY = scope.offsetY + rect.top;
-          if (topY + rect.height >= 0 && topY <= window.innerHeight + 60) {
+          const inFormOrModal = Boolean(scope.isScopedOverlay || node.closest?.('form, dialog, [role="dialog"], [aria-modal="true"]'));
+          const yLimit = inFormOrModal ? maxExtendedY : (window.innerHeight + 60);
+          if (topY + rect.height >= 0 && topY <= yLimit) {
             const roleAttr = (node.getAttribute('role') || '').toLowerCase();
             const isTextEl = textTags.has(node.tagName) || ['heading', 'alert', 'status'].includes(roleAttr);
             const hasStampedChild = Boolean(node.querySelector?.('[data-submitt-ref]'));
@@ -222,7 +225,7 @@ function buildDomOutlineText(scopes, refLineMap) {
       node = walker.nextNode();
     }
   }
-  return lines.join('\n').slice(0, 7800);
+  return clipOutlineHeadTail(lines.join('\n'), 7800);
 }
 
 function isForegroundAtPoint(doc, rootEl) {
@@ -243,11 +246,23 @@ function isForegroundAtPoint(doc, rootEl) {
 }
 
 function findActiveModalRoot(doc = document) {
-  const candidates = [...doc.querySelectorAll('dialog[open], [aria-modal="true"], [role="dialog"]')];
+  const semanticCandidates = [...doc.querySelectorAll('dialog[open], [aria-modal="true"], [role="dialog"]')];
+  const fixedOverlayCandidates = [];
+  const win = doc.defaultView || window;
+  for (const el of doc.querySelectorAll('body > div, body > section, div[class*="modal" i], div[class*="Modal" i]')) {
+    if (semanticCandidates.includes(el)) continue;
+    const st = win.getComputedStyle(el);
+    if (st.position !== 'fixed') continue;
+    const z = Number.parseInt(st.zIndex || '0', 10);
+    if (!Number.isFinite(z) || z < 20) continue;
+    if (el.closest('nav, header, [role="navigation"]')) continue;
+    fixedOverlayCandidates.push(el);
+  }
+  const candidates = [...semanticCandidates, ...fixedOverlayCandidates];
   const valid = [];
   for (const el of candidates) {
     if (!isVisible(el)) continue;
-    const st = (doc.defaultView || window).getComputedStyle(el);
+    const st = win.getComputedStyle(el);
     if (parseFloat(st.opacity || '1') <= 0.05) continue;
     const rect = el.getBoundingClientRect();
     if (rect.width < 280 || rect.height < 180) continue;
@@ -260,7 +275,14 @@ function findActiveModalRoot(doc = document) {
       .filter((c) => isVisible(c) && !isDisabled(c)).length;
     if (!hasEditable && clickableCount < 2) continue;
 
-    const priority = (el.tagName === 'DIALOG' && el.hasAttribute('open')) || el.getAttribute('aria-modal') === 'true' ? 2 : 1;
+    const hasModalHint = Boolean(
+      el.matches?.('dialog[open], [aria-modal="true"], [role="dialog"], [class*="modal" i], [class*="Modal" i]')
+      || [...el.querySelectorAll('button, [role="button"]')].some((b) => /(cerrar modal|finalizar postulaci[oó]n|tienes preguntas sin responder)/i.test(cleanText(b.textContent || '')))
+    );
+    if (!semanticCandidates.includes(el) && !hasModalHint) continue;
+
+    const isSemantic = semanticCandidates.includes(el);
+    const priority = (el.tagName === 'DIALOG' && el.hasAttribute('open')) || el.getAttribute('aria-modal') === 'true' ? 3 : (isSemantic ? 2 : 1);
     valid.push({ el, priority, area: rect.width * rect.height });
   }
   if (!valid.length) return null;
@@ -319,8 +341,12 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1, allowM
   ].join(', ');
 
   const activeModal = allowModal ? findActiveModalRoot(document) : null;
+  const maxExtendedY = Math.min(vh * 2.1, vh + 640);
   const scopes = activeModal
-    ? [...collectDocumentScopes(activeModal, document, 0, 0), ...collectActivePopupScopes(document, activeModal)]
+    ? [
+        ...collectDocumentScopes(activeModal, document, 0, 0).map((s) => ({ ...s, isScopedOverlay: true })),
+        ...collectActivePopupScopes(document, activeModal).map((s) => ({ ...s, isScopedOverlay: true }))
+      ]
     : collectDocumentScopes(document, document, 0, 0);
   const candidates = [];
 
@@ -400,7 +426,9 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1, allowM
     const localCy = Math.round(rect.top + rect.height / 2);
     const cx = Math.round(scope.offsetX + localCx);
     const cy = Math.round(scope.offsetY + localCy);
-    if (cy < 0 || cy > vh || cx < 0 || cx > vw) continue;
+    const inTrustedFormScope = Boolean(scope.isScopedOverlay || (el.closest('form') && !el.closest('header, nav, [role="search"]')));
+    const yCeiling = inTrustedFormScope ? maxExtendedY : vh;
+    if (cy < 0 || cy > yCeiling || cx < 0 || cx > vw) continue;
     if (isTopNavChrome(el, rect, scope.offsetY + rect.top)) continue;
 
     const controlInput = tag === 'label' ? (el.control || el.querySelector('input[type="radio"], input[type="checkbox"]')) : null;
@@ -423,7 +451,7 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1, allowM
       style.cursor === 'pointer';
     if (!hasInteractiveTag) continue;
 
-    if (!isPointAccessible(scope, el, rect, scope.offsetX, scope.offsetY, isField)) continue;
+    if (cy <= vh && !isPointAccessible(scope, el, rect, scope.offsetX, scope.offsetY, isField)) continue;
 
     let options;
     if (tag === 'select') {
@@ -496,6 +524,6 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1, allowM
   if (activeModal && !extras.length) {
     return scanExtraClickableIcons(existingBoxes, startRef, false);
   }
-  const outlineText = buildDomOutlineText(scopes, refLineMap);
+  const outlineText = buildDomOutlineText(scopes, refLineMap, maxExtendedY);
   return { extras, selectOptionsByCenter, outlineText, modalScoped: Boolean(activeModal) };
 }

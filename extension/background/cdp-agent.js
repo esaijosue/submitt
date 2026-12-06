@@ -1,5 +1,6 @@
 import { MSG_TYPES } from '../shared/constants.js';
 import { SP_COPY } from '../shared/copy.es.js';
+import { clipOutlineHeadTail } from '../shared/dom-utils.js';
 
 const MAX_REFS = 85;
 const MAX_OUTLINE_CHARS = 7800;
@@ -145,7 +146,7 @@ export async function observeTab(tabId, sendToTabSafe) {
   return {
     ok: Boolean(imageBase64 || Object.keys(refsMap).length),
     imageBase64,
-    outlineText: `${outlineBase}${extraFrameText}`.slice(0, MAX_OUTLINE_CHARS),
+    outlineText: clipOutlineHeadTail(`${outlineBase}${extraFrameText}`, MAX_OUTLINE_CHARS),
     refs: refsMap,
     digest: pageSnap?.digest || null
   };
@@ -367,8 +368,68 @@ async function dispatchElementAction(tabId, op, target, payload) {
   return { ok: Boolean(matched.ok), readBack: matched.readBack || '' };
 }
 
+function collectValidationFactsInMain() {
+  const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const isShown = (el) => {
+    if (!el) return false;
+    const st = window.getComputedStyle(el);
+    if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const alerts = [];
+  for (const el of document.querySelectorAll('[role="alert"], [aria-live="assertive"]')) {
+    if (!isShown(el)) continue;
+    const txt = clean(el.innerText || el.textContent).slice(0, 120);
+    if (txt && !alerts.includes(txt)) alerts.push(txt);
+    if (alerts.length >= 3) break;
+  }
+  const invalid = [];
+  for (const el of document.querySelectorAll('input:invalid, textarea:invalid, select:invalid')) {
+    if (!isShown(el)) continue;
+    const label = clean(el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.labels?.[0]?.textContent || el.name || '').slice(0, 45);
+    if (/^(cargo|lugar|buscar)/i.test(label)) continue;
+    const msg = clean(el.validationMessage || '').slice(0, 70);
+    const entry = label && msg ? `${label}: ${msg}` : (msg || label);
+    if (entry && !invalid.includes(entry)) invalid.push(entry);
+    if (invalid.length >= 3) break;
+  }
+  const modalOpen = [...document.querySelectorAll('dialog[open], [aria-modal="true"], [role="dialog"]')]
+    .some((el) => isShown(el) && el.getBoundingClientRect().height >= 160);
+  return { href: window.location.href, modalOpen, alerts, invalid };
+}
+
+function isRefAliveInMain(ref) {
+  const findByRef = (root, refStr) => {
+    const direct = root.querySelector?.(`[data-submitt-ref="${refStr}"]`);
+    if (direct) return direct;
+    for (const host of root.querySelectorAll?.('*') || []) {
+      if (host.shadowRoot) {
+        const hit = findByRef(host.shadowRoot, refStr);
+        if (hit) return hit;
+      }
+    }
+    return null;
+  };
+  const el = findByRef(document, String(ref));
+  if (!el || !el.isConnected || el.disabled) return false;
+  const st = window.getComputedStyle(el);
+  if (st.display === 'none' || st.visibility === 'hidden') return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0;
+}
+
+function pushSkippedRemaining(actionList, startIdx, receipts) {
+  for (let j = startIdx; j < actionList.length; j++) {
+    receipts.push({ op: actionList[j]?.op, ref: actionList[j]?.ref, ok: false, skipped: true, note: 'dom_changed_after_action' });
+  }
+}
+
 export async function executeAgentActions(tabId, actions = [], refs = {}, sendToTabSafe) {
-  const beforeSnap = await sendToTabSafe(tabId, { type: MSG_TYPES.getPageSnapshot });
+  const [beforeSnap, beforeFacts] = await Promise.all([
+    sendToTabSafe(tabId, { type: MSG_TYPES.getPageSnapshot }),
+    runInTopMainFrame(tabId, collectValidationFactsInMain, [])
+  ]);
   const beforeDigest = beforeSnap?.digest || {};
   const vw = beforeSnap?.innerWidth || 1280;
   const vh = beforeSnap?.innerHeight || 720;
@@ -383,7 +444,9 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
   chrome.tabs.onCreated.addListener(onCreatedTab);
 
   try {
-    for (const act of actions || []) {
+    const actionList = actions || [];
+    for (let idx = 0; idx < actionList.length; idx++) {
+      const act = actionList[idx];
       const op = String(act?.op || '').toLowerCase();
 
       if (op === 'scroll') {
@@ -419,22 +482,37 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
         const res = await dispatchElementAction(tabId, 'select', target, { option: act.option ?? act.text ?? '' });
         await sleep(220 + Math.floor(Math.random() * 240));
         receipts.push({ op, ref: act.ref, ok: res.ok, readBack: res.readBack });
-        continue;
-      }
-
-      if (op === 'type') {
+      } else if (op === 'type') {
         await sleep(260 + Math.floor(Math.random() * 420));
         const res = await dispatchElementAction(tabId, 'type', target, { text: act.text ?? '' });
         await sleep(180 + Math.floor(Math.random() * 260));
         receipts.push({ op, ref: act.ref, ok: res.ok, readBack: res.readBack });
         continue;
-      }
-
-      if (op === 'click') {
+      } else if (op === 'click') {
         await sleep(280 + Math.floor(Math.random() * 420));
         const res = await dispatchElementAction(tabId, 'click', target, {});
         await sleep(260 + Math.floor(Math.random() * 220));
         receipts.push({ op, ref: act.ref, ok: res.ok });
+      }
+
+      if (idx < actionList.length - 1 && (op === 'click' || op === 'select')) {
+        if (spawnedTab?.id) {
+          pushSkippedRemaining(actionList, idx + 1, receipts);
+          break;
+        }
+        const nextAct = actionList[idx + 1];
+        const midFacts = await runInTopMainFrame(tabId, collectValidationFactsInMain, []);
+        const urlMoved = Boolean(midFacts?.href && beforeFacts?.href && midFacts.href !== beforeFacts.href);
+        const modalNewlyOpened = Boolean(midFacts?.modalOpen && beforeFacts && !beforeFacts.modalOpen);
+        let nextRefDead = false;
+        if (!urlMoved && !modalNewlyOpened && nextAct?.ref !== undefined && nextAct?.ref !== null) {
+          const aliveRes = await runInAllMainFrames(tabId, isRefAliveInMain, [nextAct.ref]);
+          nextRefDead = Array.isArray(aliveRes) && aliveRes.length > 0 && !aliveRes.some((r) => r?.result === true);
+        }
+        if (urlMoved || modalNewlyOpened || nextRefDead) {
+          pushSkippedRemaining(actionList, idx + 1, receipts);
+          break;
+        }
       }
     }
 
@@ -466,6 +544,15 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
     }
   }
 
+  const afterFacts = await runInTopMainFrame(tabId, collectValidationFactsInMain, []);
+  const newAlerts = (afterFacts?.alerts || [])
+    .filter((a) => !(beforeFacts?.alerts || []).includes(a))
+    .map((a) => `alert: ${a}`);
+  const newInvalid = (afterFacts?.invalid || [])
+    .filter((v) => !(beforeFacts?.invalid || []).includes(v))
+    .map((v) => `validation: ${v}`);
+  const validationHints = [...newAlerts, ...newInvalid].slice(0, 3);
+
   const afterDigest = afterSnap?.digest || {};
   return {
     ok: receipts.some((r) => r.ok),
@@ -474,7 +561,8 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
       urlChanged: afterDigest.fullUrl !== beforeDigest.fullUrl,
       contentChanged: afterDigest.textHash !== beforeDigest.textHash,
       beforeUrl: beforeDigest.url || '',
-      afterUrl: afterDigest.url || ''
+      afterUrl: afterDigest.url || '',
+      ...(validationHints.length ? { validationHints } : {})
     }
   };
 }

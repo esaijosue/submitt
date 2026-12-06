@@ -637,6 +637,7 @@ export async function runAgentJobLoop({
         receipts: (actRes?.receipts || []).map((r) => ({ op: r.op, ref: r.ref, ok: r.ok, readBack: r.readBack })),
         urlChanged: Boolean(actRes?.evidence?.urlChanged),
         contentChanged: Boolean(actRes?.evidence?.contentChanged),
+        ...(actRes?.evidence?.validationHints?.length ? { validationHints: actRes.evidence.validationHints } : {}),
         ...(!changed ? { note: SP_COPY.agent.noDomChangeNote } : {})
       });
 
