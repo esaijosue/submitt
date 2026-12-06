@@ -207,12 +207,12 @@ assert.equal(
   Object.keys(pruneSkippedMap({ 'https://a.test/1': Date.now(), 'https://old.test/2': Date.now() - 8 * 86_400_000 }, Date.now())).length,
   1
 );
-assert.equal(resolveExpiredCycle({ role: 'user', creditsExpiresAt: new Date(Date.now() + 60_000).toISOString() }, { credits: 5, dailyLimit: 5 }), null);
-assert.equal(resolveExpiredCycle({ role: 'admin', creditsExpiresAt: new Date(Date.now() - 60_000).toISOString() }, { credits: 5, dailyLimit: 5 }), null);
-const expReset = resolveExpiredCycle({ role: 'user', planId: 'pro_150', creditsBalance: 99, creditsExpiresAt: new Date(Date.now() - 1000).toISOString() }, { credits: 5, dailyLimit: 5 });
+assert.equal(resolveExpiredCycle({ role: 'user', creditsExpiresAt: new Date(Date.now() + 60_000).toISOString() }, { credits: 10, dailyLimit: 10 }), null);
+assert.equal(resolveExpiredCycle({ role: 'admin', creditsExpiresAt: new Date(Date.now() - 60_000).toISOString() }, { credits: 10, dailyLimit: 10 }), null);
+const expReset = resolveExpiredCycle({ role: 'user', planId: 'pro_150', creditsBalance: 99, creditsExpiresAt: new Date(Date.now() - 1000).toISOString() }, { credits: 10, dailyLimit: 10 });
 assert.equal(expReset.planId, 'free');
 assert.equal(expReset.creditsBalance, 0, 'Al vencer el ciclo mensual ya no regala créditos gratis');
-assert.equal(expReset.dailyLimit, 5);
+assert.equal(expReset.dailyLimit, 10);
 const { buildCvFingerprint, normalizePhoneTail } = await import('../server/db/defaults.js');
 assert.equal(normalizePhoneTail('+51 999 888 777'), '999888777');
 assert.equal(normalizePhoneTail('12345'), '');
@@ -426,8 +426,8 @@ try {
   });
   assert.equal(reg.status, 201);
   assert.equal(reg.data.user.role, 'user');
-  assert.equal(reg.data.user.creditsBalance, 5);
-  assert.equal(reg.data.user.dailyLimit, 5);
+  assert.equal(reg.data.user.creditsBalance, 10);
+  assert.equal(reg.data.user.dailyLimit, 10);
   const userToken = reg.data.token;
 
   // Usuario normal no puede acceder a /api/admin/*
@@ -511,7 +511,7 @@ try {
     })
   });
   assert.equal(prep.status, 200);
-  assert.equal(prep.data.creditsBalance, 4);
+  assert.equal(prep.data.creditsBalance, 9);
   assert.ok(prep.data.result.matchScore >= 60);
   assert.ok(Array.isArray(prep.data.result.matchedKeywords));
   assert.ok(prep.data.result.matchedKeywords.length >= 1);
@@ -590,7 +590,7 @@ try {
     })
   });
   assert.equal(prepFail.status, 200);
-  assert.equal(prepFail.data.creditsBalance, 3);
+  assert.equal(prepFail.data.creditsBalance, 8);
 
   // Paso 2 del mismo aviso (flujo conversacional) no debe cobrar segundo crédito
   const prepStep2 = await req('/api/apply/prepare', {
@@ -609,7 +609,7 @@ try {
     })
   });
   assert.equal(prepStep2.status, 200);
-  assert.equal(prepStep2.data.creditsBalance, 3);
+  assert.equal(prepStep2.data.creditsBalance, 8);
   assert.equal(prepStep2.data.reservationId, prepFail.data.reservationId);
 
   const refundOk = await req('/api/apply/refund', {
@@ -623,7 +623,7 @@ try {
     })
   });
   assert.equal(refundOk.status, 200);
-  assert.equal(refundOk.data.creditsBalance, 4);
+  assert.equal(refundOk.data.creditsBalance, 9);
 
   const refundDouble = await req('/api/apply/refund', {
     method: 'POST',
@@ -1228,7 +1228,7 @@ try {
     canonicalEmail: 'multicuenta_cv@outlook.com',
     fullName: 'Multicuenta CV',
     passwordHash: await makePasswordHash('password123'),
-    freePlan: { credits: 5, dailyLimit: 5 }
+    freePlan: { credits: 10, dailyLimit: 10 }
   });
   const dupLogin = await req('/api/auth/login', {
     method: 'POST',
@@ -1260,7 +1260,7 @@ try {
   assert.equal(expiredCycleMe.status, 200);
   assert.equal(expiredCycleMe.data.user.planId, 'free');
   assert.equal(expiredCycleMe.data.user.creditsBalance, 0);
-  assert.equal(expiredCycleMe.data.user.dailyLimit, 5);
+  assert.equal(expiredCycleMe.data.user.dailyLimit, 10);
   assert.ok(Date.parse(expiredCycleMe.data.user.creditsExpiresAt) > Date.now() + 25 * 86_400_000);
 
   // =========================================================================

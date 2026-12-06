@@ -103,7 +103,7 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
       });
 
       const plans = await repo.getPlans();
-      const freePlan = plans.find((p) => p.id === 'free') || { credits: 5, dailyLimit: 5 };
+      const freePlan = plans.find((p) => p.id === 'free') || { credits: 10, dailyLimit: 10 };
       const randomPasswordHash = await makePasswordHash(crypto.randomBytes(32).toString('hex'));
 
       const user = await repo.findOrCreateGoogleUser({
@@ -167,7 +167,7 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
     }
 
     const plans = await repo.getPlans();
-    const freePlan = plans.find((p) => p.id === 'free') || { credits: 5, dailyLimit: 5 };
+    const freePlan = plans.find((p) => p.id === 'free') || { credits: 10, dailyLimit: 10 };
     const passwordHash = await makePasswordHash(password);
 
     const user = await repo.createUserWithBootstrap({

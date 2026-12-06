@@ -40,7 +40,7 @@ export function resolveExpiredCycle(user, freePlan, nowMs = Date.now()) {
   if (!user || user.role === 'admin' || !user.creditsExpiresAt) return null;
   const expiresMs = Date.parse(user.creditsExpiresAt);
   if (!Number.isFinite(expiresMs) || nowMs < expiresMs) return null;
-  const dailyLimit = Number(freePlan?.dailyLimit ?? 5);
+  const dailyLimit = Number(freePlan?.dailyLimit ?? 10);
   return {
     planId: 'free',
     creditsBalance: 0,
@@ -63,8 +63,8 @@ export function defaultPlans() {
       name: 'Free',
       pricePen: 0,
       priceUsd: 0,
-      credits: 5,
-      dailyLimit: 5,
+      credits: 10,
+      dailyLimit: 10,
       billingType: 'once',
       description: 'Prueba de bienvenida única al crear tu cuenta.'
     },
