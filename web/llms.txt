@@ -9,9 +9,9 @@
 
 ## Planes (PEN)
 - **Free**: S/ 0 (3 postulaciones al mes, hasta 3 por día).
-- **Starter**: S/ 15 al mes (30 postulaciones, hasta 15 por día).
-- **Plus**: S/ 25 al mes (80 postulaciones, hasta 20 por día).
-- **Pro**: S/ 35 al mes (200 postulaciones, hasta 30 por día).
+- **Starter**: S/ 15 al mes (60 postulaciones, hasta 15 por día).
+- **Plus**: S/ 25 al mes (120 postulaciones, hasta 20 por día).
+- **Pro**: S/ 35 al mes (180 postulaciones, hasta 30 por día).
 
 ## Guías publicadas en /blog
 - [CV formato ATS para Computrabajo y Bumeran](https://submittcv.com/blog/cv-formato-ats-computrabajo-bumeran): Estructura en una columna, palabras clave del aviso y prueba rápida para evitar que el lector automático rompa tu PDF.

@@ -183,21 +183,21 @@ export const LIFECYCLE_SEQUENCES = {
         delayDays: 0,
         templateKey: 'exhausted_unlock_starter',
         angle: 'Continuar sin pausa (S/ 15)',
-        goal: 'Ofrecer Starter (25 envíos por S/ 15) o Plus (50 envíos por S/ 25) con Yape al instante'
+        goal: 'Ofrecer Starter (60 envíos por S/ 15) o Plus (120 envíos por S/ 25) con Yape al instante'
       },
       {
         step: 2,
         delayDays: 2,
         templateKey: 'exhausted_time_roi',
         angle: 'Valor del tiempo vs S/ 15',
-        goal: 'Mostrar el ahorro real de 25 a 50 postulaciones sin llenar cuestionarios repetidos'
+        goal: 'Mostrar el ahorro real de 60 a 120 postulaciones sin llenar cuestionarios repetidos'
       },
       {
         step: 3,
         delayDays: 5,
         templateKey: 'exhausted_plan_comparison',
         angle: 'Comparativa clara de planes',
-        goal: 'Explicar Starter (25), Plus Recomendado (50) y Pro (80)'
+        goal: 'Explicar Starter (60), Plus Recomendado (120) y Pro (180)'
       },
       {
         step: 4,

@@ -141,11 +141,11 @@ export const WEB_COPY = {
         {
           id: 'promo_upgrade',
           label: 'Promoción Planes',
-          subject: '{nombre}, acelera tu búsqueda con 25 a 80 postulaciones al mes',
+          subject: '{nombre}, acelera tu búsqueda con 60 a 180 postulaciones al mes',
           preheader: 'Activa Starter (S/ 15), Plus (S/ 25) o Pro (S/ 35) al instante con Yape o tarjeta.',
           headline: 'Más entrevistas sin perder horas en formularios',
           bodyText:
-            'Hola {nombre},\n\nSi estás en búsqueda activa esta semana, puedes pasar a un plan mensual con activación inmediata por Yape o tarjeta:\n- **Starter (S/ 15):** 25 envíos · máx. 10/día.\n- **Plus Recomendado (S/ 25):** 50 envíos · máx. 15/día.\n- **Pro (S/ 35):** 80 envíos · máx. 25/día.',
+            'Hola {nombre},\n\nSi estás en búsqueda activa esta semana, puedes pasar a un plan mensual con activación inmediata por Yape o tarjeta:\n- **Starter (S/ 15):** 60 envíos · máx. 15/día.\n- **Plus Recomendado (S/ 25):** 120 envíos · máx. 20/día.\n- **Pro (S/ 35):** 180 envíos · máx. 30/día.',
           highlightBox: 'Sin contratos largos ni cargos sorpresa: eliges el mes que necesitas.',
           ctaLabel: 'Ver planes en Mi Cuenta',
           ctaPathOrUrl: '/cuenta?tab=billing',

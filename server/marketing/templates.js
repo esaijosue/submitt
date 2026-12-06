@@ -207,18 +207,18 @@ const TEMPLATES = {
       `Hola ${safeName}, además de postular oferta por oferta, Submitt incluye el **modo por lote** en la extensión.`,
       'Abres tu búsqueda en Computrabajo o Bumeran, presionas iniciar lote y Submitt evalúa cada aviso, salta los que no cumplen tu salario o palabras clave y postula en orden manteniendo pausas seguras.'
     ],
-    highlightBox: 'Con el Plan Starter (S/ 15/mes) desbloqueas 25 postulaciones y hasta 10 envíos diarios.',
+    highlightBox: 'Con el Plan Starter (S/ 15/mes) desbloqueas 60 postulaciones y hasta 15 envíos diarios.',
     ctaLabel: 'Ver planes y límites',
     ctaPath: '/cuenta?tab=billing'
   }),
 
   exploring_starter_anchor: ({ safeName }) => ({
-    subject: 'Starter (S/ 15/mes): 25 postulaciones listas sin llenar formularios',
-    preheader: 'S/ 0.60 por postulación con pago directo por Yape o tarjeta.',
+    subject: 'Starter (S/ 15/mes): 60 postulaciones listas sin llenar formularios',
+    preheader: 'S/ 0.25 por postulación con pago directo por Yape o tarjeta.',
     headline: 'Más entrevistas en menos tiempo',
     paragraphs: [
       `Hola ${safeName}, ya comprobaste cómo Submitt responde formularios usando tu CV real.`,
-      'Cuando quieras acelerar tu búsqueda, el **Plan Starter (S/ 15)** te da 25 postulaciones al mes (hasta 10 por día) — equivalente a S/ 0.60 por postulación, activación inmediata con Yape o tarjeta.'
+      'Cuando quieras acelerar tu búsqueda, el **Plan Starter (S/ 15)** te da 60 postulaciones al mes (hasta 15 por día) — equivalente a S/ 0.25 por postulación, activación inmediata con Yape o tarjeta.'
     ],
     ctaLabel: 'Ver Plan Starter (S/ 15)',
     ctaPath: '/cuenta?tab=billing'
@@ -230,7 +230,7 @@ const TEMPLATES = {
     headline: 'Tu búsqueda laboral en piloto automático',
     paragraphs: [
       `Hola ${safeName}, si quieres estar entre los primeros postulantes apenas salen nuevas vacantes, el **Piloto Automático** de Submitt te permite guardar hasta 10 búsquedas ya filtradas y programar rondas dentro de tu tope diario.`,
-      'Está disponible con nuestros planes Starter, Plus (50 envíos · S/ 25) y Pro (80 envíos · S/ 35).'
+      'Está disponible con nuestros planes Starter (60 envíos · S/ 15), Plus (120 envíos · S/ 25) y Pro (180 envíos · S/ 35).'
     ],
     ctaLabel: 'Comparar planes en Mi Cuenta',
     ctaPath: '/cuenta?tab=billing'
@@ -239,24 +239,24 @@ const TEMPLATES = {
   // 4. FREE_EXHAUSTED
   exhausted_unlock_starter: ({ safeName }) => ({
     subject: `${safeName}, completaste tus envíos gratis — sigue hoy desde S/ 15`,
-    preheader: 'Activa 25 o 50 postulaciones al instante con Yape o tarjeta.',
+    preheader: 'Activa 60 o 120 postulaciones al instante con Yape o tarjeta.',
     headline: 'No frenes tu búsqueda laboral',
     paragraphs: [
       `¡Excelente ritmo, ${safeName}! Aprovechaste todos tus envíos gratuitos en Submitt.`,
-      'Para seguir postulando a vacantes recién publicadas sin llenar formularios a mano, activa al instante **Starter (25 envíos · S/ 15)** o **Plus (50 envíos · S/ 25)** con Yape o tarjeta desde Mi Cuenta.'
+      'Para seguir postulando a vacantes recién publicadas sin llenar formularios a mano, activa al instante **Starter (60 envíos · S/ 15)** o **Plus (120 envíos · S/ 25)** con Yape o tarjeta desde Mi Cuenta.'
     ],
-    highlightBox: 'Starter: S/ 15 (25 envíos) · Plus Recomendado: S/ 25 (50 envíos) · Pro: S/ 35 (80 envíos).',
+    highlightBox: 'Starter: S/ 15 (60 envíos) · Plus Recomendado: S/ 25 (120 envíos) · Pro: S/ 35 (180 envíos).',
     ctaLabel: 'Recargar créditos ahora',
     ctaPath: '/cuenta?tab=billing'
   }),
 
   exhausted_time_roi: ({ safeName }) => ({
-    subject: '¿Cuántas horas toma postular a 50 empleos a mano?',
-    preheader: 'Por S/ 25 (Plan Plus), Submitt automatiza 50 postulaciones filtradas por tu sueldo.',
+    subject: '¿Cuántas horas toma postular a 120 empleos a mano?',
+    preheader: 'Por S/ 25 (Plan Plus), Submitt automatiza 120 postulaciones filtradas por tu sueldo.',
     headline: 'Dedica tu energía a las entrevistas, no a los formularios',
     paragraphs: [
-      `Hola ${safeName}, completar 50 formularios entre Computrabajo y Bumeran manualmente puede tomar más de 8 horas entre filtros, preguntas repetidas y sueldos ocultos.`,
-      'Con el **Plan Plus (S/ 25)** obtienes 50 postulaciones (S/ 0.50 cada una), hasta 15 al día y piloto automático en Chrome para llegar primero a cada convocatoria.'
+      `Hola ${safeName}, completar 120 formularios entre Computrabajo y Bumeran manualmente puede tomar más de 15 horas entre filtros, preguntas repetidas y sueldos ocultos.`,
+      'Con el **Plan Plus (S/ 25)** obtienes 120 postulaciones (S/ 0.21 cada una), hasta 20 al día y piloto automático en Chrome para llegar primero a cada convocatoria.'
     ],
     ctaLabel: 'Activar Plan Plus (S/ 25)',
     ctaPath: '/cuenta?tab=billing'
@@ -264,10 +264,10 @@ const TEMPLATES = {
 
   exhausted_plan_comparison: ({ safeName }) => ({
     subject: 'Elige el plan exacto para tu ritmo de búsqueda',
-    preheader: 'Starter 25, Plus 50 o Pro 80 envíos — sin renovación automática oculta.',
+    preheader: 'Starter 60, Plus 120 o Pro 180 envíos — sin renovación automática oculta.',
     headline: 'Planes claros en soles, pago con Yape o tarjeta',
     paragraphs: [
-      `Hola ${safeName}, aquí tienes el resumen rápido para elegir según cuántas vacantes postules por semana:\n- **Starter (S/ 15 / 30 días):** 25 envíos · máx. 10 por día.\n- **Plus Recomendado (S/ 25 / 30 días):** 50 envíos · máx. 15 por día.\n- **Pro (S/ 35 / 30 días):** 80 envíos · máx. 25 por día.`
+      `Hola ${safeName}, aquí tienes el resumen rápido para elegir según cuántas vacantes postules por semana:\n- **Starter (S/ 15 / 30 días):** 60 envíos · máx. 15 por día.\n- **Plus Recomendado (S/ 25 / 30 días):** 120 envíos · máx. 20 por día.\n- **Pro (S/ 35 / 30 días):** 180 envíos · máx. 30 por día.`
     ],
     ctaLabel: 'Elegir mi plan en Mi Cuenta',
     ctaPath: '/cuenta?tab=billing'

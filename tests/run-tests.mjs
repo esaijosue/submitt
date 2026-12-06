@@ -681,8 +681,8 @@ try {
   const meAfter = await req('/api/auth/me', {
     headers: { Authorization: `Bearer ${userToken}` }
   });
-  assert.equal(meAfter.data.user.creditsBalance, 25);
-  assert.equal(meAfter.data.user.dailyLimit, 10);
+  assert.equal(meAfter.data.user.creditsBalance, 60);
+  assert.equal(meAfter.data.user.dailyLimit, 15);
   assert.ok(Date.parse(meAfter.data.user.creditsExpiresAt) > Date.now() + 25 * 86_400_000);
 
   // Normalización estricta de Visión Set-of-Mark (filtra índices inválidos y limpia dígitos numéricos)

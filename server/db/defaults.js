@@ -62,8 +62,8 @@ export function defaultPlans() {
       name: 'Starter',
       pricePen: 15,
       priceUsd: 4,
-      credits: 25,
-      dailyLimit: 10,
+      credits: 60,
+      dailyLimit: 15,
       billingType: 'monthly',
       description: 'Para postular a tu ritmo.'
     },
@@ -72,8 +72,8 @@ export function defaultPlans() {
       name: 'Plus',
       pricePen: 25,
       priceUsd: 6.7,
-      credits: 50,
-      dailyLimit: 15,
+      credits: 120,
+      dailyLimit: 20,
       billingType: 'monthly',
       description: 'El equilibrio para buscar empleo.'
     },
@@ -82,8 +82,8 @@ export function defaultPlans() {
       name: 'Pro',
       pricePen: 35,
       priceUsd: 9.3,
-      credits: 80,
-      dailyLimit: 25,
+      credits: 180,
+      dailyLimit: 30,
       billingType: 'monthly',
       description: 'Para búsqueda intensiva diaria.'
     }
