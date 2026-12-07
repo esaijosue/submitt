@@ -298,6 +298,7 @@ export const WEB_COPY = {
     pricing: {
       recommendedTag: 'Recomendado',
       creditsLabel: (n) => `${n} postulaciones al mes`,
+      creditsOnceLabel: (n) => `${n} postulaciones gratis`,
       dailyLimitLabel: (n) => `Hasta ${n} por día`,
       planFeatures: {
         free: ['Lectura de CV y preguntas', 'Computrabajo y Bumeran', 'Revisión antes de enviar'],
@@ -312,6 +313,7 @@ export const WEB_COPY = {
       priceFree: 'S/ 0',
       pricePen: (n) => `S/ ${n}`,
       billingMonthlyCycle: '/ mes',
+      billingOnceCycle: '/ única vez',
       accountPlanPrice: (pricePen) => `S/ ${pricePen} / mes`,
       accountPlanMeta: (credits, dailyLimit) =>
         `${credits} postulaciones · máx. ${dailyLimit}/día · 30 días (no acumulables)`,

@@ -30,15 +30,15 @@ function renderPricingCards(plans, isLoggedIn) {
   if (!container || !Array.isArray(plans) || !plans.length) return;
   const copy = WEB_COPY.landing.pricing;
 
-  const paidPlans = plans.filter((plan) => Number(plan.pricePen || 0) > 0);
-  container.innerHTML = paidPlans
+  container.innerHTML = plans
     .map((plan) => {
       const isFree = Number(plan.pricePen || 0) <= 0;
+      const isOnce = plan.billingType === 'once';
       const isFeatured = plan.id === 'plus_90';
-      const cycleText = copy.billingMonthlyCycle;
+      const cycleText = isOnce ? copy.billingOnceCycle : copy.billingMonthlyCycle;
       const extraFeatures = Array.isArray(copy.planFeatures?.[plan.id]) ? copy.planFeatures[plan.id] : [];
       const specs = [
-        copy.creditsLabel(plan.credits),
+        isOnce ? copy.creditsOnceLabel(plan.credits) : copy.creditsLabel(plan.credits),
         copy.dailyLimitLabel(plan.dailyLimit),
         ...extraFeatures
       ];
