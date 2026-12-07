@@ -31,7 +31,8 @@ async function getActiveTab() {
   return tab || null;
 }
 
-async function refreshActiveTabState() {
+async function refreshActiveTabState({ allowHydrationRetry = true } = {}) {
+  clearTimeout(state.hydrationRetryTimer);
   const mySeq = ++state.refreshSeq;
   state.activeTab = await getActiveTab();
   if (mySeq !== state.refreshSeq) return;
@@ -134,6 +135,19 @@ async function refreshActiveTabState() {
       }
     } else {
       els.batchCard.classList.add('hidden');
+    }
+
+    if (
+      allowHydrationRetry &&
+      !state.isRunning &&
+      pageKind === 'portal_browse' &&
+      /\/(ofertas?-de-trabajo|empleos\/(?!busqueda\b)[^/?#]+)/i.test(url)
+    ) {
+      state.hydrationRetryTimer = setTimeout(() => {
+        if (mySeq === state.refreshSeq && !state.isRunning) {
+          refreshActiveTabState({ allowHydrationRetry: false });
+        }
+      }, 750);
     }
   } catch {
     if (mySeq !== state.refreshSeq) return;

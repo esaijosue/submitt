@@ -1504,7 +1504,7 @@ try {
   const prevWindow = globalThis.window;
   const prevDocument = globalThis.document;
   try {
-    const { extractSelectedOfferMeta } = await import('../extension/agent/offer-meta.js');
+    const { extractSelectedOfferMeta, scanVisibleOfferLinks } = await import('../extension/agent/offer-meta.js');
 
     const makeEl = (text, extra = {}) => ({
       textContent: text,
@@ -1563,6 +1563,52 @@ try {
     assert.equal(bumeranMeta.salary, '', 'No debe confundir el aproximado de sueldo neto de Bumeran con sueldo ofrecido');
     assert.equal(bumeranMeta.alreadyApplied, false);
     assert.ok(bumeranMeta.jobSummary.includes('SUPERVISOR HSE - SECTOR GAS'));
+
+    // Oferta Bumeran standalone con slug sin -id numérico, CTA position:fixed (offsetParent:null), #ficha-detalle y bloque "Empleos relacionados"
+    const fixedApplyBtn = makeEl('Postularme', { offsetParent: null });
+    const relatedLink = {
+      href: 'https://www.bumeran.com.pe/empleos/otro-aviso-relacionado-9999999.html',
+      textContent: 'Otro aviso relacionado',
+      offsetParent: {},
+      closest: (sel) => (sel.includes('relacionad') || sel.includes('related') ? {} : null),
+      getBoundingClientRect: () => ({ width: 200, height: 40 })
+    };
+    globalThis.window = {
+      location: {
+        hostname: 'www.bumeran.com.pe',
+        href: 'https://www.bumeran.com.pe/empleos/ingeniero-seguridad-mineria-subterranea-manpowergroup.html',
+        pathname: '/empleos/ingeniero-seguridad-mineria-subterranea-manpowergroup.html',
+        search: '',
+        hash: ''
+      },
+      getComputedStyle: (el) => (
+        el === fixedApplyBtn
+          ? { display: 'inline-flex', visibility: 'visible', position: 'fixed' }
+          : { display: 'block', visibility: 'visible', position: 'static' }
+      )
+    };
+    const fichaEl = makeEl(
+      'Ingeniero de Seguridad - Minería Subterránea Proyecto Inmaculada descripción completa del puesto minería subterránea',
+      { innerText: 'Ingeniero de Seguridad - Minería Subterránea Proyecto Inmaculada descripción completa del puesto minería subterránea' }
+    );
+    globalThis.document = {
+      title: 'Ingeniero de Seguridad - Bumeran',
+      body: fichaEl,
+      querySelector: (sel) => {
+        if (sel.includes('#ficha-detalle') && !sel.includes('h1')) return fichaEl;
+        if (sel === 'h1' || sel === 'main h1' || sel === '#ficha-detalle h1') return makeEl('Ingeniero de Seguridad - Minería Subterránea');
+        return null;
+      },
+      querySelectorAll: (sel) => {
+        if (sel.includes('button')) return [fixedApplyBtn];
+        if (sel.includes('a[href]')) return [relatedLink];
+        return [];
+      }
+    };
+    const fixedBumeranMeta = extractSelectedOfferMeta();
+    assert.equal(fixedBumeranMeta.pageKind, 'job_offer', 'Debe detectar oferta standalone Bumeran con CTA fixed y sin -id numérico');
+    assert.equal(fixedBumeranMeta.heading, 'Ingeniero de Seguridad - Minería Subterránea');
+    assert.equal(scanVisibleOfferLinks().items.length, 0, 'Oferta standalone Bumeran no debe reportar Empleos relacionados como lote');
 
     // En página de búsqueda de Bumeran (/empleos-busqueda-*.html) sin oferta seleccionada sigue siendo portal_browse
     globalThis.window.location = {

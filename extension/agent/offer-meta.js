@@ -70,7 +70,12 @@ export function extractSelectedOfferMeta() {
   const stripTrailingBadges = (txt) => (
     txt.replace(/(?:\s+(?:Postulado|Vista|Nuevo|Empleo destacado))+\s*$/gi, '').trim()
   );
-  const isNodeRendered = (el) => Boolean(el && (el.offsetParent === undefined || el.offsetParent !== null));
+  const isNodeRendered = (el) => {
+    if (!el) return false;
+    if (el.offsetParent === undefined || el.offsetParent !== null) return true;
+    const style = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(el) : null;
+    return Boolean(style && style.display !== 'none' && style.visibility !== 'hidden' && style.position === 'fixed');
+  };
 
   const hashId = (window.location.hash || '').replace(/^#/, '').trim();
   const isOfferHash = /^(?:[0-9a-f]{16,}|[A-Za-z0-9_-]*\d[A-Za-z0-9_-]{7,})$/i.test(hashId);
@@ -78,7 +83,9 @@ export function extractSelectedOfferMeta() {
     ? document.querySelector(`[data-id="${CSS.escape(hashId)}"], [id="${CSS.escape(hashId)}"]`)
     : document.querySelector('article.box_offer.sel, .box_offer.sel');
 
-  const detailRoot = document.querySelector('.box_detail, [data-offers-grid-detail-container], [class*="offer-detail"], [class*="OfferDetail"]');
+  const detailRoot = document.querySelector(
+    '.box_detail, [data-offers-grid-detail-container], [class*="offer-detail"], [class*="OfferDetail"], #ficha-detalle, #section-detalle, #descripcion-aviso'
+  );
 
   let heading = '';
   const cardTitle = activeCard?.querySelector('a.js-o-link, h2 a, h1 a, h2');
@@ -90,6 +97,8 @@ export function extractSelectedOfferMeta() {
       '.box_detail h1',
       '.box_detail h2',
       '.box_detail .title_offer',
+      '#ficha-detalle h1',
+      '#section-detalle h1',
       '[data-offers-grid-detail-container] h1',
       '[data-offers-grid-detail-container] h2',
       '[class*="offer-detail"] h1',
@@ -99,20 +108,33 @@ export function extractSelectedOfferMeta() {
       'h1'
     ];
     for (const sel of detailSelectors) {
-      const txt = stripTrailingBadges(cleanText(document.querySelector(sel)?.textContent || '')).slice(0, 140);
-      if (!isIgnoredHeading(txt)) {
-        heading = txt;
-        break;
+      const matched = Array.from(document.querySelectorAll(sel) || []);
+      if (!matched.length) {
+        const single = document.querySelector(sel);
+        if (single) matched.push(single);
       }
+      for (const el of matched) {
+        if (!isNodeRendered(el)) continue;
+        const txt = stripTrailingBadges(cleanText(el.textContent || '')).slice(0, 140);
+        if (!isIgnoredHeading(txt)) {
+          heading = txt;
+          break;
+        }
+      }
+      if (heading) break;
     }
   }
 
   const hasBumeranPostularCta = /\/empleos\/[^/?#]+/i.test(pathname)
-    && Array.from(document.querySelectorAll('button, a[role="button"]'))
-      .some((el) => isNodeRendered(el) && /^postular(?:me| ahora)?$/i.test(cleanText(el.textContent || '')));
+    && Array.from(document.querySelectorAll('button, a[role="button"], #section-postular-bar a, #pre-postular-bar a') || [])
+      .some((el) => isNodeRendered(el) && /^(?:postular(?:me)?(?:\s+ahora)?|enviar\s+postulaci[oó]n)$/i.test(cleanText(el.textContent || '')));
+
+  const isStandaloneBumeranPath = /\/empleos\/(?!busqueda\b)[^/?#]{8,}/i.test(pathname)
+    && !document.querySelector('#listado-avisos');
 
   const isOfferUrl = isOfferHash
     || /\/(ofertas?-de-trabajo|oferta-de-trabajo|empleos\/[^/?#]+-\d+)/i.test(`${pathname}${window.location.search}`)
+    || isStandaloneBumeranPath
     || Boolean(detailRoot && cleanText(detailRoot.innerText || '').length > 60)
     || hasBumeranPostularCta;
 
@@ -230,6 +252,12 @@ export function getLightweightDigest({ includeFullText = false } = {}) {
  * Portal-agnostic discovery of repeating job listing links + pagination on search pages.
  */
 export function scanVisibleOfferLinks() {
+  const bumeranStandaloneOffer = /bumeran\./i.test(window.location.hostname || window.location.href || '')
+    && /\/empleos\/(?!busqueda\b)[^/?#]+/i.test(window.location.pathname || '')
+    && !document.querySelector('#listado-avisos');
+  if (bumeranStandaloneOffer) {
+    return { items: [], nextPageUrl: null };
+  }
   const seenUrls = new Set();
   const seenCards = new WeakSet();
   const items = [];
@@ -249,7 +277,7 @@ export function scanVisibleOfferLinks() {
   });
 
   for (const a of links) {
-    if (a.closest('header, nav, footer')) continue;
+    if (a.closest('header, nav, footer, [class*="related" i], [class*="similar" i], [id*="relacionad" i], [class*="relacionad" i]')) continue;
     if (!isVisible(a)) continue;
 
     const rawHref = a.href || '';

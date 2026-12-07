@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Submitt: Postular en Computrabajo y Bumeran",
   "short_name": "Submitt",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Submitt",
   "homepage_url": "https://submittcv.com",
   "description": "Postula en Computrabajo y Bumeran con tu CV en PDF. Filtra vacantes por salario, completa formularios y guarda tus respuestas.",
