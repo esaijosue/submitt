@@ -360,9 +360,13 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1, allowM
     for (const node of scope.root.querySelectorAll(explicitSelector)) {
       candidates.push({ raw: node, scope });
     }
-    for (const el of scope.root.querySelectorAll('span, div, i')) {
+    for (const el of scope.root.querySelectorAll('span, div, i, p')) {
       if (el.children.length > 3) continue;
-      if (el.querySelector('input, textarea, select')) continue;
+      const nonChoiceField = el.querySelector('textarea, select, input:not([type="radio"]):not([type="checkbox"])');
+      if (nonChoiceField) continue;
+      const choiceInputs = el.querySelectorAll('input[type="radio"], input[type="checkbox"]');
+      if (choiceInputs.length > 1) continue;
+      if (choiceInputs.length === 1 && isVisible(choiceInputs[0]) && choiceInputs[0].getBoundingClientRect().width >= 14) continue;
       const txt = cleanText(el.innerText || el.textContent);
       if (txt.length > 60) continue;
       const rect = el.getBoundingClientRect();
@@ -419,9 +423,11 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1, allowM
       ['input', 'textarea', 'select'].includes(tag) ||
       ['textbox', 'combobox', 'spinbutton'].includes(roleAttr) ||
       el.isContentEditable;
+    const isChoiceInput = tag === 'input' && (inputType === 'radio' || inputType === 'checkbox');
     const maxW = isField ? vw : 680;
     const maxH = isField ? 360 : 140;
-    if (rect.width < 14 || rect.height < 14 || rect.width > maxW || rect.height > maxH) continue;
+    const minBox = isChoiceInput ? 10 : 14;
+    if (rect.width < minBox || rect.height < minBox || rect.width > maxW || rect.height > maxH) continue;
     const localCx = Math.round(rect.left + rect.width / 2);
     const localCy = Math.round(rect.top + rect.height / 2);
     const cx = Math.round(scope.offsetX + localCx);
@@ -431,9 +437,13 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1, allowM
     if (cy < 0 || cy > yCeiling || cx < 0 || cx > vw) continue;
     if (isTopNavChrome(el, rect, scope.offsetY + rect.top)) continue;
 
-    const controlInput = tag === 'label' ? (el.control || el.querySelector('input[type="radio"], input[type="checkbox"]')) : null;
+    let controlInput = tag === 'label' ? (el.control || el.querySelector('input[type="radio"], input[type="checkbox"]')) : null;
+    if (!controlInput && !isField && !roleAttr && rect.height <= 80) {
+      const wrappedChoices = el.querySelectorAll?.('input[type="radio"], input[type="checkbox"]') || [];
+      if (wrappedChoices.length === 1) controlInput = wrappedChoices[0];
+    }
     const controlType = (controlInput?.getAttribute?.('type') || '').toLowerCase();
-    const isInteractiveLabel = tag === 'label' && (controlType === 'radio' || controlType === 'checkbox');
+    const isInteractiveLabel = (tag === 'label' || Boolean(controlInput)) && (controlType === 'radio' || controlType === 'checkbox');
     const isAnchorInteractive = tag === 'a' && (
       el.hasAttribute('href') ||
       el.hasAttribute('onclick') ||
@@ -495,13 +505,22 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1, allowM
     const placeholder = cleanText(el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '').slice(0, 60);
     const value = cleanText(el.value || (el.isContentEditable ? el.textContent : '') || '').slice(0, 60);
 
+    const isCheckRole = ['radio', 'checkbox', 'switch'].includes(roleName);
+    const checkSource = isCheckRole
+      ? (tag === 'input' ? el : (controlInput || el.querySelector?.('input[type="radio"], input[type="checkbox"]')))
+      : null;
+    const isChecked = isCheckRole
+      ? Boolean(checkSource?.checked || el.getAttribute('aria-checked') === 'true')
+      : undefined;
+
     const refNum = nextRef++;
     el.setAttribute('data-submitt-ref', String(refNum));
 
     const outlineParts = [`[${refNum}] ${roleName}`];
     if (labelText) outlineParts.push(`"${labelText}"`);
     if (placeholder && placeholder !== labelText) outlineParts.push(`placeholder="${placeholder}"`);
-    if (value) outlineParts.push(`val="${value}"`);
+    if (value && !isCheckRole) outlineParts.push(`val="${value}"`);
+    if (isCheckRole) outlineParts.push(`checked=${isChecked ? 'true' : 'false'}`);
     if (options?.length) outlineParts.push(`options=${JSON.stringify(options)}`);
     outlineParts.push(`@(${cx},${cy})`);
     refLineMap.set(el, outlineParts.join(' '));
@@ -516,6 +535,7 @@ export function scanExtraClickableIcons(existingBoxes = [], startRef = 1, allowM
       name: labelText,
       placeholder,
       value,
+      ...(isCheckRole ? { checked: isChecked } : {}),
       ...(options ? { options } : {}),
       backendDOMNodeId: null
     });

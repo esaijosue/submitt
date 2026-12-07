@@ -31,7 +31,25 @@ function attachDismissButton(headEl, card) {
   headEl.appendChild(btn);
 }
 
-export function appendFeedCard({ title, bodyHtml, tone = 'neutral', transient = false }) {
+function attachRetryButton(card, onRetry) {
+  if (!card || typeof onRetry !== 'function' || card.querySelector('.feed-retry-btn')) return;
+  const row = document.createElement('div');
+  row.className = 'row top-gap';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn btn-ghost w-full feed-retry-btn';
+  btn.textContent = SP_COPY.apply.retryBtn;
+  btn.addEventListener('click', () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    card.remove();
+    onRetry();
+  });
+  row.appendChild(btn);
+  card.appendChild(row);
+}
+
+export function appendFeedCard({ title, bodyHtml, tone = 'neutral', transient = false, onRetry = null }) {
   const card = document.createElement('div');
   card.className = `step-card ${tone}`;
   if (transient) card.dataset.transient = '1';
@@ -39,6 +57,7 @@ export function appendFeedCard({ title, bodyHtml, tone = 'neutral', transient = 
   if (!transient) {
     attachDismissButton(card.querySelector('.step-head'), card);
   }
+  attachRetryButton(card, onRetry);
   els.feedContainer.prepend(card);
 
   while (els.feedContainer.children.length > LIMITS.maxFeedCards) {
@@ -47,7 +66,7 @@ export function appendFeedCard({ title, bodyHtml, tone = 'neutral', transient = 
   return card;
 }
 
-export function createAgentProgressCard() {
+export function createAgentProgressCard({ onRetry = null } = {}) {
   clearPendingApprovalCards();
   const card = document.createElement('div');
   card.className = 'step-card';
@@ -96,12 +115,15 @@ export function createAgentProgressCard() {
       titleEl.textContent = title;
       bodyEl.textContent = text;
     },
-    finish(title, text, tone = 'ok') {
+    finish(title, text, tone = 'ok', opts = {}) {
       delete card.dataset.activeApproval;
       card.className = `step-card ${tone}`;
       titleEl.textContent = title;
       bodyEl.textContent = text;
       attachDismissButton(card.querySelector('.step-head'), card);
+      if (opts?.canRetry) {
+        attachRetryButton(card, onRetry);
+      }
     }
   };
 }

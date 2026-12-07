@@ -1682,6 +1682,10 @@ try {
     };
 
     const modalCloseBtn = createNode({ tag: 'button', text: 'Cerrar modal de postulación y aviso', rect: { x: 880, y: 120, w: 32, h: 32 }, style: { cursor: 'pointer' } });
+    const modalRadioInput = createNode({ tag: 'input', attrs: { type: 'radio', name: 'colegiatura' }, rect: { x: 510, y: 200, w: 12, h: 12 } });
+    modalRadioInput.checked = false;
+    const modalRadioLabel = createNode({ tag: 'label', text: 'Si', rect: { x: 540, y: 200, w: 80, h: 28 }, style: { cursor: 'pointer' } });
+    modalRadioLabel.control = modalRadioInput;
     const modalQ1 = createNode({ tag: 'textarea', attrs: { placeholder: '¿Disponibilidad inmediata?' }, rect: { x: 640, y: 260, w: 400, h: 60 } });
     const modalQ2 = createNode({ tag: 'textarea', attrs: { placeholder: '¿Experiencia en alta tensión?' }, rect: { x: 640, y: 920, w: 400, h: 60 } });
     const modalSubmit = createNode({ tag: 'button', text: 'Responder', rect: { x: 640, y: 1020, w: 140, h: 42 }, style: { cursor: 'pointer' } });
@@ -1693,13 +1697,14 @@ try {
       rect: { x: 640, y: 360, w: 560, h: 620 },
       style: { position: 'fixed', zIndex: '100' }
     });
-    bumeranModal.children = [modalCloseBtn, modalQ1, modalQ2, modalSubmit];
+    bumeranModal.children = [modalCloseBtn, modalRadioLabel, modalQ1, modalQ2, modalSubmit];
     for (const c of bumeranModal.children) {
       c.parentElement = bumeranModal;
       c.parentNode = bumeranModal;
     }
+    modalRadioInput.ownerDocument = bumeranModal.ownerDocument;
     bumeranModal.querySelectorAll = (sel) => {
-      if (sel.includes('textarea') && sel.includes('button')) return [modalCloseBtn, modalQ1, modalQ2, modalSubmit];
+      if (sel.includes('textarea') && sel.includes('button')) return [modalCloseBtn, modalRadioLabel, modalQ1, modalQ2, modalSubmit];
       if (sel.includes('textarea')) return [modalQ1, modalQ2];
       if (sel.includes('button')) return [modalCloseBtn, modalSubmit];
       return [];
@@ -1708,7 +1713,7 @@ try {
     const docStub = {
       body: createNode({ tag: 'body', rect: { x: 640, y: 360, w: 1280, h: 720 } }),
       documentElement: null,
-      elementFromPoint: () => modalCloseBtn,
+      elementFromPoint: (_x, y) => (Math.abs(y - 200) <= 20 ? modalRadioLabel : modalCloseBtn),
       getComputedStyle: (el) => el.__style,
       querySelectorAll: (sel) => {
         if (sel.includes('Modal')) return [bumeranModal];
@@ -1738,6 +1743,9 @@ try {
     assert.ok(!names.some((n) => n.includes('Seguir empresa')), 'No debe incluir botones de fondo fuera del modal');
     assert.ok(names.some((n) => n.includes('alta tensión')), 'Debe capturar pregunta debajo de vh (720px) dentro del modal');
     assert.ok(names.some((n) => n === 'Responder'), 'Debe capturar botón Responder debajo de vh dentro del modal');
+    const radioExtra = somOut.extras.find((e) => e.role === 'radio' && e.name === 'Si');
+    assert.equal(radioExtra?.checked, false, 'Debe exponer checked=false en radios del modal');
+    assert.ok(somOut.outlineText.includes('checked=false'), 'El outline AX debe mostrar estado checked de radios');
     assert.ok(somOut.outlineText.includes('Responder'));
   } finally {
     if (prevWinSom === undefined) delete globalThis.window;
@@ -1795,6 +1803,75 @@ try {
     assert.ok(['applied', 'stalled', 'skipped'].includes(valLoop.status));
     assert.ok(Array.isArray(historyWithValidation?.[0]?.validationHints), 'Debe enviar validationHints al historial del siguiente turno');
     assert.equal(historyWithValidation[0].validationHints[0], 'validation: Ingresa solo números');
+
+    // Regresión: scroll/radio con stateChanged/scrollChanged no estanca prematuramente; estancamiento real expone canRetry y motivo
+    let retryStepCount = 0;
+    let finishedRetryMeta = null;
+    const prevFetchStall = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('/api/agent/step')) {
+        retryStepCount += 1;
+        if (retryStepCount <= 3) {
+          return new Response(JSON.stringify({
+            reservationId: 'res_test_retry',
+            result: {
+              status: 'continue',
+              thought: 'Scroll en modal',
+              uiStatus: 'Revisando preguntas...',
+              actions: [{ op: 'scroll', direction: 'down' }]
+            }
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return new Response(JSON.stringify({
+          reservationId: 'res_test_retry',
+          result: {
+            status: 'continue',
+            thought: 'Click enviar',
+            uiStatus: 'Enviando...',
+            actions: [{ op: 'click', ref: 9 }]
+          }
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (String(url).includes('/api/apply/refund')) {
+        return new Response(JSON.stringify({ ok: true, creditsBalance: 10 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return prevFetchStall(url, init);
+    };
+    try {
+      const stallLoop = await runAgentJobLoop({
+        tabId: 3,
+        portal: 'bumeran',
+        apiBase: BASE,
+        token: userToken,
+        strictMatch: false,
+        reviewBeforeSubmit: false,
+        interactive: true,
+        observeTabFn: async () => ({
+          ok: true,
+          refs: { 9: { ref: 9, role: 'button', name: 'Responder' } },
+          outlineText: '[9] button "Responder"',
+          digest: { url: 'https://www.bumeran.com.pe/empleos/retry-test-2222222.html', fullUrl: 'https://www.bumeran.com.pe/empleos/retry-test-2222222.html', pageKind: 'job_offer', heading: 'Ing. Retry' }
+        }),
+        actOnTabFn: async (_t, acts) => {
+          if (acts[0]?.op === 'scroll') {
+            return { ok: true, receipts: [{ op: 'scroll', ok: true }], evidence: { urlChanged: false, contentChanged: false, scrollChanged: true } };
+          }
+          return { ok: true, receipts: [{ op: 'click', ref: 9, ok: true }], evidence: { urlChanged: false, contentChanged: false, validationHints: ['sin responder: Colegiatura'] } };
+        },
+        callbacks: {
+          onFinish: (title, body, tone, opts) => {
+            finishedRetryMeta = { title, body, tone, opts };
+          }
+        }
+      });
+      assert.equal(retryStepCount, 6, 'Los 3 scrolls efectivos no deben activar loop; debe fallar recién al repetir click sin avance');
+      assert.equal(stallLoop.status, 'stalled');
+      assert.equal(finishedRetryMeta?.tone, 'warn');
+      assert.equal(finishedRetryMeta?.opts?.canRetry, true);
+      assert.ok(finishedRetryMeta?.body?.includes('sin responder: Colegiatura'));
+    } finally {
+      globalThis.fetch = prevFetchStall;
+    }
     console.log('✓ Mejoras OSS (corte 80/20, modal Bumeran bajo vh y validationHints) verificadas');
   } finally {
     globalThis.fetch = prevFetchVal;

@@ -60,7 +60,7 @@ function buildDoneSummaryBody(lastJobMeta, doneSummary, answerCount) {
   return parts.join('');
 }
 
-export async function processSingleJobTab(tabId, portal, { strictMatch = false, preferences = null, signal = null } = {}) {
+export async function processSingleJobTab(tabId, portal, { strictMatch = false, preferences = null, signal = null, onRetry = null } = {}) {
   if (!checkQuotaBeforeRun()) {
     return { status: 'stopped' };
   }
@@ -81,7 +81,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
   };
   signal?.addEventListener('abort', onParentAbort, { once: true });
 
-  const progress = createAgentProgressCard();
+  const progress = createAgentProgressCard({ onRetry });
   state.activeRunController = {
     togglePause() {
       isPaused = !isPaused;
@@ -132,7 +132,7 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
           return didPause;
         },
         onProgress: (title, text) => progress.setProgress(title, text),
-        onFinish: (title, text, tone) => progress.finish(title, text, tone),
+        onFinish: (title, text, tone, opts) => progress.finish(title, text, tone, opts),
         onPreferencesUpdated: (prefs) => { state.preferences = prefs; },
         onCredits: (balance) => {
           if (state.user) state.user.creditsBalance = balance;

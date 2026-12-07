@@ -176,7 +176,10 @@ async function runAction(mode) {
     if (mode === 'batch') {
       await runBatchFromSearchList(state.activeTab.id, portalId);
     } else {
-      await processSingleJobTab(state.activeTab.id, portalId, { strictMatch: false });
+      await processSingleJobTab(state.activeTab.id, portalId, {
+        strictMatch: false,
+        onRetry: () => { if (!state.isRunning) runAction('single'); }
+      });
     }
   } catch (err) {
     preserveOnFinish = true;
@@ -185,7 +188,8 @@ async function runAction(mode) {
     appendFeedCard({
       title: SP_COPY.apply.actionFailedTitle,
       bodyHtml: `<p class="small">${escapeHtml(message)}</p>`,
-      tone: 'error'
+      tone: 'error',
+      onRetry: () => { if (!state.isRunning) runAction(mode); }
     });
   } finally {
     state.isRunning = false;

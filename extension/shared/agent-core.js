@@ -3,7 +3,7 @@ import { SP_COPY } from './copy.es.js';
 import { apiFetch } from './api.js';
 import { evaluateJobLocalFilters } from './dom-utils.js';
 
-export const MAX_AGENT_STEPS = 10;
+export const MAX_AGENT_STEPS = 14;
 const GENERIC_BUTTON_LABEL_RE = /^(postular(me)?|enviar(\s+mi\s+cv|\s+postulaci[oó]n)?|siguiente|continuar|usar\s+respuesta|aceptar|cerrar)$/i;
 
 export function abortableSleep(ms, signal) {
@@ -277,12 +277,19 @@ export async function runAgentJobLoop({
   let userConfirmedSubmit = false;
   let stallCount = 0;
   let lastActionSig = '';
+  let lastActionChanged = true;
   let repeatSigCount = 0;
+  let lastValidationHints = [];
   let interactiveRetries = 0;
   let emptyRefsWaitCount = 0;
   let clickedSubmitBtn = false;
   let applicationSubmitted = false;
   const maxInteractiveRetries = 6;
+  const resolveFailureBody = () => (
+    lastValidationHints.length
+      ? SP_COPY.apply.agentValidationBlockedBody(lastValidationHints[0])
+      : SP_COPY.apply.agentMaxStepsBody
+  );
 
   const isAborted = () => Boolean(signal?.aborted || callbacks.isAborted?.());
   const waitPaused = async () => (callbacks.waitWhilePaused ? callbacks.waitWhilePaused() : false);
@@ -518,7 +525,7 @@ export async function runAgentJobLoop({
           stallCount += 1;
           if (stallCount >= 3) {
             await refundNow('agent_no_actions_stall');
-            callbacks.onFinish?.(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
+            callbacks.onFinish?.(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn', { canRetry: true });
             return { status: 'stalled', jobMeta: lastJobMeta };
           }
           history.push({ step, note: SP_COPY.agent.noActionsReobservingNote });
@@ -595,7 +602,7 @@ export async function runAgentJobLoop({
         stallCount += 1;
         if (stallCount >= 2) {
           await refundNow('agent_no_actions_stall');
-          callbacks.onFinish?.(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
+          callbacks.onFinish?.(SP_COPY.apply.agentMaxStepsTitle, resolveFailureBody(), 'warn', { canRetry: true });
           return { status: 'stalled', jobMeta: lastJobMeta };
         }
         history.push({ step, note: SP_COPY.agent.noActionsReobservingNote });
@@ -603,12 +610,13 @@ export async function runAgentJobLoop({
       }
 
       const actionSig = JSON.stringify(actions);
+      const isScrollOnly = actions.every((a) => a.op === 'scroll');
       let dispatchActions = actions;
-      if (actionSig === lastActionSig) {
+      if (actionSig === lastActionSig && !(isScrollOnly && lastActionChanged)) {
         repeatSigCount += 1;
         if (repeatSigCount >= 2) {
           await refundNow('agent_repeated_action_loop');
-          callbacks.onFinish?.(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
+          callbacks.onFinish?.(SP_COPY.apply.agentMaxStepsTitle, resolveFailureBody(), 'warn', { canRetry: true });
           return { status: 'stalled', jobMeta: lastJobMeta };
         }
         dispatchActions = actions.map((a) => (a.op === 'click' ? { ...a, forceJsClick: true } : a));
@@ -628,7 +636,17 @@ export async function runAgentJobLoop({
       if (didClickFinalSubmitButton(dispatchActions, obs.refs, actRes?.receipts)) {
         clickedSubmitBtn = true;
       }
-      const changed = actRes?.evidence?.urlChanged || actRes?.evidence?.contentChanged || actions.some((a) => a.op === 'type' || a.op === 'select');
+      const changed = Boolean(
+        actRes?.evidence?.urlChanged
+        || actRes?.evidence?.contentChanged
+        || actRes?.evidence?.stateChanged
+        || actRes?.evidence?.scrollChanged
+        || actions.some((a) => a.op === 'type' || a.op === 'select')
+      );
+      lastActionChanged = changed;
+      if (actRes?.evidence?.validationHints?.length) {
+        lastValidationHints = actRes.evidence.validationHints;
+      }
       stallCount = changed ? 0 : stallCount + 1;
 
       history.push({
@@ -637,19 +655,24 @@ export async function runAgentJobLoop({
         receipts: (actRes?.receipts || []).map((r) => ({ op: r.op, ref: r.ref, ok: r.ok, readBack: r.readBack })),
         urlChanged: Boolean(actRes?.evidence?.urlChanged),
         contentChanged: Boolean(actRes?.evidence?.contentChanged),
+        stateChanged: Boolean(actRes?.evidence?.stateChanged),
+        scrollChanged: Boolean(actRes?.evidence?.scrollChanged),
         ...(actRes?.evidence?.validationHints?.length ? { validationHints: actRes.evidence.validationHints } : {}),
         ...(!changed ? { note: SP_COPY.agent.noDomChangeNote } : {})
       });
 
       if (stallCount >= 3) {
         await refundNow('agent_stalled_no_change');
-        callbacks.onFinish?.(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
+        const failBody = lastValidationHints.length
+          ? SP_COPY.apply.agentValidationBlockedBody(lastValidationHints[0])
+          : SP_COPY.apply.agentMaxStepsBody;
+        callbacks.onFinish?.(SP_COPY.apply.agentMaxStepsTitle, failBody, 'warn', { canRetry: true });
         return { status: 'stalled', jobMeta: lastJobMeta };
       }
     }
 
     await refundNow('agent_max_steps');
-    callbacks.onFinish?.(SP_COPY.apply.agentMaxStepsTitle, SP_COPY.apply.agentMaxStepsBody, 'warn');
+    callbacks.onFinish?.(SP_COPY.apply.agentMaxStepsTitle, resolveFailureBody(), 'warn', { canRetry: true });
     return { status: 'max_steps', jobMeta: lastJobMeta };
   } catch (err) {
     if (err?.name === 'AbortError' || isAborted()) {
@@ -658,7 +681,7 @@ export async function runAgentJobLoop({
     if (!applicationSubmitted) {
       await refundNow(err?.message || 'agent_error');
     }
-    callbacks.onFinish?.(SP_COPY.apply.actionFailedTitle, err?.message || SP_COPY.apply.readError, 'error');
+    callbacks.onFinish?.(SP_COPY.apply.actionFailedTitle, err?.message || SP_COPY.apply.readError, 'error', { canRetry: true });
     throw err;
   }
 }

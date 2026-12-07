@@ -156,19 +156,32 @@ function performScrollInMain(direction, vw, vh) {
   const deltaY = direction === 'up' ? -560 : 560;
   const cx = Math.round(vw / 2);
   const cy = Math.round(vh / 2);
-  let node = document.elementFromPoint(cx, cy);
-  while (node && node !== document.body && node !== document.documentElement) {
+  const tryScrollNode = (node) => {
+    if (!node || node === document.body || node === document.documentElement) return false;
     const st = window.getComputedStyle(node);
     const canScroll = /(auto|scroll)/.test(st.overflowY) && node.scrollHeight > node.clientHeight + 24;
-    if (canScroll) {
-      const prevTop = node.scrollTop;
-      node.scrollBy({ top: deltaY, behavior: 'smooth' });
-      if (node.scrollTop !== prevTop) return true;
-    }
+    if (!canScroll) return false;
+    const prevTop = node.scrollTop;
+    node.scrollTop = prevTop + deltaY;
+    return Math.abs(node.scrollTop - prevTop) >= 4;
+  };
+
+  let node = document.elementFromPoint(cx, cy);
+  while (node && node !== document.body && node !== document.documentElement) {
+    if (tryScrollNode(node)) return { scrolled: true };
     node = node.parentElement;
   }
-  window.scrollBy({ top: deltaY, behavior: 'smooth' });
-  return true;
+
+  for (const modal of document.querySelectorAll('dialog[open], [aria-modal="true"], [role="dialog"]')) {
+    const candidates = [modal, ...modal.querySelectorAll('div, section, form')];
+    for (const c of candidates) {
+      if (tryScrollNode(c)) return { scrolled: true };
+    }
+  }
+
+  const prevWinY = window.scrollY;
+  window.scrollBy({ top: deltaY, behavior: 'instant' });
+  return { scrolled: Math.abs(window.scrollY - prevWinY) >= 4 };
 }
 
 function dispatchKeyInMain(keyName) {
@@ -241,6 +254,17 @@ function actOnElementInMain(op, ref, payload, useCoordFallback) {
     if (el.tagName === 'A' && el.getAttribute('target') === '_blank') {
       el.removeAttribute('target');
     }
+    const resolveCheckTarget = (node) => {
+      if (node.tagName === 'INPUT' && (node.type === 'radio' || node.type === 'checkbox')) return node;
+      if (node.control && ['radio', 'checkbox'].includes(node.control.type)) return node.control;
+      const inner = node.querySelectorAll?.('input[type="radio"], input[type="checkbox"]') || [];
+      return inner.length === 1 ? inner[0] : null;
+    };
+    const checkTarget = resolveCheckTarget(el);
+    const wasChecked = checkTarget
+      ? Boolean(checkTarget.checked)
+      : (el.hasAttribute?.('aria-checked') ? el.getAttribute('aria-checked') === 'true' : null);
+
     fireMouse(el);
     el.focus?.({ preventScroll: true });
     if (typeof el.click === 'function') {
@@ -248,7 +272,30 @@ function actOnElementInMain(op, ref, payload, useCoordFallback) {
     } else {
       el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: cx, clientY: cy, composed: true }));
     }
-    return { acted: true, ok: true, readBack: readBack() };
+
+    if (checkTarget && !checkTarget.disabled && checkTarget.checked === wasChecked) {
+      fireMouse(checkTarget);
+      checkTarget.click?.();
+      if (checkTarget.checked === wasChecked) {
+        const nextChecked = checkTarget.type === 'radio' ? true : !wasChecked;
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'checked')?.set;
+        if (setter) setter.call(checkTarget, nextChecked);
+        else checkTarget.checked = nextChecked;
+        checkTarget.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        checkTarget.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+      }
+    }
+
+    const nowChecked = checkTarget
+      ? Boolean(checkTarget.checked)
+      : (el.hasAttribute?.('aria-checked') ? el.getAttribute('aria-checked') === 'true' : null);
+    const stateChanged = wasChecked !== null && nowChecked !== wasChecked;
+    return {
+      acted: true,
+      ok: true,
+      stateChanged,
+      readBack: wasChecked !== null ? `checked=${nowChecked}` : readBack()
+    };
   }
 
   if (op === 'type') {
@@ -365,7 +412,7 @@ async function dispatchElementAction(tabId, op, target, payload) {
     const picked = popupResults.some((r) => r?.result === true);
     return { ok: picked, readBack: matched.readBack };
   }
-  return { ok: Boolean(matched.ok), readBack: matched.readBack || '' };
+  return { ok: Boolean(matched.ok), stateChanged: Boolean(matched.stateChanged), readBack: matched.readBack || '' };
 }
 
 function collectValidationFactsInMain() {
@@ -394,9 +441,33 @@ function collectValidationFactsInMain() {
     if (entry && !invalid.includes(entry)) invalid.push(entry);
     if (invalid.length >= 3) break;
   }
-  const modalOpen = [...document.querySelectorAll('dialog[open], [aria-modal="true"], [role="dialog"]')]
-    .some((el) => isShown(el) && el.getBoundingClientRect().height >= 160);
-  return { href: window.location.href, modalOpen, alerts, invalid };
+  const activeModalEl = [...document.querySelectorAll('dialog[open], [aria-modal="true"], [role="dialog"]')]
+    .find((el) => isShown(el) && el.getBoundingClientRect().height >= 160) || null;
+  const modalOpen = Boolean(activeModalEl);
+  const checkedSig = [...document.querySelectorAll('input[type="radio"], input[type="checkbox"], [role="radio"], [role="checkbox"]')]
+    .slice(0, 60)
+    .map((c) => {
+      if (c.tagName === 'INPUT') return c.checked ? '1' : '0';
+      return c.getAttribute('aria-checked') === 'true' ? '1' : '0';
+    })
+    .join('');
+  const missingInModal = [];
+  if (activeModalEl) {
+    const seenGroups = new Set();
+    for (const r of activeModalEl.querySelectorAll('input[type="radio"][name]')) {
+      const gName = r.getAttribute('name');
+      if (!gName || seenGroups.has(gName)) continue;
+      seenGroups.add(gName);
+      const group = [...activeModalEl.querySelectorAll(`input[type="radio"][name="${CSS.escape(gName)}"]`)];
+      if (!group.some((item) => item.checked)) {
+        const container = r.closest('fieldset, [role="radiogroup"], div');
+        const label = clean(container?.querySelector('legend, label, p, h4, strong')?.textContent || gName).slice(0, 55);
+        if (label && !missingInModal.includes(label)) missingInModal.push(label);
+      }
+      if (missingInModal.length >= 2) break;
+    }
+  }
+  return { href: window.location.href, modalOpen, alerts, invalid, checkedSig, missingInModal };
 }
 
 function isRefAliveInMain(ref) {
@@ -435,6 +506,7 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
   const vh = beforeSnap?.innerHeight || 720;
 
   const receipts = [];
+  let scrollMoved = false;
   let spawnedTab = null;
   const onCreatedTab = (newTab) => {
     if (newTab?.openerTabId === tabId && !spawnedTab) {
@@ -450,7 +522,8 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
       const op = String(act?.op || '').toLowerCase();
 
       if (op === 'scroll') {
-        await runInTopMainFrame(tabId, performScrollInMain, [act.direction || 'down', vw, vh]);
+        const scrollRes = await runInTopMainFrame(tabId, performScrollInMain, [act.direction || 'down', vw, vh]);
+        if (scrollRes?.scrolled) scrollMoved = true;
         await sleep(220);
         receipts.push({ op, ok: true, note: act.direction || 'down' });
         continue;
@@ -492,7 +565,7 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
         await sleep(280 + Math.floor(Math.random() * 420));
         const res = await dispatchElementAction(tabId, 'click', target, {});
         await sleep(260 + Math.floor(Math.random() * 220));
-        receipts.push({ op, ref: act.ref, ok: res.ok });
+        receipts.push({ op, ref: act.ref, ok: res.ok, stateChanged: Boolean(res.stateChanged), readBack: res.readBack });
       }
 
       if (idx < actionList.length - 1 && (op === 'click' || op === 'select')) {
@@ -545,21 +618,32 @@ export async function executeAgentActions(tabId, actions = [], refs = {}, sendTo
   }
 
   const afterFacts = await runInTopMainFrame(tabId, collectValidationFactsInMain, []);
+  const urlChanged = afterDigest.fullUrl !== beforeDigest.fullUrl;
+  const contentChanged = afterDigest.textHash !== beforeDigest.textHash;
+  const stateChanged = Boolean(
+    receipts.some((r) => r.stateChanged)
+    || (beforeFacts?.checkedSig && afterFacts?.checkedSig && beforeFacts.checkedSig !== afterFacts.checkedSig)
+  );
   const newAlerts = (afterFacts?.alerts || [])
     .filter((a) => !(beforeFacts?.alerts || []).includes(a))
     .map((a) => `alert: ${a}`);
   const newInvalid = (afterFacts?.invalid || [])
     .filter((v) => !(beforeFacts?.invalid || []).includes(v))
     .map((v) => `validation: ${v}`);
-  const validationHints = [...newAlerts, ...newInvalid].slice(0, 3);
+  const noVisibleProgressOnClick = !urlChanged && !contentChanged && !stateChanged && (actions || []).some((a) => a.op === 'click');
+  const missingHints = noVisibleProgressOnClick
+    ? (afterFacts?.missingInModal || []).map((m) => `sin responder: ${m}`)
+    : [];
+  const validationHints = [...newAlerts, ...newInvalid, ...missingHints].slice(0, 3);
 
-  const afterDigest = afterSnap?.digest || {};
   return {
     ok: receipts.some((r) => r.ok),
     receipts,
     evidence: {
-      urlChanged: afterDigest.fullUrl !== beforeDigest.fullUrl,
-      contentChanged: afterDigest.textHash !== beforeDigest.textHash,
+      urlChanged,
+      contentChanged,
+      stateChanged,
+      scrollChanged: Boolean(scrollMoved),
       beforeUrl: beforeDigest.url || '',
       afterUrl: afterDigest.url || '',
       ...(validationHints.length ? { validationHints } : {})

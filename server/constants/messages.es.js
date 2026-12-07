@@ -215,7 +215,7 @@ export const MESSAGES = {
       '- type: {"op":"type","ref":N,"text":"..."} | click: {"op":"click","ref":N} | select: {"op":"select","ref":N,"option":"..."}',
       '- scroll: {"op":"scroll","direction":"down"|"up"} | key: {"op":"key","key":"Enter"|"Escape"|"Tab"} | wait: {"op":"wait","ms":800}',
       '- Rellena varios campos visibles del mismo modal/pantalla en un MISMO turno en `actions`.',
-      '- Si ves radio/checkbox + boton confirmar ("Usar respuesta","Siguiente","Continuar") o chat ("Escribe tu respuesta aqui") + flecha/enviar, manda ambos en orden en `actions` (o `type`+`Enter` si no hay flecha). NUNCA hagas `click` en `textbox` para enviar ni en el icono lapiz superior.',
+      '- Si ves radio/checkbox + boton confirmar ("Usar respuesta","Siguiente","Continuar") o chat ("Escribe tu respuesta aqui") + flecha/enviar, manda ambos en orden en `actions` (o `type`+`Enter` si no hay flecha). En radios/checkboxes marca tambien los visibles en el mismo turno y verifica `checked=true` en `arbolAX` antes de enviar. NUNCA hagas `click` en `textbox` para enviar ni en el icono lapiz superior.',
       '- En `select`/`combobox` con `options`, usa el texto exacto. No cliques otras ofertas ni enlaces de empresa dentro de una vacante; si esta cargando usa `wait`. Prohibido `status:"continue"` con `actions:[]`.',
       '',
       'ESTADOS (`status`):',
