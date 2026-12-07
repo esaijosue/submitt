@@ -1,7 +1,9 @@
 import { ALLOWED_LLM_PROVIDERS, ALLOWED_USER_STATUSES, MESSAGES } from '../constants/messages.es.js';
 import { httpError } from '../http/errors.js';
 import { readJsonBody, sendJson } from '../http/response.js';
-import { getAuthUser, sanitizeUser } from '../auth/jwt.js';
+import { getAuthUser, sanitizeUser, signPasswordResetToken } from '../auth/jwt.js';
+import { deleteUserCvPdf } from '../storage/cv-storage.js';
+import { resolveEmailPublicOrigin } from '../marketing/origin.js';
 import { sendTransactionalEmail } from '../marketing/engine.js';
 
 const REVIEW_ERRORS = {
@@ -66,7 +68,7 @@ export function invalidateAdminOverviewCache(repo) {
   overviewCacheByRepo.delete(repo);
 }
 
-export async function handleAdminRoutes({ req, res, pathname, repo, config }) {
+export async function handleAdminRoutes({ req, res, pathname, repo, config, realtime }) {
   if (!pathname.startsWith('/api/admin/')) return false;
 
   const admin = await getAuthUser(req, repo, config.jwtSecret);
@@ -114,7 +116,79 @@ export async function handleAdminRoutes({ req, res, pathname, repo, config }) {
     if (!updated) throw httpError.notFound(MESSAGES.admin.userNotFound);
 
     invalidateAdminOverviewCache(repo);
+    realtime?.emitSync?.(userId, 'profile');
     sendJson(req, res, 200, { user: sanitizeUser(updated) }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && /^\/api\/admin\/users\/[^/]+\/plan$/.test(pathname)) {
+    const userId = decodeURIComponent(pathname.split('/')[4] || '');
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const planId = String(body.planId || '').trim().slice(0, 40);
+    if (!planId) throw httpError.badRequest(MESSAGES.billing.invalidPlan);
+
+    const updated = await repo.assignUserPlan(userId, planId);
+    if (updated?.error === 'invalid_plan') throw httpError.badRequest(MESSAGES.billing.invalidPlan);
+    if (!updated) throw httpError.notFound(MESSAGES.admin.userNotFound);
+
+    invalidateAdminOverviewCache(repo);
+    realtime?.emitSync?.(userId, 'profile');
+    sendJson(req, res, 200, { user: sanitizeUser(updated) }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && /^\/api\/admin\/users\/[^/]+\/password-reset$/.test(pathname)) {
+    const userId = decodeURIComponent(pathname.split('/')[4] || '');
+    const user = await repo.findUserById(userId);
+    if (!user) throw httpError.notFound(MESSAGES.admin.userNotFound);
+
+    const resetToken = signPasswordResetToken(user, config.jwtSecret);
+    const publicBase = resolveEmailPublicOrigin(config);
+    const resetUrl = `${publicBase}/login?reset_token=${encodeURIComponent(resetToken)}`;
+    const txRes = await sendTransactionalEmail({
+      repo,
+      config,
+      kind: 'password_reset',
+      user,
+      resetUrl
+    });
+
+    if (txRes.error) {
+      throw httpError.badGateway(txRes.error);
+    }
+
+    invalidateAdminOverviewCache(repo);
+    sendJson(
+      req,
+      res,
+      200,
+      {
+        ok: true,
+        email: user.email,
+        sent: Boolean(txRes.sent),
+        skipped: txRes.skipped || null,
+        resetUrl: txRes.sent ? null : resetUrl
+      },
+      config
+    );
+    return true;
+  }
+
+  if (req.method === 'DELETE' && /^\/api\/admin\/users\/[^/]+$/.test(pathname)) {
+    const userId = decodeURIComponent(pathname.split('/')[4] || '');
+    if (!userId || userId === admin.id) {
+      throw httpError.badRequest(MESSAGES.admin.cannotDeleteAdmin);
+    }
+    const target = await repo.findUserById(userId);
+    if (!target) throw httpError.notFound(MESSAGES.admin.userNotFound);
+    if (target.role === 'admin') {
+      throw httpError.badRequest(MESSAGES.admin.cannotDeleteAdmin);
+    }
+
+    await repo.deleteUser(userId);
+    await deleteUserCvPdf(config.dataDir, userId).catch(() => {});
+    invalidateAdminOverviewCache(repo);
+    sendJson(req, res, 200, { ok: true, deletedUserId: userId }, config);
     return true;
   }
 

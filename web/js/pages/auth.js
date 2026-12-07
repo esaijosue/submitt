@@ -30,9 +30,35 @@ export function initAuthPage() {
   const authHeading = document.getElementById('authHeading');
   const submitBtn = document.getElementById('authSubmitBtn');
   const msgEl = document.getElementById('authMsg');
+  const forgotToggleBtn = document.getElementById('forgotToggleBtn');
+  const forgotForm = document.getElementById('forgotForm');
+  const forgotBackBtn = document.getElementById('forgotBackBtn');
+  const forgotSubmitBtn = document.getElementById('forgotSubmitBtn');
+  const resetForm = document.getElementById('resetForm');
+  const resetBackBtn = document.getElementById('resetBackBtn');
+  const resetSubmitBtn = document.getElementById('resetSubmitBtn');
+  const segmentedEl = loginForm.previousElementSibling;
+  const dividerEl = segmentedEl?.previousElementSibling;
+
+  const showAuthView = (view) => {
+    const isStandard = view === 'login' || view === 'register';
+    loginForm.classList.toggle('hidden', !isStandard);
+    forgotForm?.classList.toggle('hidden', view !== 'forgot');
+    resetForm?.classList.toggle('hidden', view !== 'reset');
+    googleBtn?.classList.toggle('hidden', !isStandard);
+    dividerEl?.classList.toggle('hidden', !isStandard);
+    segmentedEl?.classList.toggle('hidden', !isStandard);
+    if (forgotToggleBtn) forgotToggleBtn.classList.toggle('hidden', view !== 'login');
+    if (view === 'forgot') {
+      authHeading.textContent = WEB_COPY.auth.forgotHeading;
+    } else if (view === 'reset') {
+      authHeading.textContent = WEB_COPY.auth.resetHeading;
+    }
+  };
 
   const setAuthMode = (mode) => {
     authMode = mode;
+    showAuthView(mode);
     tabLogin.classList.toggle('active', mode === 'login');
     tabLogin.setAttribute('aria-selected', mode === 'login' ? 'true' : 'false');
     tabRegister.classList.toggle('active', mode === 'register');
@@ -42,10 +68,71 @@ export function initAuthPage() {
 
   tabLogin.addEventListener('click', () => setAuthMode('login'));
   tabRegister.addEventListener('click', () => setAuthMode('register'));
+  forgotToggleBtn?.addEventListener('click', () => {
+    setNotice(msgEl, '');
+    const emailInput = document.getElementById('email');
+    const forgotEmailInput = document.getElementById('forgotEmail');
+    if (forgotEmailInput && emailInput?.value) forgotEmailInput.value = emailInput.value;
+    showAuthView('forgot');
+  });
+  forgotBackBtn?.addEventListener('click', () => {
+    setNotice(msgEl, '');
+    setAuthMode('login');
+  });
+  resetBackBtn?.addEventListener('click', () => {
+    setNotice(msgEl, '');
+    setAuthMode('login');
+  });
 
-  if (params.get('mode') === 'register') {
+  const resetTokenParam = params.get('reset_token') || '';
+  if (resetTokenParam && resetForm) {
+    showAuthView('reset');
+  } else if (params.get('mode') === 'register') {
     setAuthMode('register');
   }
+
+  forgotForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = document.getElementById('forgotEmail').value.trim();
+    withButtonBusy(forgotSubmitBtn, async () => {
+      setNotice(msgEl, '');
+      try {
+        await apiFetch(ENDPOINTS.forgotPassword, {
+          method: 'POST',
+          body: JSON.stringify({ email })
+        });
+        setNotice(msgEl, WEB_COPY.auth.forgotSentNotice, 'ok');
+      } catch (err) {
+        setNotice(msgEl, err.message || WEB_COPY.common.unexpectedError, 'err');
+      }
+    });
+  });
+
+  resetForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const password = document.getElementById('resetPassword').value;
+    const confirmPassword = document.getElementById('resetPasswordConfirm').value;
+    if (password !== confirmPassword) {
+      setNotice(msgEl, WEB_COPY.auth.passwordMismatch, 'err');
+      return;
+    }
+    withButtonBusy(resetSubmitBtn, async () => {
+      setNotice(msgEl, '');
+      try {
+        await apiFetch(ENDPOINTS.resetPassword, {
+          method: 'POST',
+          body: JSON.stringify({ token: resetTokenParam, password })
+        });
+        params.delete('reset_token');
+        const cleanQuery = params.toString();
+        history.replaceState(null, '', `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}`);
+        setAuthMode('login');
+        setNotice(msgEl, WEB_COPY.auth.resetSuccessNotice, 'ok');
+      } catch (err) {
+        setNotice(msgEl, err.message || WEB_COPY.common.unexpectedError, 'err');
+      }
+    });
+  });
 
   const authErrorCode = params.get('auth_error');
   if (authErrorCode && GOOGLE_ERROR_COPY[authErrorCode]) {

@@ -1518,6 +1518,55 @@ tr:last-child td {
   color: var(--err);
 }
 
+.btn-danger {
+  background: var(--err-soft);
+  color: var(--err);
+  border-color: transparent;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--err);
+  color: #FFFFFF;
+}
+
+.admin-table-toolbar {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-search-input {
+  width: auto;
+  min-width: 240px;
+  max-width: 340px;
+}
+
+.admin-plan-select {
+  width: auto;
+  min-width: 145px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+}
+
+.modal-actions-end {
+  justify-content: flex-end;
+}
+
+.auth-aux-link {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+  align-self: flex-end;
+}
+
+.auth-aux-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
 @media (max-width: 960px) {
   .mkt-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));

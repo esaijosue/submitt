@@ -672,7 +672,8 @@ export async function sendTransactionalEmail({
   config,
   kind,
   user,
-  amountLabel = ''
+  amountLabel = '',
+  resetUrl = ''
 }) {
   try {
     if (!user?.email || !isEmailConfigured(config)) return { sent: false, skipped: 'not_configured' };
@@ -684,7 +685,9 @@ export async function sendTransactionalEmail({
       return { sent: false, skipped: 'disabled' };
     }
 
-    const templateKey = kind === 'payment_approved' ? 'tx_payment_approved' : 'tx_welcome';
+    const templateKey = kind === 'payment_approved'
+      ? 'tx_payment_approved'
+      : (kind === 'password_reset' ? 'tx_password_reset' : 'tx_welcome');
     const publicBaseUrl = resolveEmailPublicOrigin(config);
     const rendered = renderLifecycleTemplate(templateKey, {
       fullName: user.fullName,
@@ -694,6 +697,7 @@ export async function sendTransactionalEmail({
       dailyLimit: user.dailyLimit,
       creditsExpiresAt: user.creditsExpiresAt,
       amountLabel,
+      resetUrl,
       baseUrl: publicBaseUrl,
       config
     });

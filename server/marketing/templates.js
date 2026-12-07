@@ -458,6 +458,20 @@ const TEMPLATES = {
     highlightBox: 'Tip: recuerda configurar tu pretensión salarial y palabras excluidas en Perfil y CV antes de lanzar un lote.',
     ctaLabel: 'Ir a Mi Cuenta',
     ctaPath: '/cuenta'
+  }),
+
+  tx_password_reset: ({ safeName, resetUrl }) => ({
+    subject: 'Restablece tu contraseña en Submitt',
+    preheader: 'Usa este enlace de un solo uso (válido por 24 horas) para definir una nueva contraseña.',
+    headline: 'Restablecer contraseña',
+    paragraphs: [
+      `Hola ${safeName}, recibimos una solicitud para restablecer la contraseña de tu cuenta en Submitt.`,
+      'Pulsa el botón de abajo para elegir una nueva contraseña. Este enlace es de un solo uso y caduca en 24 horas.'
+    ],
+    highlightBox: 'Si no solicitaste este cambio, ignora este correo; tu contraseña actual seguirá intacta.',
+    ctaLabel: 'Restablecer contraseña',
+    ctaPath: resetUrl || '/login',
+    psNote: '¿Necesitas ayuda? Escríbenos a soporte@submittcv.com.'
   })
 };
 

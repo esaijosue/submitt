@@ -18,7 +18,9 @@ export const MESSAGES = {
     wrongCredentials: 'Correo o contraseña incorrectos.',
     accountSuspended: 'Cuenta suspendida.',
     unauthenticated: 'No autenticado.',
-    adminRequired: 'Requiere permisos de administrador.'
+    adminRequired: 'Requiere permisos de administrador.',
+    invalidResetToken: 'El enlace de restablecimiento es inválido o ya expiró.',
+    passwordUpdated: 'Contraseña actualizada correctamente.'
   },
   profile: {
     pdfOnlyMissing: 'Solo se permiten archivos en formato PDF (.pdf).',
@@ -92,6 +94,8 @@ export const MESSAGES = {
     userNotFound: 'Usuario no encontrado.',
     invalidDelta: 'Delta de créditos inválido (rango -100000 a 100000).',
     invalidUserStatus: 'Estado de usuario inválido.',
+    cannotDeleteAdmin: 'No puedes eliminar tu propia cuenta ni a otro administrador.',
+    resetEmailNotConfigured: 'Configura SMTP o RESEND_API_KEY en el servidor para enviar el correo.',
     invalidProvider: 'Proveedor LLM no soportado.',
     invalidBaseUrl: 'Base URL no válida.',
     invalidSelectorsPayload: 'Los selectores deben enviarse como un objeto JSON válido.',

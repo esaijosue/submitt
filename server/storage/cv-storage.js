@@ -52,3 +52,14 @@ export async function hasUserCvPdf(dataDir, userId, legacyBase64 = '') {
     return false;
   }
 }
+
+export async function deleteUserCvPdf(dataDir, userId) {
+  try {
+    const { fullPath } = resolveSafePdfPath(dataDir, userId);
+    await fsp.unlink(fullPath);
+    return true;
+  } catch (err) {
+    if (err?.code === 'ENOENT') return false;
+    throw err;
+  }
+}

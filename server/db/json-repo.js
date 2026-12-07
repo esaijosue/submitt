@@ -266,6 +266,43 @@ export async function createLocalJsonRepo(config) {
       await persist();
       return u;
     },
+    async assignUserPlan(userId, planId) {
+      const s = await load();
+      const plan = s.plans.find((p) => p.id === planId);
+      if (!plan) return { error: 'invalid_plan' };
+      const u = s.users.find((x) => x.id === userId);
+      if (!u) return null;
+      u.planId = plan.id;
+      u.creditsBalance = Number(plan.credits || 0);
+      u.dailyLimit = Number(plan.dailyLimit || 10);
+      if (u.role !== 'admin') {
+        u.creditsExpiresAt = computeCycleExpiryIso();
+      }
+      await persist();
+      return { ...u };
+    },
+    async updateUserPassword(userId, passwordHash) {
+      const s = await load();
+      const u = s.users.find((x) => x.id === userId);
+      if (!u) return null;
+      u.passwordHash = passwordHash;
+      await persist();
+      return { ...u };
+    },
+    async deleteUser(userId) {
+      const s = await load();
+      const idx = s.users.findIndex((x) => x.id === userId);
+      if (idx < 0) return false;
+      s.users.splice(idx, 1);
+      delete s.profiles[userId];
+      s.applications = s.applications.filter((a) => a.userId !== userId);
+      s.payments = s.payments.filter((p) => p.userId !== userId);
+      if (Array.isArray(s.creditReservations)) {
+        s.creditReservations = s.creditReservations.filter((r) => r.userId !== userId);
+      }
+      await persist();
+      return true;
+    },
     async getProfile(userId) {
       return (await load()).profiles[userId] || null;
     },
@@ -515,6 +552,7 @@ export async function createLocalJsonRepo(config) {
       return {
         metrics: computeMetricsSummary(usageStats, revenuePen, s.users.length, s.settings.usdToPen),
         settings: s.settings,
+        plans: s.plans,
         users: s.users,
         payments: s.payments,
         portalConfigs: s.portalConfigs,

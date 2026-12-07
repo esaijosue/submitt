@@ -18,10 +18,15 @@ export const WEB_COPY = {
   auth: {
     loginHeading: 'Entra a tu cuenta',
     registerHeading: 'Crea tu cuenta',
+    forgotHeading: 'Recuperar contraseña',
+    resetHeading: 'Define tu nueva contraseña',
     extConnectedNotice: 'Sesión iniciada. Ya puedes volver al panel lateral de Submitt.',
     googleNotConfigured: 'Falta configurar GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en el servidor.',
     googleFailed: 'No se pudo completar el acceso con Google.',
-    googleSuspended: 'Cuenta suspendida.'
+    googleSuspended: 'Cuenta suspendida.',
+    forgotSentNotice: 'Si tu correo está registrado, recibirás un enlace para restablecer tu contraseña.',
+    passwordMismatch: 'Las contraseñas no coinciden.',
+    resetSuccessNotice: 'Contraseña actualizada. Ya puedes iniciar sesión con tu nueva clave.'
   },
   cv: {
     viewPdf: 'Ver CV',
@@ -87,6 +92,26 @@ export const WEB_COPY = {
     approve: 'Aprobar',
     reject: 'Rechazar',
     portalUpdated: (portal) => `${portal} actualizado.`,
+    users: {
+      countLabel: (shown, total) => (shown === total ? `${total} usuarios` : `${shown} de ${total}`),
+      emptyMatch: 'Ningún usuario coincide con el filtro.',
+      planOption: (name, credits) => `${name} (${credits} cr.)`,
+      assignBtn: 'Asignar',
+      planAssigned: (email, planName, credits) => `Plan ${planName} (${credits} créditos) asignado a ${email}.`,
+      resetBtn: 'Restablecer clave',
+      resetConfirmTitle: 'Enviar restablecimiento de contraseña',
+      resetConfirmBody: (email) => `Se generará un enlace único válido por 24 horas y se enviará al correo de ${email}.`,
+      resetConfirmBtn: 'Enviar enlace',
+      resetEmailSent: (email) => `Enlace de restablecimiento enviado por correo a ${email}.`,
+      resetLinkFallback: (email, url) => `Correo no enviado (SMTP sin configurar). Comparte este enlace con ${email}: ${url}`,
+      deleteBtn: 'Eliminar',
+      deleteConfirmTitle: 'Eliminar usuario permanentemente',
+      deleteConfirmBody: (email) => `Se eliminará la cuenta de ${email}, su CV en PDF, postulaciones e historial de pagos. Esta acción no se puede deshacer.`,
+      deleteConfirmBtn: 'Eliminar usuario',
+      userDeleted: (email) => `Usuario ${email} eliminado correctamente.`,
+      expiresPrefix: (dateStr) => `Vence ${dateStr}`,
+      adminProtected: 'Admin'
+    },
     marketing: {
       transportLabels: {
         resend: 'Resend API activo',

@@ -32,6 +32,30 @@ export function timingSafeEqualHex(aHex, bHex) {
   return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+function passwordFingerprint(passwordHash) {
+  return crypto.createHash('sha256').update(String(passwordHash || '')).digest('hex').slice(0, 16);
+}
+
+export function signPasswordResetToken(user, jwtSecret, ttlMs = 24 * 60 * 60 * 1000) {
+  return signToken(
+    {
+      resetUserId: user.id,
+      purpose: 'password_reset',
+      pwdSig: passwordFingerprint(user.passwordHash)
+    },
+    jwtSecret,
+    ttlMs
+  );
+}
+
+export function verifyPasswordResetToken(token, user, jwtSecret) {
+  const payload = verifyToken(token, jwtSecret);
+  if (!payload || payload.purpose !== 'password_reset' || !user || payload.resetUserId !== user.id) {
+    return false;
+  }
+  return timingSafeEqualHex(payload.pwdSig, passwordFingerprint(user.passwordHash));
+}
+
 export function sanitizeUser(user) {
   return {
     id: user.id,

@@ -5,7 +5,17 @@ import { readJsonBody, sendJson } from '../http/response.js';
 import { getClientIp } from '../http/rate-limit.js';
 import { newId, makePasswordHash, verifyPassword } from '../auth/password.js';
 import { canonicalizeEmail, isDisposableEmail } from '../auth/email-guard.js';
-import { signToken, sanitizeUser, getAuthUser, timingSafeEqualHex } from '../auth/jwt.js';
+import {
+  signToken,
+  verifyToken,
+  sanitizeUser,
+  getAuthUser,
+  timingSafeEqualHex,
+  signPasswordResetToken,
+  verifyPasswordResetToken
+} from '../auth/jwt.js';
+import { isEmailConfigured } from '../email/mailer.js';
+import { resolveEmailPublicOrigin } from '../marketing/origin.js';
 import {
   buildGoogleAuthUrl,
   exchangeGoogleCode,
@@ -205,6 +215,45 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
 
     const token = signToken({ userId: user.id, role: user.role }, config.jwtSecret, config.tokenTtlMs);
     sendJson(req, res, 200, { token, user: sanitizeUser(user) }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/forgot-password') {
+    authLimiter.consume(`auth:forgot:${getClientIp(req, config)}`);
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw httpError.badRequest(MESSAGES.marketing.invalidEmail);
+    }
+    const user = await repo.findUserByEmail(email);
+    if (user && user.status === 'active' && isEmailConfigured(config)) {
+      const resetToken = signPasswordResetToken(user, config.jwtSecret);
+      const resetUrl = `${resolveEmailPublicOrigin(config)}/login?reset_token=${encodeURIComponent(resetToken)}`;
+      void sendTransactionalEmail({ repo, config, kind: 'password_reset', user, resetUrl });
+    }
+    sendJson(req, res, 200, { ok: true }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/reset-password') {
+    authLimiter.consume(`auth:reset:${getClientIp(req, config)}`);
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const token = String(body.token || '').trim();
+    const password = String(body.password || '');
+    if (password.length < 6 || password.length > 256) {
+      throw httpError.badRequest(MESSAGES.auth.invalidCredentialsInput);
+    }
+    const decoded = verifyToken(token, config.jwtSecret);
+    if (!decoded?.resetUserId || decoded.purpose !== 'password_reset') {
+      throw httpError.badRequest(MESSAGES.auth.invalidResetToken);
+    }
+    const user = await repo.findUserById(decoded.resetUserId);
+    if (!user || !verifyPasswordResetToken(token, user, config.jwtSecret)) {
+      throw httpError.badRequest(MESSAGES.auth.invalidResetToken);
+    }
+    const nextHash = await makePasswordHash(password);
+    await repo.updateUserPassword(user.id, nextHash);
+    sendJson(req, res, 200, { ok: true }, config);
     return true;
   }
 

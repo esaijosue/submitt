@@ -99,6 +99,13 @@
       <p id="adminActionMsg" class="notice hidden mb-md"></p>
 
       <div class="panel panel-table">
+        <div class="row between wrap admin-table-toolbar">
+          <div class="row gap-sm">
+            <h2 class="panel-title">Usuarios</h2>
+            <span id="adminUsersCount" class="pill">0</span>
+          </div>
+          <input type="text" id="adminUsersSearch" class="admin-search-input" placeholder="Buscar por correo, nombre o plan..." />
+        </div>
         <table>
           <thead>
             <tr>
@@ -106,7 +113,7 @@
               <th>Plan</th>
               <th>Saldo</th>
               <th>Estado</th>
-              <th>Créditos</th>
+              <th>Acciones</th>
             </tr>
           </thead>
           <tbody id="adminUsersBody"></tbody>
@@ -486,6 +493,20 @@
         </div>
       </div>
     </section>
+
+    <div id="adminConfirmModal" class="mkt-modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="mkt-modal-card stack">
+        <div class="row between">
+          <h2 id="adminConfirmTitle" class="panel-title">Confirmar acción</h2>
+          <button type="button" id="adminConfirmCancelX" class="btn btn-ghost btn-sm">✕</button>
+        </div>
+        <p id="adminConfirmText" class="small muted m-0"></p>
+        <div class="row modal-actions-end">
+          <button type="button" id="adminConfirmCancelBtn" class="btn btn-ghost btn-sm">Cancelar</button>
+          <button type="button" id="adminConfirmOkBtn" class="btn btn-primary btn-sm">Confirmar</button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <script type="module" src="app.js"></script>

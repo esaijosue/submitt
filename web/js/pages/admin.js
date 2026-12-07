@@ -13,19 +13,64 @@ function renderStatsHtml(metrics) {
   `;
 }
 
-function renderUsersRowsHtml(users) {
+function renderPlanOptionsHtml(plans, currentPlanId) {
+  const copy = WEB_COPY.admin.users;
+  const source = Array.isArray(plans) && plans.length
+    ? plans
+    : [{ id: currentPlanId || 'free', name: currentPlanId || 'free', credits: 0 }];
+  return source
+    .map((pl) => {
+      const selected = pl.id === currentPlanId ? 'selected' : '';
+      return `<option value="${escapeHtml(pl.id)}" ${selected}>${escapeHtml(copy.planOption(pl.name, pl.credits))}</option>`;
+    })
+    .join('');
+}
+
+function renderUsersRowsHtml(users, plans) {
+  const copy = WEB_COPY.admin.users;
+  if (!users.length) {
+    return `<tr><td colspan="5" class="muted small">${escapeHtml(copy.emptyMatch)}</td></tr>`;
+  }
   return users
     .map((u) => {
-      const buttons = ADMIN_CREDIT_DELTAS
-        .map((cfg) => `<button class="btn ${cfg.variant} btn-sm grant-btn" data-id="${escapeHtml(u.id)}" data-delta="${cfg.delta}">${cfg.label}</button>`)
+      const creditButtons = ADMIN_CREDIT_DELTAS
+        .map((cfg) => `<button type="button" class="btn ${cfg.variant} btn-sm grant-btn" data-id="${escapeHtml(u.id)}" data-delta="${cfg.delta}">${cfg.label}</button>`)
         .join('');
+      const planOptions = renderPlanOptionsHtml(plans, u.planId);
+      const expiryHtml = u.creditsExpiresAt
+        ? ` · ${escapeHtml(copy.expiresPrefix(formatDatePe(u.creditsExpiresAt)))}`
+        : '';
+      const nameHtml = u.fullName && u.fullName !== u.email ? ` · ${escapeHtml(u.fullName)}` : '';
+      const deleteBtnHtml = u.role !== 'admin'
+        ? `<button type="button" class="btn btn-danger btn-sm delete-user-btn" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}">${escapeHtml(copy.deleteBtn)}</button>`
+        : '';
+
       return `
         <tr>
-          <td><strong>${escapeHtml(u.email)}</strong><div class="small muted">${escapeHtml(u.role)}</div></td>
-          <td><span class="pill">${escapeHtml(u.planId)}</span></td>
-          <td><strong>${u.creditsBalance}</strong></td>
+          <td>
+            <strong>${escapeHtml(u.email)}</strong>
+            <div class="small muted">${escapeHtml(u.role)}${nameHtml}${expiryHtml}</div>
+          </td>
+          <td>
+            <div class="row gap-sm">
+              <select class="admin-plan-select" data-id="${escapeHtml(u.id)}" aria-label="${escapeHtml(u.email)}">
+                ${planOptions}
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm assign-plan-btn" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}">${escapeHtml(copy.assignBtn)}</button>
+            </div>
+          </td>
+          <td>
+            <strong>${u.creditsBalance}</strong>
+            <div class="small muted">${u.dailyLimit}/día</div>
+          </td>
           <td><span class="pill ${u.status === 'active' ? 'pill-ok' : 'pill-warn'}">${escapeHtml(u.status)}</span></td>
-          <td class="row">${buttons}</td>
+          <td>
+            <div class="row wrap gap-sm">
+              ${creditButtons}
+              <button type="button" class="btn btn-secondary btn-sm reset-pass-btn" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}">${escapeHtml(copy.resetBtn)}</button>
+              ${deleteBtnHtml}
+            </div>
+          </td>
         </tr>
       `;
     })
@@ -77,25 +122,168 @@ export function initAdminPage() {
   }
 
   const usersBody = document.getElementById('adminUsersBody');
+  const usersSearchEl = document.getElementById('adminUsersSearch');
+  const usersCountEl = document.getElementById('adminUsersCount');
   const payEl = document.getElementById('adminPaymentsList');
   const telemetryEl = document.getElementById('adminTelemetryList');
   const adminActionMsg = document.getElementById('adminActionMsg');
+  const confirmModal = document.getElementById('adminConfirmModal');
+  const confirmTitle = document.getElementById('adminConfirmTitle');
+  const confirmText = document.getElementById('adminConfirmText');
+  const confirmOkBtn = document.getElementById('adminConfirmOkBtn');
+  const confirmCancelBtn = document.getElementById('adminConfirmCancelBtn');
+  const confirmCancelX = document.getElementById('adminConfirmCancelX');
 
-  usersBody.addEventListener('click', (e) => {
-    const btn = e.target.closest('.grant-btn');
-    if (!btn) return;
-    withButtonBusy(btn, async () => {
-      setNotice(adminActionMsg, '');
+  let cachedUsers = [];
+  let cachedPlans = [];
+  let pendingConfirmAction = null;
+
+  function renderFilteredUsers() {
+    const query = String(usersSearchEl?.value || '').trim().toLowerCase();
+    const filtered = query
+      ? cachedUsers.filter((u) => {
+          const haystack = `${u.email} ${u.fullName || ''} ${u.planId || ''} ${u.role || ''}`.toLowerCase();
+          return haystack.includes(query);
+        })
+      : cachedUsers;
+    if (usersCountEl) {
+      usersCountEl.textContent = WEB_COPY.admin.users.countLabel(filtered.length, cachedUsers.length);
+    }
+    usersBody.innerHTML = renderUsersRowsHtml(filtered, cachedPlans);
+  }
+
+  function closeConfirmModal() {
+    pendingConfirmAction = null;
+    confirmModal?.classList.add('hidden');
+  }
+
+  function openConfirmModal({ title, body, okLabel, danger = false, onConfirm }) {
+    if (!confirmModal) {
+      void onConfirm();
+      return;
+    }
+    confirmTitle.textContent = title;
+    confirmText.textContent = body;
+    confirmOkBtn.textContent = okLabel;
+    confirmOkBtn.className = `btn ${danger ? 'btn-danger' : 'btn-primary'} btn-sm`;
+    pendingConfirmAction = onConfirm;
+    confirmModal.classList.remove('hidden');
+  }
+
+  confirmCancelBtn?.addEventListener('click', closeConfirmModal);
+  confirmCancelX?.addEventListener('click', closeConfirmModal);
+  confirmModal?.addEventListener('click', (e) => {
+    if (e.target === confirmModal) closeConfirmModal();
+  });
+  confirmOkBtn?.addEventListener('click', () => {
+    if (!pendingConfirmAction) return;
+    const actionFn = pendingConfirmAction;
+    withButtonBusy(confirmOkBtn, async () => {
       try {
-        await apiFetch(ENDPOINTS.adminUserCredits(btn.dataset.id), {
-          method: 'POST',
-          body: JSON.stringify({ delta: Number(btn.dataset.delta) })
-        });
-        await refreshAdminOverview();
-      } catch (err) {
-        setNotice(adminActionMsg, err.message, 'err');
+        await actionFn();
+      } finally {
+        closeConfirmModal();
       }
     });
+  });
+
+  usersSearchEl?.addEventListener('input', renderFilteredUsers);
+
+  usersBody.addEventListener('click', (e) => {
+    const grantBtn = e.target.closest('.grant-btn');
+    if (grantBtn) {
+      withButtonBusy(grantBtn, async () => {
+        setNotice(adminActionMsg, '');
+        try {
+          await apiFetch(ENDPOINTS.adminUserCredits(grantBtn.dataset.id), {
+            method: 'POST',
+            body: JSON.stringify({ delta: Number(grantBtn.dataset.delta) })
+          });
+          await refreshAdminOverview();
+        } catch (err) {
+          setNotice(adminActionMsg, err.message, 'err');
+        }
+      });
+      return;
+    }
+
+    const assignPlanBtn = e.target.closest('.assign-plan-btn');
+    if (assignPlanBtn) {
+      const userId = assignPlanBtn.dataset.id;
+      const userEmail = assignPlanBtn.dataset.email || '';
+      const row = assignPlanBtn.closest('tr');
+      const selectEl = row?.querySelector('.admin-plan-select');
+      const planId = selectEl?.value || '';
+      if (!planId) return;
+
+      withButtonBusy(assignPlanBtn, async () => {
+        setNotice(adminActionMsg, '');
+        try {
+          const out = await apiFetch(ENDPOINTS.adminUserPlan(userId), {
+            method: 'POST',
+            body: JSON.stringify({ planId })
+          });
+          const planMeta = cachedPlans.find((p) => p.id === planId);
+          await refreshAdminOverview();
+          setNotice(
+            adminActionMsg,
+            WEB_COPY.admin.users.planAssigned(userEmail, planMeta?.name || planId, out.user?.creditsBalance ?? 0),
+            'ok'
+          );
+        } catch (err) {
+          setNotice(adminActionMsg, err.message, 'err');
+        }
+      });
+      return;
+    }
+
+    const resetBtn = e.target.closest('.reset-pass-btn');
+    if (resetBtn) {
+      const userId = resetBtn.dataset.id;
+      const userEmail = resetBtn.dataset.email || '';
+      const uCopy = WEB_COPY.admin.users;
+      openConfirmModal({
+        title: uCopy.resetConfirmTitle,
+        body: uCopy.resetConfirmBody(userEmail),
+        okLabel: uCopy.resetConfirmBtn,
+        onConfirm: async () => {
+          setNotice(adminActionMsg, '');
+          try {
+            const out = await apiFetch(ENDPOINTS.adminUserPasswordReset(userId), { method: 'POST' });
+            const msg = out.sent
+              ? uCopy.resetEmailSent(userEmail)
+              : uCopy.resetLinkFallback(userEmail, out.resetUrl || '');
+            setNotice(adminActionMsg, msg, 'ok');
+          } catch (err) {
+            setNotice(adminActionMsg, err.message, 'err');
+          }
+        }
+      });
+      return;
+    }
+
+    const deleteBtn = e.target.closest('.delete-user-btn');
+    if (deleteBtn) {
+      const userId = deleteBtn.dataset.id;
+      const userEmail = deleteBtn.dataset.email || '';
+      const uCopy = WEB_COPY.admin.users;
+      openConfirmModal({
+        title: uCopy.deleteConfirmTitle,
+        body: uCopy.deleteConfirmBody(userEmail),
+        okLabel: uCopy.deleteConfirmBtn,
+        danger: true,
+        onConfirm: async () => {
+          setNotice(adminActionMsg, '');
+          try {
+            await apiFetch(ENDPOINTS.adminUserDelete(userId), { method: 'DELETE' });
+            await refreshAdminOverview();
+            setNotice(adminActionMsg, uCopy.userDeleted(userEmail), 'ok');
+          } catch (err) {
+            setNotice(adminActionMsg, err.message, 'err');
+          }
+        }
+      });
+    }
   });
 
   payEl.addEventListener('click', (e) => {
@@ -127,7 +315,9 @@ export function initAdminPage() {
       document.getElementById('selComputrabajo').value = JSON.stringify(data.portalConfigs?.computrabajo?.selectors || {}, null, 2);
       document.getElementById('selBumeran').value = JSON.stringify(data.portalConfigs?.bumeran?.selectors || {}, null, 2);
 
-      usersBody.innerHTML = renderUsersRowsHtml(data.users || []);
+      cachedUsers = data.users || [];
+      cachedPlans = data.plans || [];
+      renderFilteredUsers();
       payEl.innerHTML = renderPaymentsHtml(data.payments || []);
       if (telemetryEl) telemetryEl.innerHTML = renderTelemetryHtml(data.telemetryAlerts || []);
     } catch (err) {

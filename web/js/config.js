@@ -21,6 +21,8 @@ export const ROUTES = {
 export const ENDPOINTS = {
   login: '/api/auth/login',
   register: '/api/auth/register',
+  forgotPassword: '/api/auth/forgot-password',
+  resetPassword: '/api/auth/reset-password',
   googleStart: '/api/auth/google/start',
   providers: '/api/auth/providers',
   me: '/api/auth/me',
@@ -35,6 +37,9 @@ export const ENDPOINTS = {
   billingCheckout: '/api/billing/checkout',
   adminOverview: '/api/admin/overview',
   adminUserCredits: (id) => `/api/admin/users/${encodeURIComponent(id)}/credits`,
+  adminUserPlan: (id) => `/api/admin/users/${encodeURIComponent(id)}/plan`,
+  adminUserPasswordReset: (id) => `/api/admin/users/${encodeURIComponent(id)}/password-reset`,
+  adminUserDelete: (id) => `/api/admin/users/${encodeURIComponent(id)}`,
   adminPaymentReview: (id) => `/api/admin/payments/${encodeURIComponent(id)}/review`,
   adminLlm: '/api/admin/llm',
   adminPortal: (portal) => `/api/admin/portals/${encodeURIComponent(portal)}`,

@@ -18,5 +18,6 @@ export const httpError = {
   conflict: (msg) => new AppError(409, msg, 'CONFLICT'),
   payloadTooLarge: (msg = MESSAGES.server.payloadTooLarge) => new AppError(413, msg, 'PAYLOAD_TOO_LARGE'),
   unprocessable: (msg) => new AppError(422, msg, 'UNPROCESSABLE'),
-  rateLimited: (msg = MESSAGES.server.rateLimited) => new AppError(429, msg, 'RATE_LIMITED')
+  rateLimited: (msg = MESSAGES.server.rateLimited) => new AppError(429, msg, 'RATE_LIMITED'),
+  badGateway: (msg) => new AppError(502, msg, 'BAD_GATEWAY')
 };

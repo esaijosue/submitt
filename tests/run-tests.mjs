@@ -1754,6 +1754,118 @@ try {
     globalThis.fetch = prevFetchVal;
   }
 
+  // Gestión completa de usuarios en Admin: asignar plan (y créditos), restablecer contraseña (un solo uso) y eliminar
+  const adminOverviewNow = await req('/api/admin/overview', {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(adminOverviewNow.status, 200);
+  assert.ok(Array.isArray(adminOverviewNow.data.plans) && adminOverviewNow.data.plans.length === 4);
+  const adminSelfUser = adminOverviewNow.data.users.find((u) => u.role === 'admin');
+  assert.ok(adminSelfUser?.id);
+
+  const nonAdminPlan = await req('/api/admin/users/usr_cap_test/plan', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({ planId: 'plus_90' })
+  });
+  assert.equal(nonAdminPlan.status, 403);
+
+  const badPlanAssign = await req('/api/admin/users/usr_cap_test/plan', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ planId: 'plan_inexistente' })
+  });
+  assert.equal(badPlanAssign.status, 400);
+
+  const assignedPlan = await req('/api/admin/users/usr_cap_test/plan', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ planId: 'plus_90' })
+  });
+  assert.equal(assignedPlan.status, 200);
+  assert.equal(assignedPlan.data.user.planId, 'plus_90');
+  assert.equal(assignedPlan.data.user.creditsBalance, 120);
+  assert.equal(assignedPlan.data.user.dailyLimit, 20);
+  assert.ok(Date.parse(assignedPlan.data.user.creditsExpiresAt) > Date.now() + 25 * 86_400_000);
+
+  const resetReq = await req('/api/admin/users/usr_cap_test/password-reset', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(resetReq.status, 200);
+  assert.equal(resetReq.data.sent, false);
+  assert.ok(resetReq.data.resetUrl.includes('reset_token='));
+  const resetToken = new URL(resetReq.data.resetUrl).searchParams.get('reset_token');
+  assert.ok(resetToken);
+
+  // El token de reset no debe servir como sesión Bearer normal
+  const resetAsSession = await req('/api/auth/me', {
+    headers: { Authorization: `Bearer ${resetToken}` }
+  });
+  assert.equal(resetAsSession.status, 401);
+
+  const resetApply = await req('/api/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ token: resetToken, password: 'nuevaClaveSegura99' })
+  });
+  assert.equal(resetApply.status, 200);
+
+  const oldPassLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'zero_cap@outlook.com', password: 'password123' })
+  });
+  assert.equal(oldPassLogin.status, 401);
+
+  const newPassLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'zero_cap@outlook.com', password: 'nuevaClaveSegura99' })
+  });
+  assert.equal(newPassLogin.status, 200);
+
+  // El mismo reset_token ya usado debe invalidarse automáticamente
+  const replayReset = await req('/api/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ token: resetToken, password: 'otraClave999' })
+  });
+  assert.equal(replayReset.status, 400);
+
+  const forgotRes = await req('/api/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'no_existe@correo.pe' })
+  });
+  assert.equal(forgotRes.status, 200);
+
+  // Borrado protegido de admins/self y borrado limpio de usuarios normales
+  const deleteSelf = await req(`/api/admin/users/${encodeURIComponent(adminSelfUser.id)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(deleteSelf.status, 400);
+
+  const deleteNonAdminAuth = await req('/api/admin/users/usr_cap_test', {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${userToken}` }
+  });
+  assert.equal(deleteNonAdminAuth.status, 403);
+
+  const deleteUserOk = await req('/api/admin/users/usr_cap_test', {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(deleteUserOk.status, 200);
+  assert.equal(deleteUserOk.data.deletedUserId, 'usr_cap_test');
+
+  const deletedLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'zero_cap@outlook.com', password: 'nuevaClaveSegura99' })
+  });
+  assert.equal(deletedLogin.status, 401);
+
+  const overviewAfterDelete = await req('/api/admin/overview', {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(overviewAfterDelete.data.users.some((u) => u.id === 'usr_cap_test'), false);
+
   console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Caché) verificado');
 } finally {
   server.close();

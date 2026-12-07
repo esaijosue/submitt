@@ -90,9 +90,36 @@
           <span>Contraseña</span>
           <input type="password" id="password" autocomplete="current-password" minlength="6" placeholder="••••••••" required />
         </label>
+        <button type="button" id="forgotToggleBtn" class="auth-aux-link">¿Olvidaste tu contraseña?</button>
         <button type="submit" id="authSubmitBtn" class="btn btn-primary btn-full mt-xs">
           Continuar
         </button>
+      </form>
+
+      <form id="forgotForm" class="stack hidden">
+        <label class="field">
+          <span>Correo de tu cuenta</span>
+          <input type="email" id="forgotEmail" autocomplete="email" placeholder="nombre@correo.com" required />
+        </label>
+        <button type="submit" id="forgotSubmitBtn" class="btn btn-primary btn-full mt-xs">
+          Enviar enlace de recuperación
+        </button>
+        <button type="button" id="forgotBackBtn" class="btn btn-ghost btn-full">Volver a entrar</button>
+      </form>
+
+      <form id="resetForm" class="stack hidden">
+        <label class="field">
+          <span>Nueva contraseña</span>
+          <input type="password" id="resetPassword" autocomplete="new-password" minlength="6" placeholder="Mínimo 6 caracteres" required />
+        </label>
+        <label class="field">
+          <span>Repite la contraseña</span>
+          <input type="password" id="resetPasswordConfirm" autocomplete="new-password" minlength="6" placeholder="Repite tu nueva contraseña" required />
+        </label>
+        <button type="submit" id="resetSubmitBtn" class="btn btn-primary btn-full mt-xs">
+          Guardar nueva contraseña
+        </button>
+        <button type="button" id="resetBackBtn" class="btn btn-ghost btn-full">Ir a iniciar sesión</button>
       </form>
 
       <p id="authMsg" class="notice err hidden mt-sm"></p>

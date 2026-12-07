@@ -477,6 +477,33 @@ export async function createPostgresRepo(config) {
       );
       return mapUser(rows[0]);
     },
+    async assignUserPlan(userId, planId) {
+      const { rows: planRows } = await pool.query(`SELECT * FROM plans WHERE id = $1 LIMIT 1`, [planId]);
+      const plan = planRows[0];
+      if (!plan) return { error: 'invalid_plan' };
+      const nextExpiresAt = computeCycleExpiryIso();
+      const { rows } = await pool.query(
+        `UPDATE users
+         SET plan_id = $1,
+             credits_balance = $2,
+             daily_limit = $3,
+             credits_expires_at = CASE WHEN role = 'admin' THEN NULL ELSE $4::timestamptz END
+         WHERE id = $5 RETURNING *`,
+        [plan.id, plan.credits, plan.daily_limit, nextExpiresAt, userId]
+      );
+      return rows[0] ? mapUser(rows[0]) : null;
+    },
+    async updateUserPassword(userId, passwordHash) {
+      const { rows } = await pool.query(
+        `UPDATE users SET password_hash = $1 WHERE id = $2 RETURNING *`,
+        [passwordHash, userId]
+      );
+      return rows[0] ? mapUser(rows[0]) : null;
+    },
+    async deleteUser(userId) {
+      const { rows } = await pool.query(`DELETE FROM users WHERE id = $1 RETURNING id`, [userId]);
+      return Boolean(rows[0]);
+    },
     async getProfile(userId) {
       const { rows } = await pool.query(`SELECT * FROM candidate_profiles WHERE user_id = $1`, [userId]);
       return mapProfile(rows[0]);
@@ -822,8 +849,9 @@ export async function createPostgresRepo(config) {
       );
     },
     async getAdminOverview() {
-      const [settings, usersRes, userCountRes, appAggRes, payAggRes, paysRes, portalConfigs, alertsRes] = await Promise.all([
+      const [settings, plans, usersRes, userCountRes, appAggRes, payAggRes, paysRes, portalConfigs, alertsRes] = await Promise.all([
         this.getSettings(),
+        this.getPlans(),
         pool.query(`SELECT * FROM users ORDER BY created_at DESC LIMIT 200`),
         pool.query(`SELECT COUNT(*)::int AS total_users FROM users`),
         pool.query(`
@@ -856,6 +884,7 @@ export async function createPostgresRepo(config) {
       return {
         metrics,
         settings,
+        plans,
         users: usersRes.rows.map(mapUser),
         payments: paysRes.rows.map(mapPayment),
         portalConfigs,
