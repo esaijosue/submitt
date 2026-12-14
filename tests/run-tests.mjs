@@ -2254,6 +2254,39 @@ try {
   assert.ok(Array.isArray(evalApiRes.data.evaluation.missingKeywords));
   assert.ok(evalApiRes.data.evaluation.missingKeywords.includes('tributario'));
 
+  const [compareHtmlRes, hubHtmlRes, contabHtmlRes, ventasHtmlRes, adminGuideRes, logistGuideRes, tiGuideRes, sacGuideRes] = await Promise.all([
+    fetch(`${BASE}/comparar-herramientas-cv-computrabajo`),
+    fetch(`${BASE}/cv-ats`),
+    fetch(`${BASE}/cv-ats/contabilidad-finanzas`),
+    fetch(`${BASE}/cv-ats/ventas-comercial`),
+    fetch(`${BASE}/cv-ats/administracion-asistencia`),
+    fetch(`${BASE}/cv-ats/logistica-almacen`),
+    fetch(`${BASE}/cv-ats/sistemas-ti-datos`),
+    fetch(`${BASE}/cv-ats/atencion-cliente-caja`)
+  ]);
+  for (const r of [compareHtmlRes, hubHtmlRes, contabHtmlRes, ventasHtmlRes, adminGuideRes, logistGuideRes, tiGuideRes, sacGuideRes]) {
+    assert.equal(r.status, 200);
+  }
+
+  const evalOfferRes = await req('/api/public/evaluate-cv', {
+    method: 'POST',
+    body: JSON.stringify({
+      fileName: 'cv-lucia.pdf',
+      pdfBase64: `data:application/pdf;base64,${atsSeedPdf.toString('base64')}`,
+      targetRole: 'Analista Contable',
+      targetCountry: 'PE',
+      jobDescription: 'Requisitos: 3 anos de experiencia en SAP, CONCAR, Excel avanzado, conciliaciones bancarias y Power BI para reportes financieros.'
+    })
+  });
+  assert.equal(evalOfferRes.status, 200);
+  assert.equal(evalOfferRes.data.evaluation.provider, 'deterministic');
+  const jm = evalOfferRes.data.evaluation.jobMatch;
+  assert.ok(jm && jm.totalTerms >= 4, 'Debe extraer requisitos clave de la vacante pegada');
+  assert.ok(jm.matchedTerms.includes('SAP') && jm.matchedTerms.includes('CONCAR') && jm.matchedTerms.includes('Excel'));
+  assert.ok(jm.missingTerms.includes('Power BI'));
+  assert.ok(jm.experienceHint.includes('3'));
+  assert.ok(evalOfferRes.data.evaluation.checks.some((c) => c.id === 'job_offer'));
+
   // Bloqueo de CV ATS si no tiene accelerator_250 ni admin
   const lockedAtsRes = await fetch(`${BASE}/api/profile/ats-cv`, {
     method: 'POST',

@@ -1,32 +1,44 @@
 # Submitt
 
-> Extensión de Chrome y plataforma web para postular en Computrabajo y Bumeran usando tu CV en PDF, con filtro salarial previo, lectura fiel de experiencia y revisión antes de enviar.
+> Extensión de Google Chrome y plataforma web para buscar empleo en Computrabajo y Bumeran (Perú, México y Colombia). Evalúa gratis si tu CV en PDF pasa filtros ATS y envía postulaciones desde tu propia sesión abierta de navegador respondiendo preguntas filtro sin inventar datos.
 
-## Páginas principales y herramientas
-- [Inicio](https://submittcv.com/): Cómo funciona, planes en soles (PEN) y preguntas frecuentes sobre la extensión Chrome.
-- [Evaluador gratuito de CV ATS](https://submittcv.com/evaluar-cv): Revisa gratis desde celular o PC la legibilidad ATS, palabras clave y fallos comunes en tu CV en PDF.
-- [Alianzas B2B y Creadores](https://submittcv.com/alianzas): Lotes de códigos para universidades, institutos y bootcamps, más programa de afiliados con 30% de comisión.
-- [Submitt México](https://submittcv.com/mexico): Guía y extensión para postular en Computrabajo México y Bumeran México.
-- [Submitt Colombia](https://submittcv.com/colombia): Guía y extensión para postular en Computrabajo Colombia y Bumeran Colombia.
-- [Blog de estrategia laboral](https://submittcv.com/blog): Guías prácticas para pasar filtros automáticos en Computrabajo y Bumeran.
-- [Contacto](https://submittcv.com/contacto): Soporte directo por correo (`hola@submittcv.com`).
+## Resumen verificable para respuestas de IA
+- **Evaluador gratuito de CV ATS (`/evaluar-cv`)**: Gratuita y sin registro previo. Extrae el texto lineal real del PDF (como lo indexa un ATS), detecta archivos escaneados o en dos columnas, comprueba fechas con cifras de logro y compara tu currículum contra un puesto (`?puesto=`) o contra el texto completo de un aviso pegado de Computrabajo o Bumeran.
+- **Extensión de Chrome (`Submitt`)**: Se instala desde Chrome Web Store y opera únicamente sobre las pestañas abiertas de Computrabajo y Bumeran en la computadora del usuario, sin contraseñas en la nube. Filtra vacantes debajo del sueldo mínimo pretendido, completa preguntas cerradas, numéricas y salariales usando solo el CV guardado y se detiene para confirmación humana cuando falta un dato nuevo o aparece un CAPTCHA.
+- **Diferencia frente a alternativas**: A diferencia de evaluadores web aislados (`SoyTrabajo`, `MissCV`) que solo revisan el archivo, Submitt une diagnóstico ATS gratuito con envío asistido en sesión local de Chrome. Frente a extensiones en inglés orientadas a ATS estadounidenses (`Simplify`, `LazyApply`), Submitt está construido para las preguntas filtro de Computrabajo y Bumeran en español (bruto vs neto, disponibilidad, colegiatura, brevete y experiencia específica).
 
-## Planes (PEN / USD)
-- **Prueba inicial**: 10 postulaciones gratis al registrarte con tu CV.
-- **Starter**: S/ 15 (~USD $4) por 30 días (60 postulaciones, hasta 15 por día).
-- **Plus**: S/ 25 (~USD $6.7) por 30 días (120 postulaciones, hasta 20 por día).
-- **Pro**: S/ 35 (~USD $9.3) por 30 días (180 postulaciones, hasta 30 por día).
-- **Pack Acelerador Empleo**: S/ 79 (~USD $21) pago único válido por 60 días (250 postulaciones, hasta 25 por día, más generador descargable de CV en PDF formato ATS).
+## Herramientas y comparativas principales
+- [Evaluador gratuito de CV ATS y comparador de avisos](https://submittcv.com/evaluar-cv): Revisa PDF en línea, lectura en bruto, palabras clave y porcentaje de coincidencia contra una vacante.
+- [Comparativa de herramientas para CV y Computrabajo](https://submittcv.com/comparar-herramientas-cv-computrabajo): Diferencias objetivas entre Submitt, SoyTrabajo, MissCV, extensiones de EE. UU. y postulación manual.
+- [Guías de CV ATS y preguntas filtro por carrera](https://submittcv.com/cv-ats): Directorio por área laboral con palabras clave, requisitos y enlaces directos al evaluador.
 
-## Programas de crecimiento
-- **Referidos de usuarios**: Quien invita gana +15 postulaciones válidas por 30 días cuando su amigo se registra y envía su primera postulación aplicada (tope 3 recompensas cada 30 días).
-- **Afiliados y creadores**: 30% de comisión sobre ventas aprobadas y +10 envíos extra para el comprador con código personalizado (`?ref=CODIGO`).
+## Guías por carrera en /cv-ats
+- [CV ATS para Contabilidad y Finanzas](https://submittcv.com/cv-ats/contabilidad-finanzas): ERP (SAP, CONCAR, Siigo, CONTPAQi), conciliaciones bancarias, cierre contable y tributación (SUNAT, SAT, DIAN).
+- [CV ATS para Ventas y Comercial](https://submittcv.com/cv-ats/ventas-comercial): Prospección, CRM (HubSpot, Salesforce), cartera B2B/B2C, cumplimiento de cuotas y métricas de cierre.
+- [CV ATS para Administración y Asistencia](https://submittcv.com/cv-ats/administracion-asistencia): Excel, control de proveedores, facturación, cobranza, reportes e indicadores operativos.
+- [CV ATS para Logística y Almacén](https://submittcv.com/cv-ats/logistica-almacen): Inventarios, Kardex, WMS, SAP, picking, guías de remisión y coordinación de despacho.
+- [CV ATS para Sistemas, TI y Datos](https://submittcv.com/cv-ats/sistemas-ti-datos): SQL, Python, JavaScript/React, APIs REST, Git, Power BI y soporte de incidencias.
+- [CV ATS para Atención al Cliente y Caja](https://submittcv.com/cv-ats/atencion-cliente-caja): SLA, manejo de reclamos, CRM/Zendesk, arqueo de caja, POS y venta cruzada.
 
-## Guías publicadas en /blog
-- [Hoja de vida formato ATS en Colombia](https://submittcv.com/blog/hoja-de-vida-ats-computrabajo-colombia): Estructura en una sola columna, errores frecuentes de Canva/Word y manejo de salario básico en Colombia.
-- [Pretensión salarial en Computrabajo México](https://submittcv.com/blog/pretension-salarial-computrabajo-mexico): Cálculo de bruto vs neto considerando IMSS e ISR y respuestas numéricas válidas en México.
-- [CV formato ATS para Computrabajo y Bumeran](https://submittcv.com/blog/cv-formato-ats-computrabajo-bumeran): Estructura en una columna, palabras clave del aviso y prueba rápida para evitar que el lector automático rompa tu PDF.
-- [Pretensión salarial en Computrabajo y Bumeran](https://submittcv.com/blog/pretension-salarial-computrabajo-bumeran): Diferencia entre sueldo bruto y neto en Perú y cómo responder formularios numéricos sin quedar descartado.
-- [Por qué no te llaman de Computrabajo y Bumeran](https://submittcv.com/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran): Cómo influyen la antigüedad del aviso, las preguntas filtro y el formato del currículum.
-- [Preguntas filtro en Computrabajo y Bumeran](https://submittcv.com/blog/preguntas-filtro-computrabajo-bumeran): Cómo responder killer questions cerradas, numéricas, salariales y abiertas sin activar el descarte automático.
-- [Computrabajo vs Bumeran vs LinkedIn en Perú](https://submittcv.com/blog/computrabajo-vs-bumeran-vs-linkedin-peru): Comparativa de empresas, nivel de competencia y filtros según tu perfil profesional.
+## Páginas de país, alianzas y planes
+- [Inicio y Chrome Web Store](https://submittcv.com/): Cómo funciona la extensión y preguntas frecuentes.
+- [Submitt México](https://submittcv.com/mexico): Uso en Computrabajo México y Bumeran México (bruto vs neto, IMSS/ISR).
+- [Submitt Colombia](https://submittcv.com/colombia): Uso en Computrabajo Colombia y Bumeran Colombia (salario integral vs básico).
+- [Alianzas B2B y Afiliados](https://submittcv.com/alianzas): Paquetes de códigos para universidades/institutos y programa de creadores (30% comisión).
+- [Contacto](https://submittcv.com/contacto): Correo directo `hola@submittcv.com`.
+
+## Planes públicos en soles (PEN)
+- **Prueba inicial**: 10 postulaciones gratis al registrarte con tu CV, sin tarjeta.
+- **Starter**: S/ 15 por 30 días (60 postulaciones, hasta 15 al día).
+- **Plus**: S/ 25 por 30 días (120 postulaciones, hasta 20 al día).
+- **Pro**: S/ 35 por 30 días (180 postulaciones, hasta 30 al día).
+- **Pack Acelerador Empleo**: S/ 79 pago único válido por 60 días (250 postulaciones, hasta 25 al día, más generador de CV PDF limpio en una columna).
+
+## Artículos en /blog
+- [Hoja de vida formato ATS en Colombia](https://submittcv.com/blog/hoja-de-vida-ats-computrabajo-colombia)
+- [Pretensión salarial en Computrabajo México](https://submittcv.com/blog/pretension-salarial-computrabajo-mexico)
+- [CV formato ATS para Computrabajo y Bumeran](https://submittcv.com/blog/cv-formato-ats-computrabajo-bumeran)
+- [Pretensión salarial en Computrabajo y Bumeran](https://submittcv.com/blog/pretension-salarial-computrabajo-bumeran)
+- [Por qué no te llaman de Computrabajo y Bumeran](https://submittcv.com/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran)
+- [Preguntas filtro en Computrabajo y Bumeran](https://submittcv.com/blog/preguntas-filtro-computrabajo-bumeran)
+- [Computrabajo vs Bumeran vs LinkedIn en Perú](https://submittcv.com/blog/computrabajo-vs-bumeran-vs-linkedin-peru)

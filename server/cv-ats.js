@@ -178,12 +178,24 @@ const SPANISH_TERM_SYNONYMS = {
   comercial: ['ventas', 'vendedor', 'vendedora']
 };
 
+function escapeRegExp(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function containsWholeTerm(text, normTerm) {
+  if (!normTerm) return false;
+  if (normTerm.length <= 4 && !normTerm.includes(' ')) {
+    return new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(normTerm)}(?:[^a-z0-9]|$)`, 'i').test(text);
+  }
+  return text.includes(normTerm);
+}
+
 function keywordExistsInCv(term, lowerClean) {
   const norm = normalizeAscii(term).trim();
   if (!norm) return false;
-  if (lowerClean.includes(norm)) return true;
+  if (containsWholeTerm(lowerClean, norm)) return true;
   const syns = SPANISH_TERM_SYNONYMS[norm];
-  if (syns && syns.some((s) => lowerClean.includes(s))) return true;
+  if (syns && syns.some((s) => containsWholeTerm(lowerClean, s))) return true;
   if (norm.includes(' ')) return false;
   if (norm.length >= 6) {
     const stemLen = norm.endsWith('ion') ? norm.length - 3 : norm.length - 2;
@@ -245,6 +257,145 @@ function extractRoleMatchAnalysis(targetRole, lowerClean) {
   };
 }
 
+const JOB_OFFER_STOPWORDS = new Set([
+  ...ROLE_STOPWORDS,
+  'requisitos', 'funciones', 'ofrecemos', 'beneficios', 'experiencia', 'minima', 'minimo',
+  'maximo', 'anos', 'anio', 'meses', 'mes', 'semana', 'semanas', 'conocimiento', 'conocimientos',
+  'manejo', 'nivel', 'intermedio', 'avanzado', 'basico', 'disponibilidad', 'inmediata',
+  'horario', 'turnos', 'turno', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes',
+  'sabado', 'sabados', 'domingo', 'jornada', 'sueldo', 'salario', 'remuneracion', 'acorde',
+  'mercado', 'empresa', 'importante', 'rubro', 'sector', 'lider', 'busca', 'requiere',
+  'solicita', 'necesita', 'postular', 'trabajo', 'empleo', 'puesto', 'cargo', 'vacante',
+  'equipo', 'trabajar', 'responsable', 'proactivo', 'proactiva', 'dinamico', 'dinamica',
+  'capacidad', 'habilidades', 'comunicacion', 'objetivos', 'resultados', 'dentro', 'sobre',
+  'desde', 'hasta', 'entre', 'como', 'para', 'esta', 'este', 'estos', 'estas', 'ese',
+  'nuestro', 'nuestra', 'todos', 'todas', 'afines', 'carrera', 'tecnico', 'tecnica',
+  'egresado', 'egresada', 'bachiller', 'titulado', 'titulada', 'licenciado', 'licenciada',
+  'universitario', 'universitaria', 'estudiante', 'ultimos', 'ciclos', 'computrabajo',
+  'bumeran', 'planilla', 'grato', 'ambiente', 'laboral', 'guadalajara', 'monterrey', 'cali',
+  'medellin', 'arequipa', 'trujillo', 'piura', 'cusco', 'callao', 'full', 'time', 'part',
+  'segun', 'evaluacion', 'deseable', 'indispensable', 'excluyente', 'obligatorio', 'otros',
+  'otras', 'similares', 'gestion', 'apoyo', 'realizar', 'elaborar', 'brindar', 'asegurar',
+  'cumplir', 'mantener', 'hacer', 'tener', 'estar', 'sera', 'debe', 'deberan', 'contar',
+  'ademas', 'siempre', 'donde', 'solo', 'bien', 'bajo', 'buen', 'buena', 'preferencia',
+  'edad', 'distrito', 'sede', 'oficina', 'planta', 'campo', 'essalud', 'vacaciones',
+  'utilidades', 'cts', 'gratificaciones', 'movilidad', 'refrigerio', 'bonos', 'comisiones',
+  'pretensiones', 'salariales', 'asunto', 'indicar', 'postulante', 'candidato', 'perfil',
+  'responsabilidad', 'compromiso', 'puntualidad', 'liderazgo', 'ganas', 'aprender',
+  'crecimiento', 'linea', 'indeterminado', 'renovable', 'modalidad', 'principales',
+  'jefe', 'inmediato', 'directo', 'previa', 'comprobada', 'certificada', 'vivir', 'zonas',
+  'aledanas', 'cercanas', 'que', 'sin', 'una', 'uno', 'unos', 'unas', 'mas', 'menos',
+  'muy', 'pero', 'porque', 'cuando', 'mediante', 'durante', 'contra', 'hacia', 'tras'
+]);
+
+const SHORT_TECHNICAL_ACRONYMS = new Set([
+  'sql', 'erp', 'crm', 'wms', 'kpi', 'igv', 'iva', 'isr', 'afp', 'sat', 'pos', 'php',
+  'aws', 'gcp', 'sst', 'hse', 'b2b', 'b2c', 'bi', 'ti', 'sap', 's10', 'sbs', 'iso', 'sunat'
+]);
+
+const CURATED_VACANCY_TERMS = [
+  { label: 'Excel', terms: ['excel'] },
+  { label: 'Power BI', terms: ['power bi'] },
+  { label: 'SAP', terms: ['sap'] },
+  { label: 'CONCAR', terms: ['concar'] },
+  { label: 'Siigo', terms: ['siigo'] },
+  { label: 'CONTPAQi', terms: ['contpaq', 'contpaqi'] },
+  { label: 'Odoo', terms: ['odoo'] },
+  { label: 'SQL', terms: ['sql', 'mysql', 'postgresql', 'sql server'] },
+  { label: 'Python', terms: ['python'] },
+  { label: 'JavaScript / TypeScript', terms: ['javascript', 'typescript', 'node', 'react'] },
+  { label: 'Inglés', terms: ['ingles', 'english'] },
+  { label: 'CRM (HubSpot / Salesforce)', terms: ['crm', 'hubspot', 'salesforce', 'pipedrive', 'zoho'] },
+  { label: 'Conciliaciones bancarias', terms: ['conciliaciones', 'conciliacion bancaria'] },
+  { label: 'Estados financieros', terms: ['estados financieros', 'eeff', 'balance general'] },
+  { label: 'Cierre contable / mensual', terms: ['cierre contable', 'cierre mensual'] },
+  { label: 'Tributación / Declaraciones', terms: ['tributacion', 'tributario', 'impuestos', 'sunat', 'sat', 'dian', 'igv', 'iva', 'isr'] },
+  { label: 'Cuentas por pagar / cobrar', terms: ['cuentas por pagar', 'cuentas por cobrar', 'cobranzas', 'cobranza'] },
+  { label: 'Facturación electrónica', terms: ['facturacion', 'facturacion electronica', 'comprobantes'] },
+  { label: 'Flujo de caja', terms: ['flujo de caja', 'tesoreria'] },
+  { label: 'Inventarios / Kardex', terms: ['inventario', 'inventarios', 'kardex', 'stock'] },
+  { label: 'Almacén / Despacho', terms: ['almacen', 'despacho', 'picking', 'packing', 'wms'] },
+  { label: 'Compras y proveedores', terms: ['compras', 'proveedores', 'orden de compra', 'abastecimiento'] },
+  { label: 'Guías de remisión / Transporte', terms: ['guia de remision', 'guias de remision', 'transporte', 'rutas'] },
+  { label: 'Atención al cliente / Reclamos', terms: ['atencion al cliente', 'servicio al cliente', 'reclamos', 'zendesk'] },
+  { label: 'Prospección y cierre comercial', terms: ['prospeccion', 'cartera de clientes', 'fidelizacion', 'cotizaciones', 'cierre de ventas'] },
+  { label: 'Planilla / Nómina', terms: ['planilla', 'nomina', 't-registro', 'plame', 'imss', 'afp'] },
+  { label: 'Seguridad industrial / IPERC / ISO', terms: ['iperc', 'ley 29783', 'iso 9001', 'iso 45001', 'sst', 'hse'] },
+  { label: 'AutoCAD / S10', terms: ['autocad', 's10', 'revit', 'metrados'] },
+  { label: 'Licencia de conducir / Brevete', terms: ['brevete', 'licencia de conducir', 'a-iia', 'a-iib', 'a-iiib', 'a-iiic'] },
+  { label: 'Colegiatura vigente', terms: ['colegiatura', 'colegiado', 'habilitado', 'cedula profesional'] }
+];
+
+function extractJobOfferComparison(jobOfferText, lowerClean) {
+  const raw = String(jobOfferText || '').trim();
+  if (raw.length < 30) return null;
+
+  const normJob = normalizeAscii(raw);
+  const coveredTokens = new Set();
+  const matchedTerms = [];
+  const missingTerms = [];
+
+  for (const item of CURATED_VACANCY_TERMS) {
+    const requestedInAd = item.terms.some((t) => containsWholeTerm(normJob, normalizeAscii(t)));
+    if (!requestedInAd) continue;
+
+    for (const term of item.terms) {
+      for (const piece of normalizeAscii(term).split(/[^a-z0-9]+/)) {
+        if (piece.length >= 2) coveredTokens.add(piece);
+      }
+    }
+
+    const foundInCv = item.terms.some((t) => keywordExistsInCv(t, lowerClean));
+    if (foundInCv) {
+      matchedTerms.push(item.label);
+    } else {
+      missingTerms.push(item.label);
+    }
+  }
+
+  // Captura términos específicos del aviso que no están en la lista curada
+  const rawTokens = normJob.split(/[^a-z0-9+#.-]+/).map((t) => t.replace(/^[.-]+|[.-]+$/g, ''));
+  const tokenFreq = new Map();
+  for (const tok of rawTokens) {
+    if (!tok || JOB_OFFER_STOPWORDS.has(tok) || coveredTokens.has(tok)) continue;
+    if (/^\d+$/.test(tok)) continue;
+    const isShortAllowed = SHORT_TECHNICAL_ACRONYMS.has(tok);
+    if (!isShortAllowed && tok.length < 4) continue;
+    tokenFreq.set(tok, (tokenFreq.get(tok) || 0) + 1);
+  }
+
+  const extraCandidates = Array.from(tokenFreq.entries())
+    .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)
+    .map(([tok]) => tok);
+
+  for (const tok of extraCandidates) {
+    if (matchedTerms.length + missingTerms.length >= 14) break;
+    if (keywordExistsInCv(tok, lowerClean)) {
+      if (!matchedTerms.some((m) => normalizeAscii(m) === tok)) matchedTerms.push(tok);
+    } else {
+      if (!missingTerms.some((m) => normalizeAscii(m) === tok)) missingTerms.push(tok);
+    }
+  }
+
+  const totalTerms = matchedTerms.length + missingTerms.length;
+  const matchPct = totalTerms > 0 ? Math.round((matchedTerms.length / totalTerms) * 100) : 0;
+
+  let experienceHint = '';
+  const expMatch = normJob.match(/(?:experiencia\s+(?:minima\s+)?(?:de\s+)?|minimo\s+)(\d+)\s*\+?\s*(?:a\s*\d+\s*)?anos?/i)
+    || normJob.match(/(\d+)\s*\+?\s*anos?\s+de\s+experiencia/i);
+  if (expMatch && expMatch[1]) {
+    experienceHint = `El aviso solicita ${expMatch[1]} ${expMatch[1] === '1' ? 'año' : 'años'} de experiencia.`;
+  }
+
+  return {
+    matchPct,
+    totalTerms,
+    matchedTerms: matchedTerms.slice(0, 10),
+    missingTerms: missingTerms.slice(0, 10),
+    experienceHint
+  };
+}
+
 function buildDeterministicAtsEvaluation({
   rawText = '',
   rawLayoutText = '',
@@ -252,6 +403,7 @@ function buildDeterministicAtsEvaluation({
   multiColumnLines = 0,
   targetRole = '',
   targetCountry = 'PE',
+  jobOfferText = '',
   needsMultimodal = false
 }) {
   const cleanText = String(rawText || '').trim();
@@ -382,6 +534,7 @@ function buildDeterministicAtsEvaluation({
 
   const lowerClean = normalizeAscii(cleanText);
   const { roleTokens, foundKeywords, missingKeywords } = extractRoleMatchAnalysis(targetRole, lowerClean);
+  const jobMatch = extractJobOfferComparison(jobOfferText, lowerClean);
   if (targetRole) {
     if (missingKeywords.length === 0 && roleTokens.length > 0) {
       score += 6;
@@ -392,8 +545,33 @@ function buildDeterministicAtsEvaluation({
       quickWins.push(`Si realmente manejas estas herramientas o funciones, agrégalas literal: ${missingKeywords.slice(0, 4).join(', ')}.`);
       checks.push({ id: 'role', label: 'Palabras del puesto', status: 'warn', detail: `Faltan ${missingKeywords.length} términos` });
     }
-  } else {
+  } else if (!jobMatch) {
     checks.push({ id: 'role', label: 'Palabras del puesto', status: 'warn', detail: 'Indica un puesto para comparar' });
+  }
+
+  if (jobMatch && jobMatch.totalTerms >= 2) {
+    if (jobMatch.matchPct >= 70) {
+      score += 4;
+      strengths.push(`Tu CV coincide en ${jobMatch.matchPct}% con los requisitos del aviso pegado.`);
+      checks.push({
+        id: 'job_offer',
+        label: 'Aviso pegado',
+        status: 'ok',
+        detail: `${jobMatch.matchPct}% (${jobMatch.matchedTerms.length}/${jobMatch.totalTerms} requisitos)`
+      });
+    } else {
+      if (jobMatch.matchPct < 40) score -= 4;
+      if (jobMatch.missingTerms.length > 0) {
+        issues.push(`Del aviso pegado faltan en tu CV: ${jobMatch.missingTerms.slice(0, 5).join(', ')}.`);
+        quickWins.push(`Incluye literal si los dominas: ${jobMatch.missingTerms.slice(0, 4).join(', ')}.`);
+      }
+      checks.push({
+        id: 'job_offer',
+        label: 'Aviso pegado',
+        status: 'warn',
+        detail: `${jobMatch.matchPct}% (${jobMatch.matchedTerms.length}/${jobMatch.totalTerms} requisitos)`
+      });
+    }
   }
 
   score = Math.max(20, Math.min(96, Math.round(score)));
@@ -413,6 +591,7 @@ function buildDeterministicAtsEvaluation({
     issues: issues.slice(0, 5),
     foundKeywords,
     missingKeywords,
+    jobMatch,
     quickWins: quickWins.slice(0, 4),
     checks,
     extractedPreview,
@@ -433,6 +612,7 @@ export async function evaluateCvAts({
   pdfBase64 = '',
   targetRole = '',
   targetCountry = 'PE',
+  jobOfferText = '',
   needsMultimodal = false,
   llmConfig = {},
   runtimeConfig
@@ -444,6 +624,7 @@ export async function evaluateCvAts({
     multiColumnLines,
     targetRole,
     targetCountry,
+    jobOfferText,
     needsMultimodal
   });
   const provider = llmConfig?.provider || 'local_heuristic';

@@ -18,6 +18,61 @@
   <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/landing.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "Evaluador gratuito de CV para filtros ATS de Computrabajo y Bumeran",
+        "url": "https://submittcv.com/evaluar-cv",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "es",
+        "description": "Analiza gratis en segundos tu CV en PDF y compara sus requisitos frente a cualquier vacante de Computrabajo o Bumeran en Perú, México y Colombia.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "PEN"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "Submitt",
+          "url": "https://submittcv.com"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "¿Cómo evalúa Submitt mi CV frente a un aviso de Computrabajo o Bumeran?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Extrae el texto real del PDF tal como lo lee un lector automático, revisa si el archivo es una imagen o mezcla dos columnas, valida fechas y métricas, y compara tu contenido contra los términos clave del puesto o de la vacante pegada."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "¿Qué pasa si exporté mi CV desde Canva en dos columnas?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Muchos diseños de Canva en dos columnas intercalan fechas de experiencia con barras de habilidades al extraer texto plano. El evaluador muestra exactamente esa lectura lineal para que corrijas el orden antes de postular."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "¿Evaluar mi CV tiene costo o pide tarjeta?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. El diagnóstico ATS y la comparación de requisitos contra un aviso son gratuitos, no requieren tarjeta y funcionan desde celular o computadora."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 
 <body class="landing-body" data-page="evaluate-cv">
@@ -121,6 +176,14 @@
             </label>
           </div>
 
+          <details id="evalJobOfferDetails" class="l-eval-offer-details">
+            <summary>Comparar contra un aviso de Computrabajo o Bumeran (opcional)</summary>
+            <label class="field">
+              <span class="sr-only">Pega aquí los requisitos del aviso</span>
+              <textarea id="evalJobDescription" rows="4" maxlength="6000" placeholder="Pega aquí las funciones o requisitos de la vacante para medir cuántas palabras clave cubres..."></textarea>
+            </label>
+          </details>
+
           <button type="submit" id="evalSubmitBtn" class="btn btn-primary btn-full btn-lg">Analizar mi CV gratis</button>
           <p id="evalNotice" class="notice hidden m-0"></p>
         </form>
@@ -160,6 +223,7 @@
             <div class="l-eval-box">
               <h2>Palabras clave del puesto</h2>
               <div id="evalKeywordsWrap" class="l-eval-kw-stack"></div>
+              <div id="evalJobMatchWrap" class="l-eval-jobmatch hidden"></div>
             </div>
 
             <div class="l-eval-box">
@@ -233,6 +297,51 @@
             <p>Si faltan meses de inicio y cierre o términos concretos del puesto, quedas detrás de postulantes con datos verificables.</p>
           </article>
         </div>
+
+        <aside class="l-answer-callout" aria-label="Resumen técnico de lectura ATS">
+          <p class="m-0">
+            Para pasar los filtros automáticos de Computrabajo y Bumeran, tu CV en PDF debe exportarse con texto seleccionable desde Word o Google Docs en una sola columna continua, incluir fechas con mes y año en cada empleo, y coincidir literal con las herramientas y funciones pedidas en la vacante.
+          </p>
+        </aside>
+
+        <div class="l-eval-guide-links">
+          <div class="stack gap-xs">
+            <h2>Guías de CV y preguntas filtro por carrera</h2>
+            <p class="small muted m-0">Revisa las palabras clave más buscadas y preguntas reales de reclutadores antes de subir tu archivo:</p>
+          </div>
+          <div class="l-eval-guide-chips">
+            <a href="/cv-ats/contabilidad-finanzas" class="btn btn-ghost btn-sm">Contabilidad y finanzas</a>
+            <a href="/cv-ats/ventas-comercial" class="btn btn-ghost btn-sm">Ventas y comercial</a>
+            <a href="/cv-ats/administracion-asistencia" class="btn btn-ghost btn-sm">Administración</a>
+            <a href="/cv-ats/logistica-almacen" class="btn btn-ghost btn-sm">Logística y almacén</a>
+            <a href="/cv-ats/sistemas-ti-datos" class="btn btn-ghost btn-sm">Sistemas, TI y datos</a>
+            <a href="/cv-ats/atencion-cliente-caja" class="btn btn-ghost btn-sm">Atención al cliente</a>
+            <a href="/cv-ats" class="btn btn-secondary btn-sm">Ver todas las guías</a>
+            <a href="/comparar-herramientas-cv-computrabajo" class="btn btn-ghost btn-sm">Comparar herramientas</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="l-section l-section-surface">
+      <div class="l-wrap l-faq-wrap">
+        <div class="l-sec-head">
+          <h2 class="l-h2">Preguntas sobre la evaluación ATS</h2>
+        </div>
+        <div class="l-faq-list">
+          <details class="l-faq-item">
+            <summary>¿Cómo evalúa Submitt mi CV frente a un aviso de Computrabajo o Bumeran?</summary>
+            <p>Extrae el texto real del PDF tal como lo lee un lector automático, revisa si el archivo es una imagen o mezcla dos columnas, valida fechas y métricas, y compara tu contenido contra los términos clave del puesto o de la vacante pegada.</p>
+          </details>
+          <details class="l-faq-item">
+            <summary>¿Qué pasa si exporté mi CV desde Canva en dos columnas?</summary>
+            <p>Muchos diseños de Canva en dos columnas intercalan fechas de experiencia con barras de habilidades al extraer texto plano. El evaluador muestra exactamente esa lectura lineal para que corrijas el orden antes de postular.</p>
+          </details>
+          <details class="l-faq-item">
+            <summary>¿Evaluar mi CV tiene costo o pide tarjeta?</summary>
+            <p>No. El diagnóstico ATS y la comparación de requisitos contra un aviso son gratuitos, no requieren tarjeta y funcionan desde celular o computadora.</p>
+          </details>
+        </div>
       </div>
     </section>
   </main>
@@ -248,8 +357,9 @@
           <a href="/#como-funciona">Cómo funciona</a>
           <a href="/#precios">Precios</a>
           <a href="/evaluar-cv">Evaluar CV</a>
+          <a href="/cv-ats">Guías ATS</a>
           <a href="/alianzas">Alianzas</a>
-          <a href="/contacto">Contacto</a>
+          <a href="/blog">Blog</a>
           <a href="/login">Entrar</a>
         </div>
       </div>

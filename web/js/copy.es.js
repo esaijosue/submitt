@@ -416,6 +416,11 @@ export const WEB_COPY = {
       rawCleanOk: 'Lectura lineal extraída directo de tu PDF:',
       keywordFoundPrefix: 'Detectadas:',
       keywordMissingPrefix: 'Faltan:',
+      jobMatchHeader: (pct, matchedCount, totalCount) =>
+        `Coincidencia con el aviso pegado: ${pct}% (${matchedCount} de ${totalCount} requisitos)`,
+      jobMatchFoundPrefix: 'Cubres:',
+      jobMatchMissingPrefix: 'Te falta mencionar:',
+      jobMatchAllCovered: 'Tu CV incluye los términos clave extraídos del aviso.',
       scoreLabels: {
         high: 'Competitivo',
         mid: 'Mejorable',

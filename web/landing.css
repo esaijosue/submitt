@@ -2015,8 +2015,160 @@
   padding: 24px;
 }
 
+.l-eval-offer-details {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  padding: 10px 12px;
+}
+
+.l-eval-offer-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.l-eval-offer-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.l-eval-offer-details summary::after {
+  content: "+";
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.l-eval-offer-details[open] summary::after {
+  content: "−";
+}
+
+.l-eval-offer-details textarea {
+  margin-top: 10px;
+  min-height: 92px;
+  resize: vertical;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.l-eval-jobmatch {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.l-eval-jobmatch-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.l-answer-callout {
+  margin-top: 28px;
+  padding: 20px 22px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 12px 12px 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--text);
+}
+
+.l-eval-guide-links {
+  margin-top: 28px;
+  padding: 22px 24px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.l-eval-guide-links h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.l-eval-guide-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.l-guide-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.l-guide-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.l-guide-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+}
+
+.l-guide-card h2 {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.l-guide-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.58;
+  color: var(--muted);
+}
+
+.l-guide-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.l-guide-tag {
+  display: inline-flex;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
 @media (max-width: 960px) {
-  .l-eval-checks-grid {
+  .l-eval-checks-grid,
+  .l-guide-hub-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .l-eval-lab-grid,
@@ -2030,7 +2182,8 @@
 @media (max-width: 600px) {
   .l-eval-inputs,
   .l-eval-head-card,
-  .l-eval-checks-grid {
+  .l-eval-checks-grid,
+  .l-guide-hub-grid {
     grid-template-columns: 1fr;
   }
 }

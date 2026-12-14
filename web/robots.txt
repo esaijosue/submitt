@@ -1,3 +1,70 @@
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+Disallow: /cuenta
+Disallow: /admin
+Disallow: /account.html
+Disallow: /admin.html
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+Disallow: /cuenta
+Disallow: /admin
+Disallow: /account.html
+Disallow: /admin.html
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /cuenta
+Disallow: /admin
+Disallow: /account.html
+Disallow: /admin.html
+
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+Disallow: /cuenta
+Disallow: /admin
+Disallow: /account.html
+Disallow: /admin.html
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /cuenta
+Disallow: /admin
+Disallow: /account.html
+Disallow: /admin.html
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /cuenta
+Disallow: /admin
+Disallow: /account.html
+Disallow: /admin.html
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /cuenta
+Disallow: /admin
+Disallow: /account.html
+Disallow: /admin.html
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /api/
+Disallow: /cuenta
+Disallow: /admin
+Disallow: /account.html
+Disallow: /admin.html
+
 User-agent: *
 Allow: /
 Disallow: /api/

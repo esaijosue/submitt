@@ -400,6 +400,7 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
       targetCountry: ['PE', 'MX', 'CO'].includes(String(body.targetCountry || '').toUpperCase())
         ? String(body.targetCountry).toUpperCase()
         : 'PE',
+      jobOfferText: String(body.jobDescription || '').trim().slice(0, 6000),
       llmConfig: { provider: 'local_heuristic' },
       runtimeConfig: config
     });

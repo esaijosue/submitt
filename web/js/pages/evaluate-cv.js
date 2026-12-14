@@ -49,7 +49,12 @@ export function initEvaluateCvPage() {
   const strengthsEl = document.getElementById('evalStrengthsList');
   const issuesEl = document.getElementById('evalIssuesList');
   const keywordsEl = document.getElementById('evalKeywordsWrap');
+  const jobMatchEl = document.getElementById('evalJobMatchWrap');
   const quickWinsEl = document.getElementById('evalQuickWinsList');
+  const targetRoleInput = document.getElementById('evalTargetRole');
+  const targetCountrySelect = document.getElementById('evalTargetCountry');
+  const jobOfferDetails = document.getElementById('evalJobOfferDetails');
+  const jobDescInput = document.getElementById('evalJobDescription');
 
   const packCta = document.getElementById('evalPackCta');
   const leadForm = document.getElementById('evalLeadForm');
@@ -69,6 +74,21 @@ export function initEvaluateCvPage() {
     packCta.href = getToken()
       ? `${ROUTES.account}?tab=billing&plan=accelerator_250`
       : `${ROUTES.login}?mode=register&plan=accelerator_250`;
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const presetRole = params.get('puesto')?.trim().slice(0, 100);
+  if (presetRole && targetRoleInput && !targetRoleInput.value) {
+    targetRoleInput.value = presetRole;
+  }
+  const presetCountry = (params.get('pais') || params.get('mercado') || '').trim().toUpperCase();
+  if (['PE', 'MX', 'CO'].includes(presetCountry) && targetCountrySelect) {
+    targetCountrySelect.value = presetCountry;
+  }
+  const presetOffer = params.get('aviso')?.trim().slice(0, 6000);
+  if (presetOffer && jobDescInput && !jobDescInput.value) {
+    jobDescInput.value = presetOffer;
+    if (jobOfferDetails) jobOfferDetails.open = true;
   }
 
   const acceptPdfFile = (file) => {
@@ -122,11 +142,16 @@ export function initEvaluateCvPage() {
       setNotice(noticeEl, copy.missingPdf, 'err');
       return;
     }
-    const targetRole = document.getElementById('evalTargetRole')?.value.trim() || '';
-    const targetCountry = document.getElementById('evalTargetCountry')?.value || 'PE';
+    const targetRole = targetRoleInput?.value.trim() || '';
+    const targetCountry = targetCountrySelect?.value || 'PE';
+    const jobDescription = jobDescInput?.value.trim() || '';
 
     setNotice(noticeEl, copy.analyzing, 'ok');
-    trackEvent('cv_eval_started', { country: targetCountry, has_role: Boolean(targetRole) });
+    trackEvent('cv_eval_started', {
+      country: targetCountry,
+      has_role: Boolean(targetRole),
+      has_job_offer: Boolean(jobDescription)
+    });
 
     withButtonBusy(submitBtn, async () => {
       try {
@@ -137,7 +162,8 @@ export function initEvaluateCvPage() {
             fileName: selectedFile.name,
             pdfBase64,
             targetRole,
-            targetCountry
+            targetCountry,
+            jobDescription
           })
         });
         const ev = res?.evaluation;
@@ -189,6 +215,33 @@ export function initEvaluateCvPage() {
               parts.push(`<div class="l-eval-kw-group"><span class="small muted">${escapeHtml(copy.keywordMissingPrefix)}</span> ${missing.map((k) => `<span class="pill pill-warn">${escapeHtml(k)}</span>`).join('')}</div>`);
             }
             keywordsEl.innerHTML = parts.join('');
+          }
+        }
+
+        if (jobMatchEl) {
+          const jm = ev.jobMatch;
+          if (jm && Number(jm.totalTerms || 0) > 0) {
+            const matched = Array.isArray(jm.matchedTerms) ? jm.matchedTerms : [];
+            const missingJm = Array.isArray(jm.missingTerms) ? jm.missingTerms : [];
+            const jmParts = [
+              `<p class="l-eval-jobmatch-title">${escapeHtml(copy.jobMatchHeader(jm.matchPct, matched.length, jm.totalTerms))}</p>`
+            ];
+            if (jm.experienceHint) {
+              jmParts.push(`<p class="small muted m-0">${escapeHtml(jm.experienceHint)}</p>`);
+            }
+            if (matched.length) {
+              jmParts.push(`<div class="l-eval-kw-group"><span class="small muted">${escapeHtml(copy.jobMatchFoundPrefix)}</span> ${matched.map((k) => `<span class="pill pill-ok">${escapeHtml(k)}</span>`).join('')}</div>`);
+            }
+            if (missingJm.length) {
+              jmParts.push(`<div class="l-eval-kw-group"><span class="small muted">${escapeHtml(copy.jobMatchMissingPrefix)}</span> ${missingJm.map((k) => `<span class="pill pill-warn">${escapeHtml(k)}</span>`).join('')}</div>`);
+            } else if (!missingJm.length && matched.length) {
+              jmParts.push(`<p class="small muted m-0">${escapeHtml(copy.jobMatchAllCovered)}</p>`);
+            }
+            jobMatchEl.innerHTML = jmParts.join('');
+            jobMatchEl.classList.remove('hidden');
+          } else {
+            jobMatchEl.innerHTML = '';
+            jobMatchEl.classList.add('hidden');
           }
         }
 
