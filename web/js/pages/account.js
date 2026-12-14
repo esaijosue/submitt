@@ -226,18 +226,23 @@ export function initAccountPage() {
   const voucherBtn = document.getElementById('voucherRedeemBtn');
   const voucherMsgEl = document.getElementById('voucherMsg');
   const atsDownloadBtn = document.getElementById('downloadAtsCvBtn');
+  const atsCardDownloadBtn = document.getElementById('downloadAtsPdfCardBtn');
+  const atsTargetRoleInput = document.getElementById('atsTargetRoleInput');
+  const atsToolkitCard = document.getElementById('acceleratorToolkitCard');
+  const atsToolkitBadge = document.getElementById('atsToolkitBadge');
+  const atsFilterGuideList = document.getElementById('atsFilterGuideList');
   const cvUploadStatusEl = document.getElementById('cvUploadStatus');
 
-  atsDownloadBtn?.addEventListener('click', () => {
+  function triggerAtsPdfDownload(triggerBtn, targetRole = '') {
     const planId = lastAccountData?.user?.planId || 'free';
     const isAdmin = lastAccountData?.user?.role === 'admin';
     if (planId !== 'accelerator_250' && !isAdmin) {
       document.querySelector('.nav-item[data-tab="billing"]')?.click();
       const accelPlan = availablePlans.find((p) => p.id === 'accelerator_250');
-      if (accelPlan) directCheckout.openForPlan(accelPlan, atsDownloadBtn);
+      if (accelPlan) directCheckout.openForPlan(accelPlan, triggerBtn);
       return;
     }
-    withButtonBusy(atsDownloadBtn, async () => {
+    withButtonBusy(triggerBtn, async () => {
       try {
         const res = await fetch(ENDPOINTS.profileAtsCv, {
           method: 'POST',
@@ -245,7 +250,7 @@ export function initAccountPage() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${getToken()}`
           },
-          body: JSON.stringify({})
+          body: JSON.stringify({ targetRole: String(targetRole || '').trim() })
         });
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
@@ -263,7 +268,10 @@ export function initAccountPage() {
         setNotice(cvUploadStatusEl, err.message || WEB_COPY.cv.atsDownloadError, 'err');
       }
     });
-  });
+  }
+
+  atsDownloadBtn?.addEventListener('click', () => triggerAtsPdfDownload(atsDownloadBtn, atsTargetRoleInput?.value || ''));
+  atsCardDownloadBtn?.addEventListener('click', () => triggerAtsPdfDownload(atsCardDownloadBtn, atsTargetRoleInput?.value || ''));
 
   const extLink = document.getElementById('onboardExtLink');
   if (extLink) extLink.href = EXTENSION_STORE_URL;
@@ -286,6 +294,7 @@ export function initAccountPage() {
   copyReferralBtn?.addEventListener('click', async () => {
     const url = referralUrlInput?.value?.trim() || '';
     if (!url) return;
+    trackEvent('referral_shared', { referral_code: lastAccountData?.user?.referralCode || '' });
     try {
       await navigator.clipboard.writeText(url);
       setNotice(referralNoticeEl, WEB_COPY.landing.growth.referralCopied, 'ok');
@@ -391,6 +400,31 @@ export function initAccountPage() {
         const canDownloadAts = me?.user?.planId === 'accelerator_250' || me?.user?.role === 'admin';
         atsDownloadBtn.classList.toggle('hidden', !hasAnyCv);
         atsDownloadBtn.textContent = canDownloadAts ? WEB_COPY.cv.atsDownloadBtn : WEB_COPY.cv.atsLockedBtn;
+      }
+      if (atsToolkitCard) {
+        const canDownloadAts = me?.user?.planId === 'accelerator_250' || me?.user?.role === 'admin';
+        atsToolkitCard.classList.toggle('hidden', !hasAnyCv);
+        if (atsToolkitBadge) {
+          atsToolkitBadge.textContent = canDownloadAts ? WEB_COPY.cv.atsActiveBadge : WEB_COPY.cv.atsLockedBadge;
+          atsToolkitBadge.className = `pill ${canDownloadAts ? 'pill-ok' : 'pill-accent'}`;
+        }
+        if (atsCardDownloadBtn) {
+          atsCardDownloadBtn.textContent = canDownloadAts ? WEB_COPY.cv.atsDownloadBtn : WEB_COPY.cv.atsLockedBtn;
+        }
+        if (atsFilterGuideList) {
+          const prefs = me?.preferences || {};
+          const prof = me?.profile || {};
+          const salaryTxt = prefs.expectedSalaryPen
+            ? WEB_COPY.cv.filterGuideSalaryOk(prefs.expectedSalaryPen)
+            : WEB_COPY.cv.filterGuideSalaryMissing;
+          const expTxt = prof.yearsExperience !== null && prof.yearsExperience !== undefined
+            ? WEB_COPY.cv.filterGuideExpOk(prof.yearsExperience)
+            : WEB_COPY.cv.filterGuideExpMissing;
+          const locTxt = WEB_COPY.cv.filterGuideLoc(prefs.district || prof.district || '', prefs.availability || '');
+          atsFilterGuideList.innerHTML = [salaryTxt, expTxt, locTxt]
+            .map((line) => `<li>${escapeHtml(line)}</li>`)
+            .join('');
+        }
       }
 
       availablePlans = plansRes.plans || [];

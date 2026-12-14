@@ -10,6 +10,17 @@ export function initAlliancesPage() {
   const submitBtn = document.getElementById('allianceSubmitBtn');
   if (!form || !statusEl) return;
 
+  document.querySelectorAll('.preset-b2b-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const typeSel = document.getElementById('allianceType');
+      const volInput = document.getElementById('allianceVolume');
+      if (typeSel && btn.dataset.type) typeSel.value = btn.dataset.type;
+      if (volInput && btn.dataset.volume) volInput.value = btn.dataset.volume;
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('allianceOrg')?.focus();
+    });
+  });
+
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const type = document.getElementById('allianceType')?.value || 'b2b';

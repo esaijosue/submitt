@@ -1,5 +1,7 @@
 export const DEFAULT_API_BASE = 'https://submittcv.com';
 
+export const EXTENSION_REVIEW_URL = 'https://chromewebstore.google.com/detail/dcinjcbdnocoimebcfdcepoholcjblin/reviews';
+
 export const WEB_APP_ORIGINS = [
   'https://submittcv.com',
   'https://www.submittcv.com',
@@ -18,7 +20,9 @@ export const STORAGE_KEYS = {
   manuallyOpenedTabs: 'manuallyOpenedTabs',
   autopilotConfig: 'autopilotConfig',
   autopilotState: 'autopilotState',
-  antiBanState: 'antiBanState'
+  antiBanState: 'antiBanState',
+  appliedSuccessTotal: 'appliedSuccessTotal',
+  reviewPromptDismissed: 'cwsReviewPromptDismissed'
 };
 
 export const WEB_STORAGE_KEYS = {

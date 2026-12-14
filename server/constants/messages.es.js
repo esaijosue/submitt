@@ -41,7 +41,8 @@ export const MESSAGES = {
     syncNoteKept: (notes) => `Se mantiene tu ${notes.join(' y ')} de Submitt.`,
     defaultAvailability: 'Inmediata',
     atsRequiresAccelerator: 'La descarga de CV formato ATS en PDF se incluye en el Pack Acelerador (S/ 79 · 60 días).',
-    atsEmptyProfileFallback: 'Completa tus datos en Mi cuenta para generar el CV en formato ATS.'
+    atsEmptyProfileFallback: 'Completa tus datos en Mi cuenta para generar el CV en formato ATS.',
+    invalidLeadEmail: 'Ingresa un correo electrónico real (sin correos temporales).'
   },
   apply: {
     uploadCvFirst: 'Primero sube tu CV en PDF.',

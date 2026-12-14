@@ -998,7 +998,7 @@ try {
   assert.equal(overview.data.metrics.revenuePen, 15);
 
   // Páginas públicas con URLs limpias (sin .html) y compatibilidad retroactiva
-  for (const pagePath of ['/', '/login', '/cuenta', '/admin', '/blog', '/blog/', '/blog/cv-formato-ats-computrabajo-bumeran', '/blog/pretension-salarial-computrabajo-bumeran', '/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran', '/blog/preguntas-filtro-computrabajo-bumeran', '/blog/computrabajo-vs-bumeran-vs-linkedin-peru', '/privacidad', '/terminos', '/cookies', '/contacto', '/login.html']) {
+  for (const pagePath of ['/', '/login', '/cuenta', '/admin', '/blog', '/blog/', '/blog/cv-formato-ats-computrabajo-bumeran', '/blog/pretension-salarial-computrabajo-bumeran', '/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran', '/blog/preguntas-filtro-computrabajo-bumeran', '/blog/computrabajo-vs-bumeran-vs-linkedin-peru', '/blog/pretension-salarial-computrabajo-mexico', '/blog/hoja-de-vida-ats-computrabajo-colombia', '/privacidad', '/terminos', '/cookies', '/contacto', '/login.html']) {
     const pageRes = await fetch(`${BASE}${pagePath}`);
     assert.equal(pageRes.status, 200, `${pagePath} debe responder 200`);
     assert.ok(pageRes.headers.get('content-type')?.includes('text/html'));
@@ -1023,7 +1023,7 @@ try {
   assert.equal(notFoundAsset.status, 404);
   assert.ok(notFoundAsset.headers.get('content-type')?.includes('text/plain'));
 
-  for (const coverPath of ['/public/blog/cv-formato-ats-computrabajo-bumeran', '/public/blog/pretension-salarial-computrabajo-bumeran', '/public/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran', '/public/blog/preguntas-filtro-computrabajo-bumeran', '/public/blog/computrabajo-vs-bumeran-vs-linkedin-peru']) {
+  for (const coverPath of ['/public/blog/cv-formato-ats-computrabajo-bumeran', '/public/blog/pretension-salarial-computrabajo-bumeran', '/public/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran', '/public/blog/preguntas-filtro-computrabajo-bumeran', '/public/blog/computrabajo-vs-bumeran-vs-linkedin-peru', '/public/blog/pretension-salarial-computrabajo-mexico', '/public/blog/hoja-de-vida-ats-computrabajo-colombia']) {
     const imgRes = await fetch(`${BASE}${coverPath}`);
     assert.equal(imgRes.status, 200, `${coverPath} debe responder 200`);
     assert.ok(imgRes.headers.get('content-type')?.startsWith('image/'));
@@ -2302,6 +2302,36 @@ try {
   const roundtripText = await extractTextFromPdfBase64(downloadedPdfBuf.toString('base64'));
   assert.ok(roundtripText.text.includes('Mateo Quispe'));
   assert.ok(roundtripText.text.includes('Jefe de Almac'));
+
+  // Captura de lead en /evaluar-cv -> almacenamiento, bloqueo temporal y visibilidad en Marketing Broadcast
+  const disposableLead = await req('/api/public/evaluate-cv/lead', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'trampa@mailinator.com', score: 40 })
+  });
+  assert.equal(disposableLead.status, 400);
+
+  const okLead = await req('/api/public/evaluate-cv/lead', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: 'lead_ats_movil@gmail.com',
+      targetRole: 'Analista Contable',
+      targetCountry: 'MX',
+      score: 64,
+      summary: 'Falta incluir cifras e indicadores.',
+      issues: ['Sin cifras medibles'],
+      missingKeywords: ['conciliaciones']
+    })
+  });
+  assert.equal(okLead.status, 201);
+  assert.equal(okLead.data.ok, true);
+
+  const mktLeadRecRes = await req('/api/admin/marketing/recipients', {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(mktLeadRecRes.status, 200);
+  const evalLeadRec = mktLeadRecRes.data.recipients.find((r) => r.email === 'lead_ats_movil@gmail.com');
+  assert.ok(evalLeadRec, 'Lead de /evaluar-cv debe figurar en /admin Marketing');
+  assert.equal(evalLeadRec.lifecycleState, 'CV_EVAL_LEAD');
 
   console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Growth, Evaluador ATS, Caché) verificado');
 } finally {

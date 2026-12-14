@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="Ilustración sobre cálculo numérico de pretensión salarial en Computrabajo México">
+  <defs>
+    <linearGradient id="bgMx" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#EFF6FF" />
+    </linearGradient>
+    <filter id="shMx" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.06" />
+    </filter>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bgMx)" />
+  <rect x="140" y="130" width="460" height="460" rx="20" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2" filter="url(#shMx)" />
+  <text x="180" y="195" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="600" fill="#0F172A">Pregunta filtro · Computrabajo MX</text>
+  <text x="180" y="232" font-family="Inter, Arial, sans-serif" font-size="16" fill="#64748B">Pretensión salarial mensual (MXN)</text>
+  <rect x="180" y="268" width="380" height="64" rx="12" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.5" />
+  <text x="204" y="308" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="600" fill="#B91C1C">"0" o "A tratar" -> Descartado</text>
+  <rect x="180" y="362" width="380" height="64" rx="12" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.5" />
+  <text x="204" y="402" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="600" fill="#047857">22000 (entero limpio) -> Aprobado</text>
+  <rect x="180" y="458" width="380" height="84" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1" />
+  <text x="204" y="494" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#334155">Regla rápida en México</text>
+  <text x="204" y="520" font-family="Inter, Arial, sans-serif" font-size="14" fill="#64748B">Bruto = Neto + ISR + IMSS antes de responder</text>
+
+  <rect x="660" y="160" width="480" height="400" rx="20" fill="#0F172A" filter="url(#shMx)" />
+  <text x="704" y="220" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="600" fill="#F8FAFC">Filtro automático Submitt</text>
+  <rect x="704" y="254" width="392" height="72" rx="12" fill="#1E293B" />
+  <text x="728" y="286" font-family="Inter, Arial, sans-serif" font-size="14" fill="#94A3B8">Vacante: Coordinador Administrativo · CDMX</text>
+  <text x="728" y="310" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="600" fill="#38BDF8">Sueldo publicado: $24,000 MXN brutos</text>
+  <rect x="704" y="346" width="392" height="72" rx="12" fill="#1E293B" />
+  <text x="728" y="378" font-family="Inter, Arial, sans-serif" font-size="14" fill="#94A3B8">Tu mínimo configurado</text>
+  <text x="728" y="402" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="600" fill="#34D399">$20,000 MXN -> Envío permitido (0 inventos)</text>
+  <rect x="704" y="446" width="220" height="52" rx="10" fill="#2563EB" />
+  <text x="740" y="478" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="600" fill="#FFFFFF">Postulación verificada</text>
+</svg>

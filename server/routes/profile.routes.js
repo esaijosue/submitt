@@ -7,6 +7,11 @@ import { buildCleanAtsCvPdfBuffer, evaluateCvAts } from '../cv-ats.js';
 import { mergeProfileWithPortalGateway, parseCvWithGateway } from '../llm-gateway.js';
 import { getClientIp } from '../http/rate-limit.js';
 import { buildCvFingerprint, buildDefaultPreferences, normalizePhoneTail } from '../db/defaults.js';
+import { canonicalizeEmail, isDisposableEmail } from '../auth/email-guard.js';
+import { isEmailConfigured, sendEmail } from '../email/mailer.js';
+import { resolveEmailPublicOrigin } from '../marketing/origin.js';
+import { buildUnsubscribeUrls } from '../marketing/engine.js';
+import { renderCustomBroadcastEmail } from '../marketing/templates.js';
 import { hasUserCvPdf, readUserCvPdf, saveUserCvPdf } from '../storage/cv-storage.js';
 
 function sanitizeStringArray(raw, { lowercase = false, maxItems = 60 } = {}) {
@@ -93,7 +98,7 @@ function sanitizePrefsPatch(existing, patch) {
   return next;
 }
 
-export async function handleProfileRoutes({ req, res, pathname, repo, config, realtime, cvLimiter }) {
+export async function handleProfileRoutes({ req, res, pathname, repo, config, realtime, cvLimiter, authLimiter }) {
   if (req.method === 'POST' && pathname === '/api/profile/cv') {
     const user = await getAuthUser(req, repo, config.jwtSecret);
     if (!user) throw httpError.unauthorized();
@@ -397,6 +402,78 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
       runtimeConfig: config
     });
     sendJson(req, res, 200, { ok: true, evaluation }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/public/evaluate-cv/lead') {
+    authLimiter?.consume(`pub-eval-lead:${getClientIp(req, config)}`);
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || isDisposableEmail(email)) {
+      throw httpError.badRequest(MESSAGES.profile.invalidLeadEmail);
+    }
+
+    const targetRole = String(body.targetRole || '').trim().slice(0, 120);
+    const targetCountry = ['PE', 'MX', 'CO'].includes(String(body.targetCountry || '').toUpperCase())
+      ? String(body.targetCountry).toUpperCase()
+      : 'PE';
+    const score = Number.isFinite(Number(body.score)) ? Math.max(0, Math.min(100, Math.round(Number(body.score)))) : 0;
+    const summary = String(body.summary || '').trim().slice(0, 500);
+    const issues = Array.isArray(body.issues) ? body.issues.map((x) => String(x || '').slice(0, 220)).filter(Boolean).slice(0, 5) : [];
+    const missingKeywords = Array.isArray(body.missingKeywords)
+      ? body.missingKeywords.map((x) => String(x || '').slice(0, 80)).filter(Boolean).slice(0, 8)
+      : [];
+
+    const lead = await repo.upsertCvEvalLead({
+      email,
+      canonicalEmail: canonicalizeEmail(email),
+      targetRole,
+      targetCountry,
+      score,
+      summary,
+      issues,
+      missingKeywords
+    });
+
+    let emailSent = false;
+    if (isEmailConfigured(config) && lead.marketingOptIn !== false) {
+      const origin = resolveEmailPublicOrigin(config);
+      const { pageUrl, oneClickApiUrl } = buildUnsubscribeUrls(lead.unsubscribeToken, origin);
+      const issuesBlock = issues.length ? issues.map((i) => `- ${i}`).join('\n') : '- Revisa palabras clave y logros cuantificables en tu CV.';
+      const roleTxt = targetRole ? ` para ${targetRole}` : '';
+      const rendered = renderCustomBroadcastEmail({
+        subject: `Tu diagnóstico ATS (${score}/100) y enlace de Submitt para PC`,
+        preheader: 'Guarda este correo para abrir Submitt desde Google Chrome en tu computadora.',
+        headline: `Resultado ATS${roleTxt}: ${score}/100`,
+        bodyText: `${summary || 'Revisamos tu PDF contra filtros automáticos.'}\n\nPuntos detectados:\n${issuesBlock}\n\nCuando abras tu computadora con Google Chrome, entra al enlace de abajo para reclamar tus 10 postulaciones gratis o activar tu CV reordenado en PDF con el Pack Acelerador.`,
+        highlightBox: missingKeywords.length ? `Palabras clave sugeridas: ${missingKeywords.join(', ')}` : 'Pack Acelerador (S/ 79): 250 postulaciones por 60 días + PDF formato ATS limpio.',
+        ctaLabel: 'Abrir Submitt en Chrome (PC)',
+        ctaPathOrUrl: '/?utm_source=eval_lead_email',
+        psNote: 'Si postulas esta semana intensivamente, revisa el Pack Acelerador en /cuenta?tab=billing&plan=accelerator_250.',
+        fullName: email.split('@')[0],
+        email,
+        planId: 'free',
+        creditsBalance: 10,
+        dailyLimit: 10,
+        unsubscribeUrl: pageUrl,
+        baseUrl: origin
+      });
+      void sendEmail({
+        config,
+        channel: 'MARKETING',
+        to: email,
+        subject: rendered.subject,
+        text: rendered.text,
+        html: rendered.html,
+        headers: {
+          'List-Unsubscribe': `<${oneClickApiUrl}>, <${pageUrl}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'
+        }
+      }).catch(() => {});
+      emailSent = true;
+    }
+
+    sendJson(req, res, 201, { ok: true, leadId: lead.id, emailSent }, config);
     return true;
   }
 

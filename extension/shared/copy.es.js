@@ -156,7 +156,11 @@ export const SP_COPY = {
     noCreditsBody: 'Sin postulaciones disponibles. Recarga créditos en Mi Cuenta.',
     answersSavedCount: (n) => `${n} ${n === 1 ? 'respuesta guardada' : 'respuestas guardadas'}`,
     matchedSummary: (kws) => `Coincidencias: ${kws.join(', ')}`,
-    optionSelectedValue: 'Sí / Seleccionado'
+    optionSelectedValue: 'Sí / Seleccionado',
+    reviewPromptTitle: '¿Te ahorró tiempo Submitt?',
+    reviewPromptBody: 'Ya llevas al menos 5 postulaciones exitosas. Una reseña rápida en Chrome Web Store ayuda a que otros postulantes encuentren la extensión.',
+    reviewPromptRateBtn: 'Dejar reseña',
+    reviewPromptLaterBtn: 'Ahora no'
   },
   prefs: {
     learnedFactsTitle: 'Respuestas guardadas por el agente',

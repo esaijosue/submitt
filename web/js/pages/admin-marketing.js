@@ -116,6 +116,10 @@ export function createAdminMarketingController() {
         opt.textContent = s.label;
         recSel.appendChild(opt);
       });
+      const leadOpt = document.createElement('option');
+      leadOpt.value = 'CV_EVAL_LEAD';
+      leadOpt.textContent = 'Evaluó CV sin cuenta (/evaluar-cv)';
+      recSel.appendChild(leadOpt);
     }
   }
 

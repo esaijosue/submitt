@@ -153,18 +153,43 @@
 
           <section class="l-subcard stack">
             <div>
-              <h2>¿Estás en el celular?</h2>
+              <h2>Recibe tu diagnóstico y link para PC</h2>
               <p class="small muted m-0">
-                Guarda el enlace para instalar la extensión de Submitt en Google Chrome cuando abras tu computadora y usar tus 10 envíos gratis.
+                Si estás en el celular, déjanos tu correo para enviarte el detalle de este resultado y el enlace directo para instalar Submitt en Chrome desde tu computadora.
               </p>
             </div>
+            <form id="evalLeadForm" class="growth-inline-row">
+              <input type="email" id="evalLeadEmailInput" placeholder="tu@correo.com" maxlength="160" required />
+              <button type="submit" id="evalLeadSubmitBtn" class="btn btn-secondary btn-sm">Enviar</button>
+            </form>
+            <p id="evalLeadNotice" class="notice hidden m-0"></p>
             <div class="row wrap gap-sm">
-              <button type="button" id="evalCopyPcLinkBtn" class="btn btn-secondary btn-sm">Copiar enlace para mi PC</button>
-              <a id="evalEmailReminderLink" href="mailto:" class="btn btn-ghost btn-sm">Enviarme recordatorio</a>
+              <button type="button" id="evalCopyPcLinkBtn" class="btn btn-ghost btn-sm">Copiar enlace PC</button>
+              <a id="evalEmailReminderLink" href="mailto:" class="btn btn-ghost btn-sm">Abrir en app de correo</a>
             </div>
             <p id="evalPcNotice" class="notice hidden m-0"></p>
           </section>
         </div>
+
+        <section class="panel stack mb-0">
+          <h2 class="panel-title m-0">Ejemplo real: cómo lee Computrabajo/Bumeran un PDF antes vs después del formato ATS</h2>
+          <div class="l-subpage-grid">
+            <div class="l-subcard">
+              <p class="small semibold m-0">Antes (diseño en dos columnas de Canva)</p>
+              <pre class="growth-codes-pre mt-xs">HABILIDADES | EXPERIENCIA LABORAL
+Excel 80%   | Asistente Administrativo - Lima
+SAP         | • Manejo de facturas y proveedores
+Idiomas     | 2022 - 2025</pre>
+            </div>
+            <div class="l-subcard">
+              <p class="small semibold m-0">Después (PDF ATS limpio de una sola columna)</p>
+              <pre class="growth-codes-pre mt-xs">EXPERIENCIA LABORAL
+Asistente Administrativo | Andes SAC | Lima (03/2022 - 06/2025)
+* Redujo errores de conciliación y facturación en 20% con SAP y Excel.
+HABILIDADES: Excel avanzado, SAP FI, Facturación electrónica</pre>
+            </div>
+          </div>
+        </section>
       </section>
     </article>
   </main>

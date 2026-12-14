@@ -1,4 +1,5 @@
 import { newId } from '../auth/password.js';
+import { canonicalizeEmail } from '../auth/email-guard.js';
 import { isEmailConfigured, sanitizeEmailAddress, sendEmail, stripCrlf } from '../email/mailer.js';
 import { resolveEmailPublicOrigin } from './origin.js';
 import {
@@ -463,10 +464,15 @@ export async function sendManualOrTestEmail({
 }
 
 export async function getBroadcastRecipientsList(repo) {
-  const users = await repo.listUsersForMarketing();
+  const [users, leads] = await Promise.all([
+    repo.listUsersForMarketing(),
+    typeof repo.listCvEvalLeads === 'function' ? repo.listCvEvalLeads(500) : Promise.resolve([])
+  ]);
   const out = [];
+  const seenCanon = new Set();
   for (const u of users) {
     if (!u.email || u.role === 'admin') continue;
+    seenCanon.add(canonicalizeEmail(u.email));
     if (!u.marketingOptIn || u.marketingBounced) continue;
     const lifecycleState = classifyUserLifecycleState(u);
     out.push({
@@ -478,7 +484,27 @@ export async function getBroadcastRecipientsList(repo) {
       dailyLimit: u.dailyLimit,
       hasCv: u.hasCv,
       applicationsCount: u.applicationsCount,
-      lifecycleState
+      lifecycleState,
+      isLeadOnly: false
+    });
+  }
+  for (const lead of leads) {
+    if (!lead.email || !lead.marketingOptIn || lead.marketingBounced) continue;
+    const canon = lead.canonicalEmail || canonicalizeEmail(lead.email);
+    if (seenCanon.has(canon)) continue;
+    seenCanon.add(canon);
+    out.push({
+      id: lead.id,
+      email: lead.email,
+      fullName: lead.email.split('@')[0],
+      planId: 'cv_eval_lead',
+      creditsBalance: 0,
+      dailyLimit: 0,
+      hasCv: false,
+      applicationsCount: 0,
+      lifecycleState: 'CV_EVAL_LEAD',
+      isLeadOnly: true,
+      unsubscribeToken: lead.unsubscribeToken || ''
     });
   }
   return out;
@@ -503,10 +529,30 @@ export async function sendBroadcastCampaign({
   const mktConfig = await repo.getMarketingConfig();
   const publicBaseUrl = baseUrl || resolveEmailPublicOrigin(config);
   const idSet = new Set(recipientIds.map((id) => String(id).trim()).filter(Boolean));
-  const allUsers = await repo.listUsersForMarketing();
-  const targetUsers = allUsers.filter(
-    (u) => idSet.has(u.id) && u.email && u.role !== 'admin' && u.marketingOptIn && !u.marketingBounced
-  );
+  const [allUsers, allLeads] = await Promise.all([
+    repo.listUsersForMarketing(),
+    typeof repo.listCvEvalLeads === 'function' ? repo.listCvEvalLeads(500) : Promise.resolve([])
+  ]);
+  const targetUsers = allUsers
+    .filter((u) => idSet.has(u.id) && u.email && u.role !== 'admin' && u.marketingOptIn && !u.marketingBounced)
+    .map((u) => ({ ...u, isLeadOnly: false }));
+  const matchedUserCanon = new Set(targetUsers.map((u) => canonicalizeEmail(u.email)));
+  for (const lead of allLeads) {
+    if (!idSet.has(lead.id) || !lead.email || !lead.marketingOptIn || lead.marketingBounced) continue;
+    const canon = lead.canonicalEmail || canonicalizeEmail(lead.email);
+    if (matchedUserCanon.has(canon)) continue;
+    matchedUserCanon.add(canon);
+    targetUsers.push({
+      id: lead.id,
+      email: lead.email,
+      fullName: lead.email.split('@')[0],
+      planId: 'free',
+      creditsBalance: 10,
+      dailyLimit: 10,
+      unsubscribeToken: lead.unsubscribeToken || '',
+      isLeadOnly: true
+    });
+  }
 
   const skippedCount = Math.max(0, idSet.size - targetUsers.length);
   const campaignId = newId('cmp');
@@ -529,7 +575,7 @@ export async function sendBroadcastCampaign({
   for (const u of targetUsers) {
     const logId = newId('mlog');
     try {
-      const token = u.unsubscribeToken || await repo.ensureUserUnsubscribeToken(u.id);
+      const token = u.unsubscribeToken || (u.isLeadOnly ? '' : await repo.ensureUserUnsubscribeToken(u.id));
       const { pageUrl, oneClickApiUrl } = buildUnsubscribeUrls(token, publicBaseUrl);
       const rendered = renderCustomBroadcastEmail({
         subject,
@@ -572,7 +618,7 @@ export async function sendBroadcastCampaign({
       await repo.createMarketingLog({
         id: logId,
         campaignId,
-        userId: u.id,
+        userId: u.isLeadOnly ? null : u.id,
         recipientEmail: u.email,
         lifecycleState: 'MANUAL_CAMPAIGN',
         sequenceStep: 0,
@@ -594,7 +640,7 @@ export async function sendBroadcastCampaign({
       await repo.createMarketingLog({
         id: logId,
         campaignId,
-        userId: u.id,
+        userId: u.isLeadOnly ? null : u.id,
         recipientEmail: u.email,
         lifecycleState: 'MANUAL_CAMPAIGN',
         sequenceStep: 0,

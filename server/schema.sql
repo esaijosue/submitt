@@ -254,3 +254,22 @@ CREATE TABLE IF NOT EXISTS referral_rewards (
 );
 
 CREATE INDEX IF NOT EXISTS idx_referral_rewards_inviter ON referral_rewards(inviter_user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS cv_eval_leads (
+  id TEXT PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  canonical_email TEXT NOT NULL DEFAULT '',
+  target_role TEXT NOT NULL DEFAULT '',
+  target_country TEXT NOT NULL DEFAULT 'PE',
+  score INT NOT NULL DEFAULT 0,
+  summary TEXT NOT NULL DEFAULT '',
+  issues JSONB NOT NULL DEFAULT '[]'::jsonb,
+  missing_keywords JSONB NOT NULL DEFAULT '[]'::jsonb,
+  marketing_opt_in BOOLEAN NOT NULL DEFAULT TRUE,
+  marketing_bounced BOOLEAN NOT NULL DEFAULT FALSE,
+  unsubscribe_token TEXT UNIQUE NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_cv_eval_leads_updated ON cv_eval_leads(updated_at DESC);

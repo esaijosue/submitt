@@ -631,14 +631,25 @@ export async function createLocalJsonRepo(config) {
     },
     async findUserByUnsubscribeToken(token) {
       if (!token) return null;
-      const u = (await load()).users.find((x) => x.unsubscribeToken === token);
-      if (!u) return null;
+      const s = await load();
+      const u = s.users.find((x) => x.unsubscribeToken === token);
+      if (u) {
+        return {
+          id: u.id,
+          email: u.email,
+          fullName: u.fullName || '',
+          marketingOptIn: u.marketingOptIn !== false,
+          marketingBounced: Boolean(u.marketingBounced)
+        };
+      }
+      const lead = (s.cvEvalLeads || []).find((x) => x.unsubscribeToken === token);
+      if (!lead) return null;
       return {
-        id: u.id,
-        email: u.email,
-        fullName: u.fullName || '',
-        marketingOptIn: u.marketingOptIn !== false,
-        marketingBounced: Boolean(u.marketingBounced)
+        id: lead.id,
+        email: lead.email,
+        fullName: lead.email.split('@')[0],
+        marketingOptIn: lead.marketingOptIn !== false,
+        marketingBounced: Boolean(lead.marketingBounced)
       };
     },
     async setUserMarketingOptIn(userId, optIn) {
@@ -654,11 +665,18 @@ export async function createLocalJsonRepo(config) {
       if (!token) return { found: false, email: null, subscribed: false };
       const s = await load();
       const u = s.users.find((x) => x.unsubscribeToken === token);
-      if (!u) return { found: false, email: null, subscribed: false };
-      u.marketingOptIn = Boolean(optIn);
-      u.marketingUnsubscribedAt = optIn ? null : new Date().toISOString();
+      if (u) {
+        u.marketingOptIn = Boolean(optIn);
+        u.marketingUnsubscribedAt = optIn ? null : new Date().toISOString();
+        await persist();
+        return { found: true, email: u.email, subscribed: u.marketingOptIn !== false };
+      }
+      const lead = (s.cvEvalLeads || []).find((x) => x.unsubscribeToken === token);
+      if (!lead) return { found: false, email: null, subscribed: false };
+      lead.marketingOptIn = Boolean(optIn);
+      lead.updatedAt = new Date().toISOString();
       await persist();
-      return { found: true, email: u.email, subscribed: u.marketingOptIn !== false };
+      return { found: true, email: lead.email, subscribed: lead.marketingOptIn !== false };
     },
     async markEmailBounced(email) {
       const clean = String(email || '').trim().toLowerCase();
@@ -668,6 +686,12 @@ export async function createLocalJsonRepo(config) {
       for (const u of s.users) {
         if (String(u.email || '').toLowerCase() === clean) {
           u.marketingBounced = true;
+          changed = true;
+        }
+      }
+      for (const lead of s.cvEvalLeads || []) {
+        if (String(lead.email || '').toLowerCase() === clean) {
+          lead.marketingBounced = true;
           changed = true;
         }
       }
@@ -1079,6 +1103,48 @@ export async function createLocalJsonRepo(config) {
     async listPartnerInquiries(limit = 60) {
       const safeLimit = Math.max(1, Math.min(200, Number(limit) || 60));
       return ((await load()).partnerInquiries || []).slice(0, safeLimit);
+    },
+    async upsertCvEvalLead({ email, canonicalEmail = '', targetRole = '', targetCountry = 'PE', score = 0, summary = '', issues = [], missingKeywords = [] }) {
+      const cleanEmail = String(email || '').trim().toLowerCase().slice(0, 200);
+      const canon = canonicalEmail || canonicalizeEmail(cleanEmail);
+      const s = await load();
+      if (!Array.isArray(s.cvEvalLeads)) s.cvEvalLeads = [];
+      const nowIso = new Date().toISOString();
+      let row = s.cvEvalLeads.find((x) => x.email === cleanEmail || (canon && x.canonicalEmail === canon));
+      if (!row) {
+        row = {
+          id: newId('cvl'),
+          email: cleanEmail,
+          canonicalEmail: canon,
+          targetRole: String(targetRole || '').trim().slice(0, 120),
+          targetCountry: String(targetCountry || 'PE').slice(0, 8),
+          score: Number(score || 0),
+          summary: String(summary || '').slice(0, 500),
+          issues: Array.isArray(issues) ? issues.slice(0, 6) : [],
+          missingKeywords: Array.isArray(missingKeywords) ? missingKeywords.slice(0, 8) : [],
+          marketingOptIn: true,
+          marketingBounced: false,
+          unsubscribeToken: crypto.randomBytes(20).toString('hex'),
+          createdAt: nowIso,
+          updatedAt: nowIso
+        };
+        s.cvEvalLeads.unshift(row);
+        s.cvEvalLeads = s.cvEvalLeads.slice(0, 1000);
+      } else {
+        row.targetRole = String(targetRole || row.targetRole || '').trim().slice(0, 120);
+        row.targetCountry = String(targetCountry || row.targetCountry || 'PE').slice(0, 8);
+        row.score = Number(score || row.score || 0);
+        row.summary = String(summary || row.summary || '').slice(0, 500);
+        if (Array.isArray(issues) && issues.length) row.issues = issues.slice(0, 6);
+        if (Array.isArray(missingKeywords) && missingKeywords.length) row.missingKeywords = missingKeywords.slice(0, 8);
+        row.updatedAt = nowIso;
+      }
+      await persist();
+      return { ...row };
+    },
+    async listCvEvalLeads(limit = 200) {
+      const safeLimit = Math.max(1, Math.min(500, Number(limit) || 200));
+      return ((await load()).cvEvalLeads || []).slice(0, safeLimit);
     }
   };
 }

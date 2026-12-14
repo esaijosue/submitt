@@ -36,6 +36,7 @@ export const ENDPOINTS = {
   profileCvFile: '/api/profile/cv/file',
   profileAtsCv: '/api/profile/ats-cv',
   publicEvaluateCv: '/api/public/evaluate-cv',
+  publicEvaluateCvLead: '/api/public/evaluate-cv/lead',
   applications: '/api/applications',
   applicationStatus: (id) => `/api/applications/${encodeURIComponent(id)}`,
   billingPlans: '/api/billing/plans',

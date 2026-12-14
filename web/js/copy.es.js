@@ -49,7 +49,14 @@ export const WEB_COPY = {
     atsLockedBtn: 'Generar CV ATS (Pack S/ 79)',
     atsDownloading: 'Generando PDF ATS...',
     atsDownloadOk: 'CV en formato ATS descargado.',
-    atsDownloadError: 'No se pudo generar tu CV formato ATS.'
+    atsDownloadError: 'No se pudo generar tu CV formato ATS.',
+    atsActiveBadge: 'Activo (Pack Acelerador)',
+    atsLockedBadge: 'Disponible con Pack Acelerador (S/ 79)',
+    filterGuideSalaryMissing: 'Configura tu pretensión salarial abajo (ej. 2800 o 4500 en números enteros sin "S/") para que el filtro automático no la rechace.',
+    filterGuideSalaryOk: (val) => `Pretensión salarial numérica: ingresa "${val}" (solo dígitos). Evita poner "0" o "a tratar".`,
+    filterGuideExpOk: (yrs) => `Experiencia acumulada declarada: ${yrs} años. Usa ese número entero en preguntas cerradas de antigüedad.`,
+    filterGuideExpMissing: 'Completa tus años totales de experiencia arriba para responder filtros numéricos sin pausas.',
+    filterGuideLoc: (dist, avail) => `Ubicación y disponibilidad verificadas: "${dist || 'Según ciudad del aviso'}" · ${avail || 'Inmediata'}.`
   },
   apps: {
     emptyTable: 'Sin postulaciones todavía.',
@@ -375,7 +382,10 @@ export const WEB_COPY = {
       pcLinkCopied: 'Enlace copiado. Ábrelo luego en Google Chrome desde tu PC.',
       pcEmailSubject: 'Mi enlace para instalar Submitt en Chrome (PC)',
       pcEmailBody: (url, score, role) =>
-        `Diagnóstico de CV en Submitt${role ? ` (${role})` : ''}: ${score}/100.\n\nAbre este enlace desde Chrome en tu computadora para postular en Computrabajo y Bumeran:\n${url}\n`
+        `Diagnóstico de CV en Submitt${role ? ` (${role})` : ''}: ${score}/100.\n\nAbre este enlace desde Chrome en tu computadora para postular en Computrabajo y Bumeran:\n${url}\n`,
+      leadMissingEmail: 'Escribe un correo válido para enviarte tu resultado.',
+      leadSavedOk: 'Guardado. Revisa tu bandeja (o ábrelo luego en Chrome PC desde el enlace enviado).',
+      leadSending: 'Guardando y enviando...'
     }
   }
 };

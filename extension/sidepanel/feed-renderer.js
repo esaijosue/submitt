@@ -275,3 +275,28 @@ export function appendNextPageCard({ onContinue }) {
   els.feedContainer.prepend(card);
   return card;
 }
+
+export function appendCwsReviewCard({ onRate, onDismiss }) {
+  if (!els.feedContainer || els.feedContainer.querySelector('[data-cws-review="1"]')) return null;
+  const card = document.createElement('div');
+  card.className = 'step-card';
+  card.dataset.cwsReview = '1';
+  card.innerHTML = `
+    <div class="step-head"><span>${escapeHtml(SP_COPY.apply.reviewPromptTitle)}</span></div>
+    <p class="small">${escapeHtml(SP_COPY.apply.reviewPromptBody)}</p>
+    <div class="row top-gap">
+      <button type="button" class="btn btn-primary flex-1 cws-rate-btn">${escapeHtml(SP_COPY.apply.reviewPromptRateBtn)}</button>
+      <button type="button" class="btn btn-ghost cws-later-btn">${escapeHtml(SP_COPY.apply.reviewPromptLaterBtn)}</button>
+    </div>
+  `;
+  card.querySelector('.cws-rate-btn')?.addEventListener('click', () => {
+    card.remove();
+    onRate?.();
+  });
+  card.querySelector('.cws-later-btn')?.addEventListener('click', () => {
+    card.remove();
+    onDismiss?.();
+  });
+  els.feedContainer.append(card);
+  return card;
+}

@@ -227,6 +227,26 @@
 
       <p id="cvUploadStatus" class="notice hidden mb-md"></p>
 
+      <section id="acceleratorToolkitCard" class="panel stack mb-md hidden">
+        <div class="row between wrap">
+          <div>
+            <h3 class="panel-title m-0">Generador CV ATS y respuestas filtro (Pack Acelerador)</h3>
+            <p class="small muted m-0">
+              Genera una versión en PDF limpio de una columna adaptada al puesto objetivo y revisa respuestas base con tus datos reales.
+            </p>
+          </div>
+          <span id="atsToolkitBadge" class="pill pill-accent">Pack Acelerador (S/ 79)</span>
+        </div>
+        <div class="growth-inline-row">
+          <input type="text" id="atsTargetRoleInput" placeholder="Puesto objetivo opcional (ej. Analista Contable)" maxlength="100" />
+          <button type="button" id="downloadAtsPdfCardBtn" class="btn btn-primary btn-sm">Generar CV ATS (PDF)</button>
+        </div>
+        <div class="stack gap-sm">
+          <span class="small semibold">Respuestas filtro sugeridas según tu perfil:</span>
+          <ul id="atsFilterGuideList" class="small muted m-0"></ul>
+        </div>
+      </section>
+
       <div class="panel stack">
         <div class="grid-2">
           <label class="field">

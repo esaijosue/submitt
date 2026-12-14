@@ -989,13 +989,26 @@ export async function createPostgresRepo(config) {
         `SELECT id, email, full_name, marketing_opt_in, marketing_bounced FROM users WHERE unsubscribe_token = $1 LIMIT 1`,
         [token]
       );
-      if (!rows[0]) return null;
+      if (rows[0]) {
+        return {
+          id: rows[0].id,
+          email: rows[0].email,
+          fullName: rows[0].full_name,
+          marketingOptIn: rows[0].marketing_opt_in !== false,
+          marketingBounced: Boolean(rows[0].marketing_bounced)
+        };
+      }
+      const { rows: leadRows } = await pool.query(
+        `SELECT id, email, marketing_opt_in, marketing_bounced FROM cv_eval_leads WHERE unsubscribe_token = $1 LIMIT 1`,
+        [token]
+      );
+      if (!leadRows[0]) return null;
       return {
-        id: rows[0].id,
-        email: rows[0].email,
-        fullName: rows[0].full_name,
-        marketingOptIn: rows[0].marketing_opt_in !== false,
-        marketingBounced: Boolean(rows[0].marketing_bounced)
+        id: leadRows[0].id,
+        email: leadRows[0].email,
+        fullName: leadRows[0].email.split('@')[0],
+        marketingOptIn: leadRows[0].marketing_opt_in !== false,
+        marketingBounced: Boolean(leadRows[0].marketing_bounced)
       };
     },
     async setUserMarketingOptIn(userId, optIn) {
@@ -1018,13 +1031,25 @@ export async function createPostgresRepo(config) {
          RETURNING email, marketing_opt_in`,
         [Boolean(optIn), token]
       );
-      if (!rows[0]) return { found: false, email: null, subscribed: false };
-      return { found: true, email: rows[0].email, subscribed: rows[0].marketing_opt_in !== false };
+      if (rows[0]) {
+        return { found: true, email: rows[0].email, subscribed: rows[0].marketing_opt_in !== false };
+      }
+      const { rows: leadRows } = await pool.query(
+        `UPDATE cv_eval_leads
+         SET marketing_opt_in = $1,
+             updated_at = NOW()
+         WHERE unsubscribe_token = $2
+         RETURNING email, marketing_opt_in`,
+        [Boolean(optIn), token]
+      );
+      if (!leadRows[0]) return { found: false, email: null, subscribed: false };
+      return { found: true, email: leadRows[0].email, subscribed: leadRows[0].marketing_opt_in !== false };
     },
     async markEmailBounced(email) {
       const clean = String(email || '').trim().toLowerCase();
       if (!clean) return;
       await pool.query(`UPDATE users SET marketing_bounced = TRUE WHERE LOWER(email) = $1`, [clean]);
+      await pool.query(`UPDATE cv_eval_leads SET marketing_bounced = TRUE WHERE LOWER(email) = $1`, [clean]);
     },
     async listUsersForMarketing() {
       const { rows } = await pool.query(`
@@ -1582,6 +1607,74 @@ export async function createPostgresRepo(config) {
         volume: r.volume,
         message: r.message,
         createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+      }));
+    },
+    async upsertCvEvalLead({ email, canonicalEmail = '', targetRole = '', targetCountry = 'PE', score = 0, summary = '', issues = [], missingKeywords = [] }) {
+      const cleanEmail = String(email || '').trim().toLowerCase().slice(0, 200);
+      const canon = canonicalEmail || canonicalizeEmail(cleanEmail);
+      const id = newId('cvl');
+      const unsubToken = crypto.randomBytes(20).toString('hex');
+      const { rows } = await pool.query(
+        `INSERT INTO cv_eval_leads (id, email, canonical_email, target_role, target_country, score, summary, issues, missing_keywords, unsubscribe_token)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10)
+         ON CONFLICT (email) DO UPDATE SET
+           target_role = CASE WHEN EXCLUDED.target_role <> '' THEN EXCLUDED.target_role ELSE cv_eval_leads.target_role END,
+           target_country = EXCLUDED.target_country,
+           score = EXCLUDED.score,
+           summary = EXCLUDED.summary,
+           issues = EXCLUDED.issues,
+           missing_keywords = EXCLUDED.missing_keywords,
+           updated_at = NOW()
+         RETURNING *`,
+        [
+          id,
+          cleanEmail,
+          canon,
+          String(targetRole || '').trim().slice(0, 120),
+          String(targetCountry || 'PE').slice(0, 8),
+          Math.trunc(Number(score || 0)),
+          String(summary || '').slice(0, 500),
+          JSON.stringify(Array.isArray(issues) ? issues.slice(0, 6) : []),
+          JSON.stringify(Array.isArray(missingKeywords) ? missingKeywords.slice(0, 8) : []),
+          unsubToken
+        ]
+      );
+      const r = rows[0];
+      return {
+        id: r.id,
+        email: r.email,
+        canonicalEmail: r.canonical_email,
+        targetRole: r.target_role,
+        targetCountry: r.target_country,
+        score: Number(r.score || 0),
+        summary: r.summary,
+        issues: r.issues || [],
+        missingKeywords: r.missing_keywords || [],
+        marketingOptIn: r.marketing_opt_in !== false,
+        marketingBounced: Boolean(r.marketing_bounced),
+        unsubscribeToken: r.unsubscribe_token,
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at,
+        updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : r.updated_at
+      };
+    },
+    async listCvEvalLeads(limit = 200) {
+      const safeLimit = Math.max(1, Math.min(500, Number(limit) || 200));
+      const { rows } = await pool.query(`SELECT * FROM cv_eval_leads ORDER BY updated_at DESC LIMIT $1`, [safeLimit]);
+      return rows.map((r) => ({
+        id: r.id,
+        email: r.email,
+        canonicalEmail: r.canonical_email,
+        targetRole: r.target_role,
+        targetCountry: r.target_country,
+        score: Number(r.score || 0),
+        summary: r.summary,
+        issues: r.issues || [],
+        missingKeywords: r.missing_keywords || [],
+        marketingOptIn: r.marketing_opt_in !== false,
+        marketingBounced: Boolean(r.marketing_bounced),
+        unsubscribeToken: r.unsubscribe_token,
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at,
+        updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : r.updated_at
       }));
     }
   };

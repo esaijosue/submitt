@@ -23,6 +23,8 @@
 - **Afiliados y creadores**: 30% de comisión sobre ventas aprobadas y +10 envíos extra para el comprador con código personalizado (`?ref=CODIGO`).
 
 ## Guías publicadas en /blog
+- [Hoja de vida formato ATS en Colombia](https://submittcv.com/blog/hoja-de-vida-ats-computrabajo-colombia): Estructura en una sola columna, errores frecuentes de Canva/Word y manejo de salario básico en Colombia.
+- [Pretensión salarial en Computrabajo México](https://submittcv.com/blog/pretension-salarial-computrabajo-mexico): Cálculo de bruto vs neto considerando IMSS e ISR y respuestas numéricas válidas en México.
 - [CV formato ATS para Computrabajo y Bumeran](https://submittcv.com/blog/cv-formato-ats-computrabajo-bumeran): Estructura en una columna, palabras clave del aviso y prueba rápida para evitar que el lector automático rompa tu PDF.
 - [Pretensión salarial en Computrabajo y Bumeran](https://submittcv.com/blog/pretension-salarial-computrabajo-bumeran): Diferencia entre sueldo bruto y neto en Perú y cómo responder formularios numéricos sin quedar descartado.
 - [Por qué no te llaman de Computrabajo y Bumeran](https://submittcv.com/blog/por-que-no-te-llaman-de-computrabajo-y-bumeran): Cómo influyen la antigüedad del aviso, las preguntas filtro y el formato del currículum.

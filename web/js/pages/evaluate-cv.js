@@ -29,6 +29,10 @@ export function initEvaluateCvPage() {
   const quickWinsEl = document.getElementById('evalQuickWinsList');
 
   const packCta = document.getElementById('evalPackCta');
+  const leadForm = document.getElementById('evalLeadForm');
+  const leadEmailInput = document.getElementById('evalLeadEmailInput');
+  const leadSubmitBtn = document.getElementById('evalLeadSubmitBtn');
+  const leadNoticeEl = document.getElementById('evalLeadNotice');
   const copyPcLinkBtn = document.getElementById('evalCopyPcLinkBtn');
   const emailReminderLink = document.getElementById('evalEmailReminderLink');
   const pcNoticeEl = document.getElementById('evalPcNotice');
@@ -117,6 +121,7 @@ export function initEvaluateCvPage() {
         resultWrap?.classList.remove('hidden');
         setNotice(noticeEl, WEB_COPY.landing.evaluateCv.doneNotice, 'ok');
         trackEvent('cv_eval_completed', { score, country: targetCountry, provider: ev.provider || 'deterministic' });
+        trackEvent('ats_check_completed', { score, country: targetCountry });
         resultWrap?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (err) {
         setNotice(noticeEl, err.message || WEB_COPY.common.unexpectedError, 'err');
@@ -133,5 +138,36 @@ export function initEvaluateCvPage() {
     await navigator.clipboard.writeText(desktopUrl).catch(() => {});
     setNotice(pcNoticeEl, WEB_COPY.landing.evaluateCv.pcLinkCopied, 'ok');
     trackEvent('cv_eval_cta_clicked', { target: 'copy_pc_link' });
+  });
+
+  leadForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = leadEmailInput?.value.trim() || '';
+    if (!email) {
+      setNotice(leadNoticeEl, WEB_COPY.landing.evaluateCv.leadMissingEmail, 'err');
+      return;
+    }
+    setNotice(leadNoticeEl, WEB_COPY.landing.evaluateCv.leadSending, 'ok');
+    withButtonBusy(leadSubmitBtn, async () => {
+      try {
+        await apiFetch(ENDPOINTS.publicEvaluateCvLead, {
+          method: 'POST',
+          body: JSON.stringify({
+            email,
+            targetRole: document.getElementById('evalTargetRole')?.value.trim() || lastEval?.detectedRole || '',
+            targetCountry: document.getElementById('evalTargetCountry')?.value || lastEval?.targetCountry || 'PE',
+            score: lastEval?.score || 0,
+            summary: lastEval?.summary || '',
+            issues: lastEval?.issues || [],
+            missingKeywords: lastEval?.missingKeywords || []
+          })
+        });
+        if (leadEmailInput) leadEmailInput.value = '';
+        setNotice(leadNoticeEl, WEB_COPY.landing.evaluateCv.leadSavedOk, 'ok');
+        trackEvent('generate_lead', { source: 'evaluar_cv', score: lastEval?.score ?? 0 });
+      } catch (err) {
+        setNotice(leadNoticeEl, err.message || WEB_COPY.common.unexpectedError, 'err');
+      }
+    });
   });
 }

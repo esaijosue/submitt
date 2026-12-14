@@ -1,4 +1,4 @@
-import { LIMITS, MSG_TYPES, TIMINGS } from '../shared/constants.js';
+import { EXTENSION_REVIEW_URL, LIMITS, MSG_TYPES, STORAGE_KEYS, TIMINGS } from '../shared/constants.js';
 import { SP_COPY } from '../shared/copy.es.js';
 import { abortableSleep, navigateTabAndWait, runAgentJobLoop } from '../shared/agent-core.js';
 import {
@@ -12,6 +12,7 @@ import {
 import { escapeHtml, evaluateJobLocalFilters, normalizeOfferUrl } from '../shared/dom-utils.js';
 import { agentActOnTab, agentObserveTab, els, sendTabCommand, state } from './state.js';
 import {
+  appendCwsReviewCard,
   appendFeedCard,
   appendNextPageCard,
   clearFeedCards,
@@ -20,6 +21,30 @@ import {
   promptAgentUserInput,
   promptConfirmSubmit
 } from './feed-renderer.js';
+
+async function maybePromptCwsReview() {
+  if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
+  try {
+    const saved = await chrome.storage.local.get([
+      STORAGE_KEYS.appliedSuccessTotal,
+      STORAGE_KEYS.reviewPromptDismissed
+    ]);
+    const nextTotal = Math.max(Number(saved[STORAGE_KEYS.appliedSuccessTotal] || 0) + 1, Number(state.todayCount || 0));
+    await chrome.storage.local.set({ [STORAGE_KEYS.appliedSuccessTotal]: nextTotal });
+    if (saved[STORAGE_KEYS.reviewPromptDismissed] || nextTotal < 5) return;
+    appendCwsReviewCard({
+      onRate: () => {
+        chrome.storage.local.set({ [STORAGE_KEYS.reviewPromptDismissed]: true }).catch(() => {});
+        chrome.tabs?.create?.({ url: EXTENSION_REVIEW_URL });
+      },
+      onDismiss: () => {
+        chrome.storage.local.set({ [STORAGE_KEYS.reviewPromptDismissed]: true }).catch(() => {});
+      }
+    });
+  } catch {
+    // Nunca interrumpir flujo de postulación
+  }
+}
 
 function checkQuotaBeforeRun() {
   const credits = Number(state.user?.creditsBalance ?? 0);
@@ -138,7 +163,10 @@ export async function processSingleJobTab(tabId, portal, { strictMatch = false, 
           if (state.user) state.user.creditsBalance = balance;
           els.creditsPill.textContent = SP_COPY.common.creditsSuffix(balance);
         },
-        onApplied: () => { state.todayCount += 1; },
+        onApplied: () => {
+          state.todayCount += 1;
+          void maybePromptCwsReview();
+        },
         onJobMeta: (meta) => {
           if (meta.title) els.contextTitle.textContent = meta.title;
           if (meta.company) els.contextSub.textContent = meta.company;
