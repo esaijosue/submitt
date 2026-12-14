@@ -66,112 +66,175 @@
     </div>
   </header>
 
-  <main class="l-doc-wrap l-subpage-wide">
-    <article class="l-doc-card stack">
-      <div>
-        <h1>Revisa si tu CV pasa los filtros automáticos</h1>
-        <p class="l-doc-updated">
-          Sube tu PDF y revisa qué palabras clave faltan o qué errores de diseño traban la lectura en Computrabajo y Bumeran.
-        </p>
-      </div>
+  <main>
+    <section class="l-hero l-eval-hero">
+      <div class="l-wrap l-hero-split">
+        <div class="l-hero-copy">
+          <h1 class="l-h1">Comprueba cómo leen tu CV Computrabajo y Bumeran</h1>
+          <p class="l-hero-lead">
+            Sube tu PDF y revisa al instante el texto que extrae el portal, si un diseño en columnas rompe el orden y qué palabras clave faltan para el puesto.
+          </p>
 
-      <form id="evalCvForm" class="panel stack mb-0">
-        <div class="l-subpage-grid">
-          <label class="field">
-            <span>Puesto al que postulas (opcional)</span>
-            <input type="text" id="evalTargetRole" placeholder="Ej. Analista Contable, Ventas o Asistente" maxlength="100" />
-          </label>
-          <label class="field">
-            <span>Mercado laboral</span>
-            <select id="evalTargetCountry">
-              <option value="PE" selected>Perú</option>
-              <option value="MX">México</option>
-              <option value="CO">Colombia</option>
-            </select>
-          </label>
+          <ul class="l-eval-facts">
+            <li>
+              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg>
+              <span>Lectura del texto real que indexan los portales</span>
+            </li>
+            <li>
+              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg>
+              <span>Detección de PDF guardado como imagen o en dos columnas</span>
+            </li>
+            <li>
+              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg>
+              <span>Palabras clave del puesto para Perú, México y Colombia</span>
+            </li>
+          </ul>
         </div>
 
-        <div class="field">
-          <span>Tu CV en PDF (máx. 5 MB)</span>
-          <div class="row wrap gap-sm">
-            <label class="btn btn-secondary btn-sm">
-              <input type="file" id="evalCvFile" accept=".pdf,application/pdf" class="sr-only" />
-              <span>Elegir archivo PDF</span>
+        <form id="evalCvForm" class="l-eval-dropcard">
+          <label id="evalDropZone" class="l-eval-dropzone">
+            <input type="file" id="evalCvFile" accept=".pdf,application/pdf" class="sr-only" />
+            <div class="l-eval-dropicon" aria-hidden="true">
+              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="12" y1="18" x2="12" y2="12" />
+                <polyline points="9 15 12 12 15 15" />
+              </svg>
+            </div>
+            <span class="l-eval-droptitle">Sube tu CV en PDF</span>
+            <span id="evalFileName" class="l-eval-dropmeta">Arrastra tu archivo PDF o haz clic para seleccionarlo (máx. 5 MB).</span>
+          </label>
+
+          <div class="l-eval-inputs">
+            <label class="field">
+              <span>Puesto al que postulas (opcional)</span>
+              <input type="text" id="evalTargetRole" placeholder="Ej. Analista Contable, Ventas o Logística" maxlength="100" />
             </label>
-            <span id="evalFileName" class="small muted">Ningún archivo seleccionado</span>
+            <label class="field">
+              <span>Mercado</span>
+              <select id="evalTargetCountry">
+                <option value="PE" selected>Perú</option>
+                <option value="MX">México</option>
+                <option value="CO">Colombia</option>
+              </select>
+            </label>
           </div>
-        </div>
 
-        <button type="submit" id="evalSubmitBtn" class="btn btn-primary">Evaluar mi CV gratis</button>
-        <p id="evalNotice" class="notice hidden m-0"></p>
-      </form>
+          <button type="submit" id="evalSubmitBtn" class="btn btn-primary btn-full btn-lg">Analizar mi CV gratis</button>
+          <p id="evalNotice" class="notice hidden m-0"></p>
+        </form>
+      </div>
+    </section>
 
-      <section id="evalResultCard" class="hidden stack">
-        <div class="panel stack mb-0">
-          <div class="row between wrap">
-            <div class="row gap-sm">
+    <section id="evalResultCard" class="l-section l-section-surface hidden" aria-live="polite">
+      <div class="l-wrap stack">
+        <div class="l-eval-head-card">
+          <div class="l-eval-score-col">
+            <div class="row gap-sm wrap">
               <span id="evalScoreValue" class="l-eval-score">0/100</span>
               <span id="evalVerdictPill" class="pill pill-warn">Mejorable</span>
             </div>
             <span id="evalWordCount" class="small muted"></span>
           </div>
-          <p id="evalSummaryText" class="m-0"></p>
+          <p id="evalSummaryText" class="l-eval-summary-copy m-0"></p>
         </div>
 
-        <div class="l-subpage-grid">
-          <section class="l-subcard">
-            <h2>Lo que está bien</h2>
-            <ul id="evalStrengthsList"></ul>
-          </section>
-          <section class="l-subcard">
-            <h2>Qué corregir</h2>
-            <ul id="evalIssuesList"></ul>
-          </section>
+        <div id="evalChecksGrid" class="l-eval-checks-grid"></div>
+
+        <div class="l-eval-lab-grid">
+          <div class="l-eval-rawcard">
+            <div class="l-eval-rawhead">
+              <h2>Así extrae tu PDF el portal</h2>
+              <p id="evalRawNotice" class="notice ok m-0"></p>
+            </div>
+            <pre id="evalRawPreview" class="l-eval-rawpre"></pre>
+          </div>
+
+          <div class="stack">
+            <div class="l-eval-box">
+              <h2>Qué corregir</h2>
+              <ul id="evalIssuesList"></ul>
+            </div>
+
+            <div class="l-eval-box">
+              <h2>Palabras clave del puesto</h2>
+              <div id="evalKeywordsWrap" class="l-eval-kw-stack"></div>
+            </div>
+
+            <div class="l-eval-box">
+              <h2>Mejoras prioritarias</h2>
+              <ul id="evalQuickWinsList"></ul>
+            </div>
+
+            <div class="l-eval-box">
+              <h2>Lo que está bien</h2>
+              <ul id="evalStrengthsList"></ul>
+            </div>
+          </div>
         </div>
 
-        <div class="l-subpage-grid">
-          <section class="l-subcard">
-            <h2>Palabras clave recomendadas</h2>
-            <div id="evalKeywordsWrap" class="l-eval-pills"></div>
-          </section>
-          <section class="l-subcard">
-            <h2>Mejoras prioritarias</h2>
-            <ul id="evalQuickWinsList"></ul>
-          </section>
-        </div>
-
-        <div class="l-subpage-grid">
-          <section class="l-subcard stack">
-            <div>
-              <h2>Pack Acelerador · S/ 79</h2>
+        <div class="l-eval-actions-grid">
+          <div class="l-eval-action-card l-eval-action-featured">
+            <div class="stack gap-sm">
+              <span class="pill pill-accent">Pack Acelerador · S/ 79</span>
+              <h3>Genera tu PDF limpio y acelera tus envíos</h3>
               <p class="small muted m-0">
-                Reordena tu CV en PDF limpio de una columna desde tu cuenta y activa 250 postulaciones válidas por 60 días.
+                Obtén una versión en una sola columna lista para filtros automáticos desde tu cuenta junto con 250 postulaciones válidas por 60 días.
               </p>
             </div>
-            <a id="evalPackCta" href="/login?mode=register&plan=accelerator_250" class="btn btn-primary btn-sm">Activar Pack Acelerador (S/ 79)</a>
-          </section>
+            <a id="evalPackCta" href="/login?mode=register&plan=accelerator_250" class="btn btn-primary">Activar Pack Acelerador</a>
+          </div>
 
-          <section class="l-subcard stack">
-            <div>
-              <h2>Recibe tu diagnóstico por correo</h2>
+          <div class="l-eval-action-card">
+            <div class="stack gap-sm">
+              <h3>Envía este diagnóstico para abrirlo en tu PC</h3>
               <p class="small muted m-0">
-                Te enviamos este resumen junto con el enlace para instalar Submitt cuando abras Chrome en tu computadora.
+                ¿Estás en el celular? Te mandamos el resumen y el enlace directo para instalar Submitt en Chrome cuando abras tu computadora.
               </p>
             </div>
             <form id="evalLeadForm" class="growth-inline-row">
               <input type="email" id="evalLeadEmailInput" placeholder="tu@correo.com" maxlength="160" required />
-              <button type="submit" id="evalLeadSubmitBtn" class="btn btn-secondary btn-sm">Enviar</button>
+              <button type="submit" id="evalLeadSubmitBtn" class="btn btn-secondary">Enviar correo</button>
             </form>
             <p id="evalLeadNotice" class="notice hidden m-0"></p>
             <div class="row wrap gap-sm">
               <button type="button" id="evalCopyPcLinkBtn" class="btn btn-ghost btn-sm">Copiar enlace PC</button>
-              <a id="evalEmailReminderLink" href="mailto:" class="btn btn-ghost btn-sm">Abrir en app de correo</a>
+              <a id="evalEmailReminderLink" href="mailto:" class="btn btn-ghost btn-sm">Abrir app de correo</a>
             </div>
             <p id="evalPcNotice" class="notice hidden m-0"></p>
-          </section>
+          </div>
         </div>
-      </section>
-    </article>
+      </div>
+    </section>
+
+    <section class="l-section">
+      <div class="l-wrap">
+        <div class="l-section-intro">
+          <h2 class="l-h2">Por qué quedan fuera buenos CVs en Computrabajo y Bumeran</h2>
+        </div>
+
+        <div class="l-seq-grid">
+          <article class="l-seq-step">
+            <span class="l-seq-num">01</span>
+            <h3>PDF guardado como imagen</h3>
+            <p>Cuando exportas desde herramientas gráficas o escáneres sin texto real, el buscador del reclutador no encuentra ninguna palabra clave.</p>
+          </article>
+
+          <article class="l-seq-step">
+            <span class="l-seq-num">02</span>
+            <h3>Dos columnas o barras de nivel</h3>
+            <p>Los lectores automáticos leen de izquierda a derecha y mezclan fechas de experiencia con barras o iconos de habilidades.</p>
+          </article>
+
+          <article class="l-seq-step">
+            <span class="l-seq-num">03</span>
+            <h3>Sin fechas claras ni métricas</h3>
+            <p>Si faltan meses de inicio y cierre o términos concretos del puesto, quedas detrás de postulantes con datos verificables.</p>
+          </article>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="l-footer">

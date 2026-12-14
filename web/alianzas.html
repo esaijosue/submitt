@@ -66,50 +66,138 @@
     </div>
   </header>
 
-  <main class="l-doc-wrap l-subpage-wide">
-    <article class="l-doc-card stack">
-      <div>
-        <h1>Alianzas para empleabilidad y creadores</h1>
-        <p class="l-doc-updated">
-          Entrega paquetes de postulaciones a tus alumnos o clientes de asesoría, o cobra 30% por cada venta con tu código de afiliado.
-        </p>
-      </div>
-
-      <div class="l-subpage-grid">
-        <section class="l-subcard">
-          <h2>Universidades, institutos y bootcamps</h2>
-          <p class="small muted m-0">
-            Entrega códigos individuales para que tus alumnos y egresados activen sus postulaciones desde su cuenta.
+  <main>
+    <section class="l-hero">
+      <div class="l-wrap l-hero-split">
+        <div class="l-hero-copy">
+          <h1 class="l-h1">Equipa a tus alumnos o monetiza tu comunidad de empleo</h1>
+          <p class="l-hero-lead">
+            Entrega códigos del Plan Plus a tus egresados y clientes de CV, o cobra 30% por cada compra generada con tu código de creador.
           </p>
-          <ul>
-            <li>Lotes desde 20 hasta 200 códigos listos para repartir en clase o por correo.</li>
-            <li>Cada estudiante canjea en Mi cuenta y activa su plan por 30 días.</li>
-            <li>Compatible con Computrabajo y Bumeran en Perú, México y Colombia.</li>
-            <li>Reporte de códigos canjeados por grupo.</li>
-          </ul>
-        </section>
 
-        <section class="l-subcard">
-          <h2>Creadores de empleo y carrera (30%)</h2>
-          <p class="small muted m-0">
-            Para canales de TikTok, YouTube, newsletters o asesores con audiencia en búsqueda laboral.
-          </p>
-          <ul>
-            <li>Enlace y código propio (ejemplo: ?ref=TUCODIGO) con atribución de 30 días.</li>
-            <li>30% de comisión sobre cada compra aprobada con tu código o enlace.</li>
-            <li>+10 postulaciones extra para tus seguidores al comprar un plan pago.</li>
-            <li>Liquidación semanal por transferencia o Yape.</li>
+          <div class="l-hero-ctas">
+            <a href="#solicitud" class="btn btn-primary btn-lg">Solicitar código o piloto</a>
+            <a href="#paquetes" class="btn btn-secondary btn-lg">Ver paquetes</a>
+          </div>
+
+          <ul class="l-eval-facts">
+            <li>
+              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg>
+              <span>Atribución por 30 días y +10 envíos extra para tus referidos</span>
+            </li>
+            <li>
+              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12" /></svg>
+              <span>Descuento de hasta 48% en lotes para institutos, bootcamps y asesores</span>
+            </li>
           </ul>
-        </section>
+        </div>
+
+        <div id="partnerCalcCard" class="l-partner-calc" aria-label="Calculadora para creadores e instituciones">
+          <div class="l-calc-tabs" role="tablist" aria-label="Tipo de alianza">
+            <button type="button" role="tab" aria-selected="true" class="l-calc-tab active" data-calc-tab="creator">Creadores · 30%</button>
+            <button type="button" role="tab" aria-selected="false" class="l-calc-tab" data-calc-tab="b2b">Escuelas y asesores</button>
+          </div>
+
+          <div id="calcCreatorPane" class="stack gap-sm">
+            <div class="stack gap-xs">
+              <span class="small muted">Ventas al mes con tu enlace</span>
+              <div class="l-calc-picks" id="calcSalesPicks">
+                <button type="button" class="l-calc-pick" data-sales="10">10</button>
+                <button type="button" class="l-calc-pick active" data-sales="30">30</button>
+                <button type="button" class="l-calc-pick" data-sales="60">60</button>
+                <button type="button" class="l-calc-pick" data-sales="100">100</button>
+              </div>
+            </div>
+
+            <div class="stack gap-xs">
+              <span class="small muted">Plan promedio que compran tus seguidores</span>
+              <div class="l-calc-picks" id="calcTicketPicks">
+                <button type="button" class="l-calc-pick active" data-ticket="25">Plan Plus (S/ 25)</button>
+                <button type="button" class="l-calc-pick" data-ticket="79">Pack Acelerador (S/ 79)</button>
+              </div>
+            </div>
+
+            <div class="l-calc-output">
+              <span class="small muted">Tu comisión mensual estimada (30%)</span>
+              <strong id="calcCreatorTotal" class="l-calc-number">S/ 225</strong>
+              <span id="calcCreatorMeta" class="small muted"></span>
+              <code id="calcCreatorLink" class="small muted"></code>
+            </div>
+
+            <button type="button" id="calcCreatorCta" class="btn btn-primary btn-full">Solicitar mi código de creador</button>
+          </div>
+
+          <div id="calcB2bPane" class="stack gap-sm hidden">
+            <div class="stack gap-xs">
+              <span class="small muted">Cantidad de códigos Plan Plus (120 envíos c/u)</span>
+              <div class="l-calc-picks" id="calcBatchPicks">
+                <button type="button" class="l-calc-pick" data-batch="25">25 códigos</button>
+                <button type="button" class="l-calc-pick active" data-batch="50">50 códigos</button>
+                <button type="button" class="l-calc-pick" data-batch="100">100 códigos</button>
+              </div>
+            </div>
+
+            <div class="l-calc-output">
+              <div class="row between wrap">
+                <span class="small muted">Inversión del lote</span>
+                <span id="calcB2bUnit" class="pill pill-accent">S/ 13 c/u</span>
+              </div>
+              <strong id="calcB2bTotal" class="l-calc-number">S/ 650</strong>
+              <span id="calcB2bSavings" class="small muted"></span>
+              <span id="calcB2bCredits" class="small muted"></span>
+            </div>
+
+            <button type="button" id="calcB2bCta" class="btn btn-primary btn-full">Solicitar este paquete</button>
+          </div>
+        </div>
       </div>
+    </section>
 
-      <section class="stack">
-        <div class="stack gap-sm">
-          <h2 class="panel-title m-0">Paquetes para instituciones y asesores</h2>
-          <p class="small muted m-0">
-            Todos los códigos activan el Plan Plus completo (120 postulaciones y piloto automático) por 30 días desde que el usuario los canjea.
+    <section id="modelos" class="l-section l-section-surface">
+      <div class="l-wrap">
+        <div class="l-section-intro">
+          <h2 class="l-h2">Dos formas de trabajar juntos</h2>
+        </div>
+
+        <div class="l-partner-tracks">
+          <section class="l-partner-track">
+            <h2>Universidades, institutos, bootcamps y asesores</h2>
+            <p>
+              Complementa tus cursos o servicios de redacción de CV entregando acceso directo a la extensión para tus egresados.
+            </p>
+            <ul>
+              <li>Lotes de 25, 50 o 100 códigos listos para repartir en aula o correo.</li>
+              <li>El alumno canjea en Mi cuenta sin ingresar tarjeta bancaria ni suscripciones.</li>
+              <li>Compatible con Computrabajo y Bumeran en Perú, México y Colombia.</li>
+              <li>Piloto de 3 a 15 códigos gratis disponible para validar con un grupo inicial.</li>
+            </ul>
+          </section>
+
+          <section class="l-partner-track">
+            <h2>Creadores de empleo y carrera (30%)</h2>
+            <p>
+              Recomendado para canales en TikTok, YouTube, Instagram, LinkedIn o newsletters enfocados en búsqueda laboral.
+            </p>
+            <ul>
+              <li>Enlace personalizado (<code>?ref=TUCODIGO</code>) guardado 30 días en el navegador.</li>
+              <li>Ganas 30% de cada venta aprobada en Starter, Plus, Pro o Pack Acelerador.</li>
+              <li>Tu audiencia recibe +10 postulaciones adicionales automáticas al comprar con tu código.</li>
+              <li>Liquidación semanal por transferencia bancaria o Yape sin montos mínimos trabados.</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section id="paquetes" class="l-section">
+      <div class="l-wrap stack">
+        <div class="l-section-intro mb-0">
+          <h2 class="l-h2">Paquetes por volumen</h2>
+          <p class="l-sec-sub">
+            Todos los códigos activan el Plan Plus completo (120 postulaciones y piloto automático) por 30 días desde su canje.
           </p>
         </div>
+
         <div class="l-article-table-wrap">
           <table>
             <thead>
@@ -153,58 +241,71 @@
             </tbody>
           </table>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section class="panel stack mb-0">
-        <h2 class="panel-title m-0">Solicitar código de creador o lote B2B</h2>
-        <form id="allianceInquiryForm" class="stack">
-          <div class="l-subpage-grid">
-            <label class="field">
-              <span>Tipo de alianza</span>
-              <select id="allianceType">
-                <option value="school">Universidad, instituto o bootcamp (lotes B2B)</option>
-                <option value="creator">Creador / asesor de empleo (30% afiliado)</option>
-                <option value="b2b">Otro convenio empresarial</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>Institución, canal u organización</span>
-              <input type="text" id="allianceOrg" placeholder="Ej. Instituto o @tu_canal" maxlength="120" required />
-            </label>
-          </div>
+    <section id="solicitud" class="l-section l-section-surface">
+      <div class="l-wrap l-partner-apply-split">
+        <div class="stack">
+          <h2 class="l-h2">Activa tu código o piloto</h2>
+          <p class="l-sec-sub">
+            Recibimos tu solicitud, preparamos tu enlace de afiliado o tus códigos de prueba y te escribimos el mismo día con acceso para probar.
+          </p>
+          <p class="small muted m-0">
+            Consultas directas: <a href="mailto:hola@submittcv.com" class="l-text-link">hola@submittcv.com</a>
+          </p>
+        </div>
 
-          <div class="l-subpage-grid">
-            <label class="field">
-              <span>Tu nombre</span>
-              <input type="text" id="allianceName" placeholder="Nombre y apellido" maxlength="120" required />
-            </label>
-            <label class="field">
-              <span>Correo de contacto</span>
-              <input type="email" id="allianceEmail" placeholder="tu@correo.com" maxlength="180" required />
-            </label>
-          </div>
+        <div class="l-partner-form-card">
+          <form id="allianceInquiryForm" class="stack">
+            <div class="l-subpage-grid">
+              <label class="field">
+                <span>Tipo de alianza</span>
+                <select id="allianceType">
+                  <option value="school">Universidad, instituto o bootcamp (lotes)</option>
+                  <option value="creator">Creador / asesor de empleo (30% afiliado)</option>
+                  <option value="b2b">Otro convenio empresarial</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Institución, canal u organización</span>
+                <input type="text" id="allianceOrg" placeholder="Ej. Instituto o @tu_canal" maxlength="120" required />
+              </label>
+            </div>
 
-          <div class="l-subpage-grid">
-            <label class="field">
-              <span>WhatsApp (opcional)</span>
-              <input type="text" id="alliancePhone" placeholder="+51 999 888 777" maxlength="40" />
-            </label>
-            <label class="field">
-              <span>Alumnos al mes o seguidores aproximados</span>
-              <input type="text" id="allianceVolume" placeholder="Ej. 50 egresados o 15k seguidores" maxlength="60" />
-            </label>
-          </div>
+            <div class="l-subpage-grid">
+              <label class="field">
+                <span>Tu nombre</span>
+                <input type="text" id="allianceName" placeholder="Nombre y apellido" maxlength="120" required />
+              </label>
+              <label class="field">
+                <span>Correo de contacto</span>
+                <input type="email" id="allianceEmail" placeholder="tu@correo.com" maxlength="180" required />
+              </label>
+            </div>
 
-          <label class="field">
-            <span>Detalle breve</span>
-            <textarea id="allianceMessage" rows="3" placeholder="Cuéntanos qué grupo o canal quieres activar..."></textarea>
-          </label>
+            <div class="l-subpage-grid">
+              <label class="field">
+                <span>WhatsApp (opcional)</span>
+                <input type="text" id="alliancePhone" placeholder="+51 999 888 777" maxlength="40" />
+              </label>
+              <label class="field">
+                <span>Alumnos o paquete de interés</span>
+                <input type="text" id="allianceVolume" placeholder="Ej. 50 alumnos o canal de 15k" maxlength="60" />
+              </label>
+            </div>
 
-          <button type="submit" id="allianceSubmitBtn" class="btn btn-primary">Enviar solicitud</button>
-        </form>
-        <p id="allianceStatus" class="notice hidden m-0"></p>
-      </section>
-    </article>
+            <label class="field">
+              <span>Detalle breve</span>
+              <textarea id="allianceMessage" rows="3" placeholder="Cuéntanos qué grupo o canal quieres activar..."></textarea>
+            </label>
+
+            <button type="submit" id="allianceSubmitBtn" class="btn btn-primary">Enviar solicitud</button>
+          </form>
+          <p id="allianceStatus" class="notice hidden mt-sm"></p>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="l-footer">

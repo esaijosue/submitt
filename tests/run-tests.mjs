@@ -2247,7 +2247,10 @@ try {
   });
   assert.equal(evalApiRes.status, 200);
   assert.equal(evalApiRes.data.ok, true);
+  assert.equal(evalApiRes.data.evaluation.provider, 'deterministic');
   assert.ok(evalApiRes.data.evaluation.score >= 50 && evalApiRes.data.evaluation.score <= 100);
+  assert.ok(Array.isArray(evalApiRes.data.evaluation.checks) && evalApiRes.data.evaluation.checks.length >= 4);
+  assert.ok(typeof evalApiRes.data.evaluation.extractedPreview === 'string' && evalApiRes.data.evaluation.extractedPreview.length > 40);
   assert.ok(Array.isArray(evalApiRes.data.evaluation.missingKeywords));
   assert.ok(evalApiRes.data.evaluation.missingKeywords.includes('tributario'));
 

@@ -10,6 +10,104 @@ const SECTION_REGEXES = [
 
 const ACTION_VERB_RE = /\b(lider[eé]|gestion[eé]|implement[eé]|optimic[eé]|reduj[eé]|aument[eé]|coordin[eé]|supervis[eé]|dise[ñn][eé]|desarroll[eé]|ejecut[eé]|control[eé]|administr[eé]|alcanc[eé]|negoci[eé]|elabor[eé]|analic[eé])\b/gi;
 
+const ROLE_CLUSTER_BANKS = [
+  {
+    match: /(contab|finanz|auditor|tribut|tesorer|factur)/,
+    keywords: [
+      { label: 'Excel', terms: ['excel'] },
+      { label: 'Conciliaciones', terms: ['conciliacion', 'conciliaciones'] },
+      { label: 'Facturación', terms: ['facturacion', 'comprobantes'] },
+      { label: 'Tributación', terms: ['tributacion', 'tributario', 'impuestos', 'iva', 'igv', 'isr', 'renta'] },
+      { label: 'Estados financieros', terms: ['estados financieros', 'balance', 'eeff'] },
+      { label: 'ERP contable (SAP/CONCAR/Siigo)', terms: ['sap', 'concar', 'siigo', 'contpaq', 'odoo', 'erp'] },
+      { label: 'Cierre mensual', terms: ['cierre mensual', 'cierre contable', 'cierre'] }
+    ]
+  },
+  {
+    match: /(vent|comerc|ejecutiv|asesor|cuenta|negocio|b2b|b2c)/,
+    keywords: [
+      { label: 'Prospección', terms: ['prospeccion', 'prospectar', 'leads'] },
+      { label: 'Cierre de ventas', terms: ['cierre', 'cierres'] },
+      { label: 'CRM', terms: ['crm', 'hubspot', 'salesforce', 'pipedrive'] },
+      { label: 'Cumplimiento de metas', terms: ['metas', 'cuota', 'objetivos', 'presupuesto'] },
+      { label: 'Cartera de clientes', terms: ['cartera', 'clientes', 'fidelizacion'] },
+      { label: 'Negociación', terms: ['negociacion', 'negociar', 'cotizaciones'] },
+      { label: 'Excel', terms: ['excel'] }
+    ]
+  },
+  {
+    match: /(admin|asistent|recep|oficina|secretar|operativ)/,
+    keywords: [
+      { label: 'Excel', terms: ['excel'] },
+      { label: 'Proveedores', terms: ['proveedores', 'compras', 'cotizaciones'] },
+      { label: 'Facturación', terms: ['facturacion', 'cobranza', 'pagos'] },
+      { label: 'Reportes', terms: ['reportes', 'informes', 'indicadores'] },
+      { label: 'Atención a clientes', terms: ['atencion', 'clientes', 'agenda'] },
+      { label: 'ERP / SAP', terms: ['sap', 'erp', 'office'] }
+    ]
+  },
+  {
+    match: /(logist|almacen|compr|cadena|supply|despacho|inventar|distrib)/,
+    keywords: [
+      { label: 'Inventarios / Kardex', terms: ['inventario', 'inventarios', 'kardex', 'stock'] },
+      { label: 'Almacén / Despacho', terms: ['almacen', 'despacho', 'recepcion', 'picking'] },
+      { label: 'Compras / Proveedores', terms: ['compras', 'proveedores', 'abastecimiento'] },
+      { label: 'SAP / WMS', terms: ['sap', 'wms', 'erp'] },
+      { label: 'Excel', terms: ['excel'] },
+      { label: 'Guías y transporte', terms: ['guia', 'guias', 'flota', 'rutas', 'transporte'] }
+    ]
+  },
+  {
+    match: /(sistem|desarrol|software|program|soporte|ti\b|datos|analista de datos|bi\b|tech)/,
+    keywords: [
+      { label: 'SQL', terms: ['sql', 'postgres', 'mysql'] },
+      { label: 'Git', terms: ['git', 'github', 'gitlab'] },
+      { label: 'Python / JS / Java', terms: ['python', 'javascript', 'typescript', 'java', 'node', 'react'] },
+      { label: 'APIs REST', terms: ['api', 'rest', 'backend', 'integraciones'] },
+      { label: 'Power BI / Excel', terms: ['power bi', 'tableau', 'excel'] },
+      { label: 'Soporte técnico / Tickets', terms: ['soporte', 'incidencias', 'tickets', 'redes'] }
+    ]
+  },
+  {
+    match: /(rrhh|recurso|seleccion|talento|nomina|planilla|bienestar)/,
+    keywords: [
+      { label: 'Reclutamiento y selección', terms: ['reclutamiento', 'seleccion', 'entrevistas'] },
+      { label: 'Planilla / Nómina', terms: ['planilla', 'nomina', 't-registro', 'plame', 'imss', 'afp'] },
+      { label: 'Legislación laboral', terms: ['legislacion laboral', 'contratos', 'beneficios'] },
+      { label: 'Capacitación e inducción', terms: ['capacitacion', 'induccion', 'clima laboral'] },
+      { label: 'Excel', terms: ['excel'] }
+    ]
+  },
+  {
+    match: /(marketing|digital|redes|contenido|comunic|disen)/,
+    keywords: [
+      { label: 'Meta / Google Ads', terms: ['meta ads', 'google ads', 'facebook ads', 'pauta'] },
+      { label: 'Google Analytics / Métricas', terms: ['analytics', 'roi', 'roas', 'conversion'] },
+      { label: 'SEO / Contenido', terms: ['seo', 'contenido', 'copywriting', 'redes sociales'] },
+      { label: 'CRM / Email', terms: ['crm', 'email marketing', 'leads'] }
+    ]
+  },
+  {
+    match: /(sst|hse|segur|calidad|producc|manten|planta|ingenier)/,
+    keywords: [
+      { label: 'Inspecciones / Auditoría', terms: ['inspeccion', 'inspecciones', 'auditoria', 'iperc'] },
+      { label: 'Indicadores (KPI)', terms: ['indicadores', 'kpi', 'kpis', 'reportes'] },
+      { label: 'Normativa / ISO', terms: ['iso', 'normativa', 'ley 29783', 'nom', 'sst'] },
+      { label: 'Capacitación', terms: ['capacitacion', 'charlas'] },
+      { label: 'Mantenimiento / Procesos', terms: ['mantenimiento', 'procesos', 'mejora continua', 'excel'] }
+    ]
+  },
+  {
+    match: /(cliente|call|sac\b|caja|tienda|reclam)/,
+    keywords: [
+      { label: 'Atención al cliente', terms: ['atencion al cliente', 'servicio al cliente', 'clientes'] },
+      { label: 'CRM / Tickets', terms: ['crm', 'tickets', 'zendesk', 'reclamos'] },
+      { label: 'Metas / SLA', terms: ['sla', 'metas', 'calidad', 'indicadores'] },
+      { label: 'Venta cruzada', terms: ['venta', 'ventas', 'fidelizacion', 'retencion'] }
+    ]
+  }
+];
+
 function sanitizeList(arr, max = 6) {
   if (!Array.isArray(arr)) return [];
   return arr
@@ -18,38 +116,98 @@ function sanitizeList(arr, max = 6) {
     .slice(0, max);
 }
 
-function tokenizeRoleKeywords(targetRole) {
-  const stop = new Set(['de', 'en', 'la', 'el', 'los', 'las', 'para', 'con', 'por', 'del', 'al', 'y', 'o']);
-  return String(targetRole || '')
+function normalizeAscii(str) {
+  return String(str || '')
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function tokenizeRoleKeywords(targetRole) {
+  const stop = new Set(['de', 'en', 'la', 'el', 'los', 'las', 'para', 'con', 'por', 'del', 'al', 'y', 'o']);
+  return normalizeAscii(targetRole)
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length >= 3 && !stop.has(w));
 }
 
-function buildDeterministicAtsEvaluation({ rawText = '', targetRole = '', targetCountry = 'PE', needsMultimodal = false }) {
+function extractRoleMatchAnalysis(targetRole, lowerClean) {
+  const foundKeywords = [];
+  const missingKeywords = [];
+  const roleTokens = tokenizeRoleKeywords(targetRole);
+  const missingRoleTokens = roleTokens.filter((kw) => !lowerClean.includes(kw));
+
+  for (const kw of roleTokens) {
+    if (lowerClean.includes(kw) && !foundKeywords.includes(kw)) foundKeywords.push(kw);
+  }
+  for (const kw of missingRoleTokens) {
+    if (!missingKeywords.includes(kw)) missingKeywords.push(kw);
+  }
+
+  const normRole = normalizeAscii(targetRole);
+  const cluster = ROLE_CLUSTER_BANKS.find((b) => b.match.test(normRole));
+  if (cluster) {
+    for (const item of cluster.keywords) {
+      const matched = item.terms.some((t) => lowerClean.includes(normalizeAscii(t)));
+      if (matched) {
+        if (!foundKeywords.some((k) => normalizeAscii(k) === normalizeAscii(item.label))) {
+          foundKeywords.push(item.label);
+        }
+      } else if (!missingKeywords.some((k) => normalizeAscii(k) === normalizeAscii(item.label))) {
+        missingKeywords.push(item.label);
+      }
+    }
+  }
+
+  return {
+    roleTokens,
+    foundKeywords: foundKeywords.slice(0, 8),
+    missingKeywords: missingKeywords.slice(0, 8)
+  };
+}
+
+function buildDeterministicAtsEvaluation({
+  rawText = '',
+  rawLayoutText = '',
+  pageCount = 1,
+  multiColumnLines = 0,
+  targetRole = '',
+  targetCountry = 'PE',
+  needsMultimodal = false
+}) {
   const cleanText = String(rawText || '').trim();
   const words = cleanText ? cleanText.split(/\s+/).filter(Boolean) : [];
   const wordCount = words.length;
+  const previewSource = String(rawLayoutText || cleanText || '').trim();
+  const extractedPreview = previewSource.slice(0, 1400);
 
   if (!cleanText || wordCount < 25 || (needsMultimodal && wordCount < 60)) {
     return {
-      score: 28,
+      score: 26,
       verdict: 'Crítico',
       summary:
-        'El PDF parece estar guardado como imagen o con texto no seleccionable. Computrabajo y Bumeran no logran indexar palabras clave ni fechas desde un archivo escaneado.',
+        'Tu PDF no tiene texto seleccionable. El sistema lo ve como una imagen plana, así que Computrabajo y Bumeran no pueden leer tu experiencia ni tus palabras clave.',
       strengths: [],
       issues: [
-        'Tu archivo no contiene texto seleccionable por filtros ATS.',
-        'Las búsquedas por palabras clave de reclutadores pueden omitir tu postulación.',
-        'Falta estructura legible en una sola columna con secciones estándar.'
+        'Archivo escaneado o exportado como imagen sin texto seleccionable.',
+        'Las búsquedas por palabras clave del reclutador omiten este CV.',
+        'Falta estructura de una sola columna en texto plano.'
       ],
+      foundKeywords: [],
       missingKeywords: tokenizeRoleKeywords(targetRole).slice(0, 6),
       quickWins: [
-        'Exporta tu CV directo desde Word o Google Docs como PDF con texto seleccionable (sin convertir a imagen).',
-        'Usa una sola columna sin cuadros de texto ni barras de porcentaje gráficas.'
+        'Exporta tu documento directo desde Word o Google Docs como PDF estándar (sin imprimir ni convertir a imagen).',
+        'Usa una sola columna sin cajas flotantes ni gráficos de barras para nivel de herramientas.'
       ],
+      checks: [
+        { id: 'readable', label: 'Texto legible', status: 'err', detail: 'Sin texto seleccionable' },
+        { id: 'layout', label: 'Columnas', status: 'warn', detail: 'No verificable sin texto' },
+        { id: 'contact', label: 'Contacto', status: 'err', detail: 'No detectado' },
+        { id: 'dates', label: 'Fechas y métricas', status: 'err', detail: 'Sin datos legibles' },
+        { id: 'role', label: 'Palabras del puesto', status: 'warn', detail: targetRole ? 'Sin coincidencia por falta de texto' : 'Sin puesto indicado' }
+      ],
+      extractedPreview: '',
+      pageCount: Number(pageCount || 1),
+      columnRisk: 'high',
       wordCount,
       detectedRole: targetRole || '',
       targetCountry,
@@ -57,93 +215,114 @@ function buildDeterministicAtsEvaluation({ rawText = '', targetRole = '', target
     };
   }
 
-  let score = 42;
+  let score = 40;
   const strengths = [];
   const issues = [];
   const quickWins = [];
+  const checks = [];
+
+  checks.push({
+    id: 'readable',
+    label: 'Texto legible',
+    status: wordCount >= 180 ? 'ok' : 'warn',
+    detail: `${wordCount} palabras en ${pageCount} pág.`
+  });
+
+  const pipeCount = (cleanText.match(/\|/g) || []).length;
+  const hasColumnRisk = multiColumnLines >= 4 || pipeCount > 12;
+  if (hasColumnRisk) {
+    score -= 8;
+    issues.push('El diseño parece usar dos columnas o cajas laterales: al pasarlo a texto, el lector mezcla líneas de un bloque con otro.');
+    quickWins.push('Pasa todo a una sola columna continua de arriba hacia abajo antes de subirlo al portal.');
+    checks.push({ id: 'layout', label: 'Columnas y diseño', status: 'warn', detail: 'Posibles columnas paralelas detectadas' });
+  } else {
+    score += 8;
+    strengths.push('Flujo de lectura continuo en una columna sin saltos cruzados evidentes.');
+    checks.push({ id: 'layout', label: 'Columnas y diseño', status: 'ok', detail: 'Lectura lineal limpia' });
+  }
 
   const hasEmail = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(cleanText);
   const hasPhone = /(?:\+?\d[\d\s()-]{6,15}\d)/.test(cleanText);
   if (hasEmail && hasPhone) {
     score += 10;
-    strengths.push('Incluye correo y teléfono visibles en texto plano para contacto directo.');
+    strengths.push('Correo y número de contacto visibles en texto plano en la cabecera.');
+    checks.push({ id: 'contact', label: 'Contacto', status: 'ok', detail: 'Correo y celular legibles' });
   } else {
-    issues.push('Falta correo o número de teléfono claramente legible en el encabezado.');
-    quickWins.push('Coloca correo y WhatsApp en la primera línea del encabezado sin íconos gráficos.');
+    issues.push('Falta correo o teléfono en texto plano en la parte superior del CV.');
+    quickWins.push('Pon tu correo y celular arriba en texto normal, fuera de imágenes o encabezados ocultos.');
+    checks.push({ id: 'contact', label: 'Contacto', status: 'err', detail: 'Falta correo o teléfono legible' });
   }
 
   const foundSections = SECTION_REGEXES.filter((s) => s.re.test(cleanText)).map((s) => s.key);
   if (foundSections.length >= 3) {
-    score += 12;
-    strengths.push('Tiene encabezados estándar reconocidos por los portales (Experiencia, Educación, Habilidades).');
+    score += 10;
+    strengths.push('Secciones estándar detectadas (Experiencia, Formación y Habilidades).');
   } else {
-    issues.push('Faltan títulos estándar como Experiencia laboral, Educación o Habilidades.');
-    quickWins.push('Usa encabezados claros de una sola línea: Experiencia, Formación y Habilidades.');
+    issues.push('Faltan títulos estándar claros como Experiencia laboral, Educación o Habilidades.');
+    quickWins.push('Usa nombres de sección directos: Experiencia laboral, Educación y Habilidades.');
   }
 
   const hasDates = /\b(20\d{2}|19\d{2})\b/.test(cleanText);
-  if (hasDates) {
-    score += 8;
-    strengths.push('Incluye años de trayectoria que ayudan a validar antigüedad en filtros.');
+  const metricMatches = cleanText.match(/(?:\d+%|\bs\/\s?\d+|\$\s?\d+|\b\d+\s?(?:personas|clientes|equipos|proyectos|toneladas|horas|ventas|millones))/gi) || [];
+  if (hasDates && metricMatches.length >= 2) {
+    score += 14;
+    strengths.push('Incluye fechas de trayectoria y resultados cuantificados con cifras o porcentajes.');
+    checks.push({ id: 'dates', label: 'Fechas y logros', status: 'ok', detail: `${metricMatches.length} cifras medibles` });
+  } else if (hasDates) {
+    score += 6;
+    issues.push('Tiene años de experiencia, pero faltan cifras o resultados medibles (%, montos, volumen gestionado).');
+    quickWins.push('Agrega resultados concretos en tus últimos puestos (ejemplo: "Redujo tiempos de cierre en 18%").');
+    checks.push({ id: 'dates', label: 'Fechas y logros', status: 'warn', detail: 'Faltan cifras o porcentajes' });
   } else {
-    issues.push('No se detectan años en tus experiencias; las preguntas de antigüedad quedan sin respaldo.');
-    quickWins.push('Agrega mes y año (ej. 03/2022 - 11/2025) en cada puesto anterior.');
-  }
-
-  const metricMatches = cleanText.match(/(?:\d+%|\bs\/\s?\d+|\$\s?\d+|\b\d+\s?(?:personas|clientes|equipos|proyectos|toneladas|horas|ventas))/gi) || [];
-  if (metricMatches.length >= 2) {
-    score += 10;
-    strengths.push('Presenta cifras o resultados cuantificables en tu trayectoria.');
-  } else {
-    issues.push('Tus funciones se leen descriptivas pero sin indicadores ni logros medibles (% o montos).');
-    quickWins.push('Reescribe 2 o 3 funciones con resultado numérico (ejemplo: "Redujo tiempos en 18%").');
+    issues.push('No se detectan años en tus puestos anteriores; el filtro de antigüedad queda sin respaldo.');
+    quickWins.push('Indica mes y año de inicio y fin en cada experiencia (ejemplo: 03/2022 - 11/2025).');
+    checks.push({ id: 'dates', label: 'Fechas y logros', status: 'err', detail: 'Faltan fechas mes/año' });
   }
 
   const verbMatches = cleanText.match(ACTION_VERB_RE) || [];
   if (verbMatches.length >= 3) {
-    score += 8;
+    score += 6;
   } else {
-    quickWins.push('Inicia tus viñetas con verbos de acción concretos (Coordiné, Implementé, Supervisé).');
+    quickWins.push('Inicia tus responsabilidades con verbos claros (Gestioné, Coordiné, Reduje, Implementé).');
   }
 
-  if (wordCount >= 200 && wordCount <= 850) {
+  if (wordCount >= 200 && wordCount <= 900 && pageCount <= 2) {
     score += 6;
-    strengths.push(`Extensión adecuada (${wordCount} palabras): directa y fácil de revisar en menos de 15 segundos.`);
+    strengths.push(`Extensión equilibrada (${wordCount} palabras en ${pageCount} ${pageCount === 1 ? 'página' : 'páginas'}).`);
   } else if (wordCount < 200) {
     score -= 6;
-    issues.push(`CV muy breve (${wordCount} palabras): falta detalle técnico para superar filtros por palabras clave.`);
-    quickWins.push('Detalla herramientas, software, normas o funciones concretas de tus últimos 2 puestos.');
+    issues.push(`CV demasiado corto (${wordCount} palabras): falta detalle técnico para destacar en búsquedas por palabras clave.`);
+    quickWins.push('Detalla herramientas, software y logros concretos de tus últimos dos empleos.');
   } else {
     score -= 4;
-    issues.push(`CV extenso (${wordCount} palabras): reduce relleno antiguo para priorizar experiencia relevante.`);
+    issues.push(`CV largo (${wordCount} palabras en ${pageCount} págs.): conviene resumirlo a 1 o 2 páginas enfocadas en el puesto.`);
+    quickWins.push('Recorta funciones antiguas o repetidas para no pasar de 2 páginas.');
   }
 
-  const pipeCount = (cleanText.match(/\|/g) || []).length;
-  if (pipeCount > 12) {
-    score -= 5;
-    issues.push('Se detectan múltiples columnas o separadores tipo tabla que suelen desordenar el orden de lectura ATS.');
-    quickWins.push('Convierte el diseño a una columna continua de arriba hacia abajo.');
-  }
-
-  const roleKeywords = tokenizeRoleKeywords(targetRole);
-  const lowerClean = cleanText.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const missingKeywords = roleKeywords.filter((kw) => !lowerClean.includes(kw)).slice(0, 6);
-  if (roleKeywords.length > 0 && missingKeywords.length === 0) {
-    score += 4;
-    strengths.push(`Buen encaje de palabras clave para el puesto "${targetRole}".`);
-  } else if (missingKeywords.length > 0) {
-    issues.push(`Tu CV no menciona literalmente palabras del puesto objetivo: ${missingKeywords.join(', ')}.`);
-    quickWins.push(`Incluye en tu perfil o experiencia los términos exactos: ${missingKeywords.slice(0, 4).join(', ')}.`);
+  const lowerClean = normalizeAscii(cleanText);
+  const { roleTokens, foundKeywords, missingKeywords } = extractRoleMatchAnalysis(targetRole, lowerClean);
+  if (targetRole) {
+    if (missingKeywords.length === 0 && roleTokens.length > 0) {
+      score += 6;
+      strengths.push(`Incluye los términos clave buscados para "${targetRole}".`);
+      checks.push({ id: 'role', label: 'Palabras del puesto', status: 'ok', detail: `${foundKeywords.length} coincidencias` });
+    } else if (missingKeywords.length > 0) {
+      issues.push(`Faltan términos frecuentes para "${targetRole}": ${missingKeywords.slice(0, 5).join(', ')}.`);
+      quickWins.push(`Si realmente manejas estas herramientas o funciones, agrégalas literal: ${missingKeywords.slice(0, 4).join(', ')}.`);
+      checks.push({ id: 'role', label: 'Palabras del puesto', status: 'warn', detail: `Faltan ${missingKeywords.length} términos` });
+    }
+  } else {
+    checks.push({ id: 'role', label: 'Palabras del puesto', status: 'warn', detail: 'Indica un puesto para comparar' });
   }
 
   score = Math.max(20, Math.min(96, Math.round(score)));
   const verdict = score >= 78 ? 'Competitivo' : score >= 56 ? 'Mejorable' : 'Crítico';
   const summary =
     score >= 78
-      ? `Tu CV supera la mayoría de filtros básicos en ${targetCountry} (${score}/100). Afinar logros medibles y palabras clave elevará tus llamadas.`
+      ? `Lectura limpia en ${targetCountry} (${score}/100). Tu PDF se interpreta bien; afinar cifras y palabras exactas del aviso mejora tus llamadas.`
       : score >= 56
-      ? `Tu CV es legible (${score}/100), pero pierde puntos frente a postulantes con métricas y palabras exactas del puesto.`
-      : `Tu CV tiene fricción seria ante filtros automáticos de portales (${score}/100). Conviene pasarlo a formato ATS limpio antes de enviar decenas de postulaciones.`;
+      ? `Tu PDF se logra leer (${score}/100), pero pierde puntos frente a otros postulantes por formato, métricas o términos faltantes.`
+      : `Tu archivo tiene fricciones serias para los filtros automáticos (${score}/100). Conviene corregirlo antes de seguir mandando postulaciones.`;
 
   return {
     score,
@@ -151,8 +330,13 @@ function buildDeterministicAtsEvaluation({ rawText = '', targetRole = '', target
     summary,
     strengths: strengths.slice(0, 4),
     issues: issues.slice(0, 5),
+    foundKeywords,
     missingKeywords,
     quickWins: quickWins.slice(0, 4),
+    checks,
+    extractedPreview,
+    pageCount: Number(pageCount || 1),
+    columnRisk: hasColumnRisk ? 'high' : 'low',
     wordCount,
     detectedRole: targetRole || '',
     targetCountry,
@@ -160,8 +344,27 @@ function buildDeterministicAtsEvaluation({ rawText = '', targetRole = '', target
   };
 }
 
-export async function evaluateCvAts({ rawText = '', pdfBase64 = '', targetRole = '', targetCountry = 'PE', needsMultimodal = false, llmConfig = {}, runtimeConfig }) {
-  const baseline = buildDeterministicAtsEvaluation({ rawText, targetRole, targetCountry, needsMultimodal });
+export async function evaluateCvAts({
+  rawText = '',
+  rawLayoutText = '',
+  pageCount = 1,
+  multiColumnLines = 0,
+  pdfBase64 = '',
+  targetRole = '',
+  targetCountry = 'PE',
+  needsMultimodal = false,
+  llmConfig = {},
+  runtimeConfig
+}) {
+  const baseline = buildDeterministicAtsEvaluation({
+    rawText,
+    rawLayoutText,
+    pageCount,
+    multiColumnLines,
+    targetRole,
+    targetCountry,
+    needsMultimodal
+  });
   const provider = llmConfig?.provider || 'local_heuristic';
 
   if (provider === 'local_heuristic') {
@@ -197,6 +400,7 @@ export async function evaluateCvAts({ rawText = '', pdfBase64 = '', targetRole =
       return baseline;
     }
     return {
+      ...baseline,
       score: Math.max(15, Math.min(98, Math.round(Number(p.score)))),
       verdict: ['Crítico', 'Mejorable', 'Competitivo'].includes(p.verdict) ? p.verdict : baseline.verdict,
       summary: String(p.summary || baseline.summary).trim().slice(0, 360),
@@ -204,9 +408,6 @@ export async function evaluateCvAts({ rawText = '', pdfBase64 = '', targetRole =
       issues: sanitizeList(p.issues, 5).length ? sanitizeList(p.issues, 5) : baseline.issues,
       missingKeywords: sanitizeList(p.missingKeywords, 6).length ? sanitizeList(p.missingKeywords, 6) : baseline.missingKeywords,
       quickWins: sanitizeList(p.quickWins, 4).length ? sanitizeList(p.quickWins, 4) : baseline.quickWins,
-      wordCount: baseline.wordCount,
-      detectedRole: targetRole || '',
-      targetCountry,
       provider: res.model || provider
     };
   } catch {

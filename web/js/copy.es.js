@@ -344,7 +344,35 @@ export const WEB_COPY = {
         `Código canjeado (${org}). Se activaron ${credits} postulaciones en tu cuenta.`,
       alliances: {
         missingFields: 'Completa tu nombre, correo, organización y tipo de alianza.',
-        sentOk: 'Solicitud registrada. Te responderemos al correo indicado en menos de 24 horas.'
+        sentOk: 'Solicitud registrada. Te responderemos al correo indicado en menos de 24 horas.',
+        creatorMetricMonthly: (amount) => `S/ ${amount.toLocaleString('es-PE')}`,
+        creatorBreakdown: (sales, bonusCredits) =>
+          `${sales} compras atribuidas al 30% · tus seguidores suman +${bonusCredits} postulaciones extra`,
+        creatorSampleLink: (sales) =>
+          `Ejemplo: submittcv.com/?ref=TUCODIGO (${sales} ventas/mes)`,
+        b2bPackDetails: {
+          25: {
+            total: 'S/ 375',
+            unit: 'S/ 15',
+            savings: 'Ahorras 40% vs S/ 25 por alumno',
+            creditsTotal: '3,000 postulaciones distribuidas',
+            presetVal: '25 códigos Plus (S/ 375)'
+          },
+          50: {
+            total: 'S/ 650',
+            unit: 'S/ 13',
+            savings: 'Ahorras 48% vs S/ 25 por alumno',
+            creditsTotal: '6,000 postulaciones distribuidas',
+            presetVal: '50 códigos Plus (S/ 650)'
+          },
+          100: {
+            total: 'S/ 1,400',
+            unit: 'S/ 14',
+            savings: 'Ahorras 44% para instituciones y bootcamps',
+            creditsTotal: '12,000 postulaciones distribuidas',
+            presetVal: '100 códigos Plus (S/ 1,400)'
+          }
+        }
       },
       admin: {
         loadError: 'No se pudo cargar Alianzas y Códigos.',
@@ -371,9 +399,23 @@ export const WEB_COPY = {
       sentFallback: (mailHref) => `Se abrirá tu correo para enviar el mensaje, o escríbenos directo a ${mailHref}.`
     },
     evaluateCv: {
-      missingPdf: 'Selecciona tu CV en PDF antes de analizar.',
-      analyzing: 'Revisando formato ATS y palabras clave...',
-      doneNotice: 'Diagnóstico listo. Revisa los puntos concretos abajo.',
+      missingPdf: 'Selecciona o arrastra tu CV en PDF antes de analizar.',
+      analyzing: 'Leyendo texto del PDF...',
+      doneNotice: 'Diagnóstico listo abajo.',
+      noFileSelected: 'Arrastra tu archivo PDF o haz clic para seleccionarlo (máx. 5 MB).',
+      fileSelectedMeta: (name, kb) => `${name} · ${kb} KB`,
+      wordsAndPages: (words, pages) => `${words} palabras · ${pages} ${pages === 1 ? 'página' : 'páginas'}`,
+      emptyStrengths: 'Ajusta los puntos críticos de la izquierda para empezar a sumar puntos.',
+      emptyIssues: 'No detectamos bloqueos estructurales graves en tu PDF.',
+      emptyQuickWins: 'Tu base está limpia para postular.',
+      emptyMissingKeywords: 'Indica arriba el puesto objetivo para comparar términos específicos.',
+      rawScannedWarning:
+        'El lector devolvió texto vacío. Este PDF parece escaneado o exportado como imagen: Computrabajo y Bumeran no indexan tu experiencia ni tus palabras clave.',
+      rawColumnsWarning:
+        'Atención: detectamos saltos de dos columnas. Fíjate abajo si fechas y habilidades aparecen mezcladas en la lectura del portal.',
+      rawCleanOk: 'Lectura lineal extraída directo de tu PDF:',
+      keywordFoundPrefix: 'Detectadas:',
+      keywordMissingPrefix: 'Faltan:',
       scoreLabels: {
         high: 'Competitivo',
         mid: 'Mejorable',

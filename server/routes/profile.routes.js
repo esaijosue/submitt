@@ -389,16 +389,18 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
       throw httpError.badRequest(err.message);
     }
 
-    const settings = await repo.getSettings();
+    // Evaluador público estrictamente local (S/ 0 tokens de IA en tráfico anónimo)
     const evaluation = await evaluateCvAts({
       rawText: pdfOut.text,
-      pdfBase64: pdfOut.needsMultimodal ? pdfOut.cleanBase64 : '',
+      rawLayoutText: pdfOut.rawLayoutText || '',
+      pageCount: pdfOut.pageCount || 1,
+      multiColumnLines: pdfOut.multiColumnLines || 0,
       needsMultimodal: pdfOut.needsMultimodal,
       targetRole: String(body.targetRole || '').trim().slice(0, 120),
       targetCountry: ['PE', 'MX', 'CO'].includes(String(body.targetCountry || '').toUpperCase())
         ? String(body.targetCountry).toUpperCase()
         : 'PE',
-      llmConfig: settings.llm,
+      llmConfig: { provider: 'local_heuristic' },
       runtimeConfig: config
     });
     sendJson(req, res, 200, { ok: true, evaluation }, config);

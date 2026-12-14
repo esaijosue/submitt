@@ -31,6 +31,25 @@ export function normalizeWhitespace(input) {
     .trim();
 }
 
+export function analyzePdfLayout(rawStdout = '') {
+  const raw = String(rawStdout || '').replace(/\r/g, '\n');
+  const pageBreaks = (raw.match(/\f/g) || []).length;
+  const lines = raw.split('\n');
+  let multiColumnLines = 0;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.length < 18) continue;
+    // Dos o más bloques separados por >= 6 espacios dentro de la misma línea visual
+    if (/\S[ ]{6,}\S/.test(trimmed)) {
+      multiColumnLines += 1;
+    }
+  }
+  return {
+    pageCount: Math.max(1, pageBreaks + (raw.trim() ? 0 : 1)),
+    multiColumnLines
+  };
+}
+
 /**
  * Extrae texto plano de un archivo PDF (base64) usando pdftotext local ($0 tokens).
  * Si el PDF es escaneado o pdftotext falla, devuelve texto vacío para habilitar lectura multimodal.
@@ -58,16 +77,25 @@ export async function extractTextFromPdfBase64(pdfBase64, { maxBytes = MAX_PDF_B
           timeout: 10000,
           maxBuffer: 2 * 1024 * 1024
         });
+        const layout = analyzePdfLayout(stdout);
         const normalized = normalizeWhitespace(stdout);
         if (normalized.length >= 60) {
-          return { text: normalized, method: 'pdftotext', needsMultimodal: false, cleanBase64 };
+          return {
+            text: normalized,
+            rawLayoutText: String(stdout || '').replace(/\f/g, '\n').trim(),
+            pageCount: layout.pageCount,
+            multiColumnLines: layout.multiColumnLines,
+            method: 'pdftotext',
+            needsMultimodal: false,
+            cleanBase64
+          };
         }
       } catch {
         // Probar siguiente candidato
       }
     }
 
-    return { text: '', method: 'none', needsMultimodal: true, cleanBase64 };
+    return { text: '', rawLayoutText: '', pageCount: 1, multiColumnLines: 0, method: 'none', needsMultimodal: true, cleanBase64 };
   } finally {
     await fsp.unlink(tmpFile).catch(() => {});
   }

@@ -11,8 +11,28 @@ function renderBulletItems(list, emptyLabel) {
   return list.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
 }
 
+function renderChecksGrid(container, checks) {
+  if (!container || !Array.isArray(checks)) return;
+  container.innerHTML = checks
+    .map((chk) => {
+      const tone = chk.status === 'ok' ? 'ok' : chk.status === 'err' ? 'err' : 'warn';
+      return `
+        <div class="l-eval-check-item tone-${tone}">
+          <div class="l-eval-check-top">
+            <span class="l-eval-check-dot" aria-hidden="true"></span>
+            <span class="l-eval-check-label">${escapeHtml(chk.label)}</span>
+          </div>
+          <div class="l-eval-check-detail">${escapeHtml(chk.detail)}</div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
 export function initEvaluateCvPage() {
+  const copy = WEB_COPY.landing.evaluateCv;
   const form = document.getElementById('evalCvForm');
+  const dropZone = document.getElementById('evalDropZone');
   const fileInput = document.getElementById('evalCvFile');
   const fileNameLabel = document.getElementById('evalFileName');
   const submitBtn = document.getElementById('evalSubmitBtn');
@@ -23,6 +43,9 @@ export function initEvaluateCvPage() {
   const verdictEl = document.getElementById('evalVerdictPill');
   const summaryEl = document.getElementById('evalSummaryText');
   const wordCountEl = document.getElementById('evalWordCount');
+  const checksGridEl = document.getElementById('evalChecksGrid');
+  const rawNoticeEl = document.getElementById('evalRawNotice');
+  const rawPreviewEl = document.getElementById('evalRawPreview');
   const strengthsEl = document.getElementById('evalStrengthsList');
   const issuesEl = document.getElementById('evalIssuesList');
   const keywordsEl = document.getElementById('evalKeywordsWrap');
@@ -48,35 +71,61 @@ export function initEvaluateCvPage() {
       : `${ROUTES.login}?mode=register&plan=accelerator_250`;
   }
 
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0] || null;
+  const acceptPdfFile = (file) => {
     if (!file) {
       selectedFile = null;
-      if (fileNameLabel) fileNameLabel.textContent = 'Ningún archivo seleccionado';
+      if (fileNameLabel) fileNameLabel.textContent = copy.noFileSelected;
+      dropZone?.classList.remove('has-file');
       return;
     }
     const check = validatePdfFile(file);
     if (!check.ok) {
       selectedFile = null;
-      if (fileNameLabel) fileNameLabel.textContent = 'Ningún archivo seleccionado';
+      if (fileNameLabel) fileNameLabel.textContent = copy.noFileSelected;
+      dropZone?.classList.remove('has-file');
       setNotice(noticeEl, check.error, 'err');
       return;
     }
     selectedFile = file;
     setNotice(noticeEl, '');
-    if (fileNameLabel) fileNameLabel.textContent = file.name;
+    const kb = Math.max(1, Math.round(file.size / 1024));
+    if (fileNameLabel) fileNameLabel.textContent = copy.fileSelectedMeta(file.name, kb);
+    dropZone?.classList.add('has-file');
+  };
+
+  fileInput.addEventListener('change', () => {
+    acceptPdfFile(fileInput.files?.[0] || null);
   });
+
+  if (dropZone) {
+    ['dragenter', 'dragover'].forEach((ev) => {
+      dropZone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach((ev) => {
+      dropZone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+      });
+    });
+    dropZone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer?.files?.[0] || null;
+      if (file) acceptPdfFile(file);
+    });
+  }
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!selectedFile) {
-      setNotice(noticeEl, WEB_COPY.landing.evaluateCv.missingPdf, 'err');
+      setNotice(noticeEl, copy.missingPdf, 'err');
       return;
     }
     const targetRole = document.getElementById('evalTargetRole')?.value.trim() || '';
     const targetCountry = document.getElementById('evalTargetCountry')?.value || 'PE';
 
-    setNotice(noticeEl, WEB_COPY.landing.evaluateCv.analyzing, 'ok');
+    setNotice(noticeEl, copy.analyzing, 'ok');
     trackEvent('cv_eval_started', { country: targetCountry, has_role: Boolean(targetRole) });
 
     withButtonBusy(submitBtn, async () => {
@@ -98,28 +147,58 @@ export function initEvaluateCvPage() {
         const score = Number(ev.score || 0);
         if (scoreEl) scoreEl.textContent = `${score}/100`;
         if (verdictEl) {
-          verdictEl.textContent = ev.verdict || WEB_COPY.landing.evaluateCv.scoreLabels.mid;
+          verdictEl.textContent = ev.verdict || copy.scoreLabels.mid;
           verdictEl.className = `pill ${score >= 78 ? 'pill-ok' : score >= 56 ? 'pill-warn' : 'pill-err'}`;
         }
         if (summaryEl) summaryEl.textContent = ev.summary || '';
-        if (wordCountEl) wordCountEl.textContent = `${Number(ev.wordCount || 0)} palabras detectadas`;
-        if (strengthsEl) strengthsEl.innerHTML = renderBulletItems(ev.strengths, 'Sin puntos fuertes destacados todavía.');
-        if (issuesEl) issuesEl.innerHTML = renderBulletItems(ev.issues, 'Sin alertas críticas detectadas.');
-        if (quickWinsEl) quickWinsEl.innerHTML = renderBulletItems(ev.quickWins, 'Listo para postular.');
+        if (wordCountEl) wordCountEl.textContent = copy.wordsAndPages(Number(ev.wordCount || 0), Number(ev.pageCount || 1));
+
+        renderChecksGrid(checksGridEl, ev.checks || []);
+
+        if (rawNoticeEl && rawPreviewEl) {
+          if (!ev.extractedPreview) {
+            rawNoticeEl.textContent = copy.rawScannedWarning;
+            rawNoticeEl.className = 'notice err m-0';
+            rawPreviewEl.textContent = '--- (0 caracteres de texto seleccionable detectados) ---';
+          } else if (ev.columnRisk === 'high') {
+            rawNoticeEl.textContent = copy.rawColumnsWarning;
+            rawNoticeEl.className = 'notice warn m-0';
+            rawPreviewEl.textContent = ev.extractedPreview;
+          } else {
+            rawNoticeEl.textContent = copy.rawCleanOk;
+            rawNoticeEl.className = 'notice ok m-0';
+            rawPreviewEl.textContent = ev.extractedPreview;
+          }
+        }
+
+        if (strengthsEl) strengthsEl.innerHTML = renderBulletItems(ev.strengths, copy.emptyStrengths);
+        if (issuesEl) issuesEl.innerHTML = renderBulletItems(ev.issues, copy.emptyIssues);
+        if (quickWinsEl) quickWinsEl.innerHTML = renderBulletItems(ev.quickWins, copy.emptyQuickWins);
+
         if (keywordsEl) {
-          const kws = Array.isArray(ev.missingKeywords) ? ev.missingKeywords : [];
-          keywordsEl.innerHTML = kws.length
-            ? kws.map((kw) => `<span class="pill pill-warn">${escapeHtml(kw)}</span>`).join('')
-            : '<span class="small muted">Sin palabras clave faltantes detectadas para tu búsqueda.</span>';
+          const found = Array.isArray(ev.foundKeywords) ? ev.foundKeywords : [];
+          const missing = Array.isArray(ev.missingKeywords) ? ev.missingKeywords : [];
+          if (!found.length && !missing.length) {
+            keywordsEl.innerHTML = `<span class="small muted">${escapeHtml(copy.emptyMissingKeywords)}</span>`;
+          } else {
+            const parts = [];
+            if (found.length) {
+              parts.push(`<div class="l-eval-kw-group"><span class="small muted">${escapeHtml(copy.keywordFoundPrefix)}</span> ${found.map((k) => `<span class="pill pill-ok">${escapeHtml(k)}</span>`).join('')}</div>`);
+            }
+            if (missing.length) {
+              parts.push(`<div class="l-eval-kw-group"><span class="small muted">${escapeHtml(copy.keywordMissingPrefix)}</span> ${missing.map((k) => `<span class="pill pill-warn">${escapeHtml(k)}</span>`).join('')}</div>`);
+            }
+            keywordsEl.innerHTML = parts.join('');
+          }
         }
 
         const desktopUrl = `${window.location.origin}/?utm_source=evaluar_cv`;
         if (emailReminderLink) {
-          emailReminderLink.href = `mailto:?subject=${encodeURIComponent(WEB_COPY.landing.evaluateCv.pcEmailSubject)}&body=${encodeURIComponent(WEB_COPY.landing.evaluateCv.pcEmailBody(desktopUrl, score, targetRole))}`;
+          emailReminderLink.href = `mailto:?subject=${encodeURIComponent(copy.pcEmailSubject)}&body=${encodeURIComponent(copy.pcEmailBody(desktopUrl, score, targetRole))}`;
         }
 
         resultWrap?.classList.remove('hidden');
-        setNotice(noticeEl, WEB_COPY.landing.evaluateCv.doneNotice, 'ok');
+        setNotice(noticeEl, copy.doneNotice, 'ok');
         trackEvent('cv_eval_completed', { score, country: targetCountry, provider: ev.provider || 'deterministic' });
         trackEvent('ats_check_completed', { score, country: targetCountry });
         resultWrap?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -136,7 +215,7 @@ export function initEvaluateCvPage() {
   copyPcLinkBtn?.addEventListener('click', async () => {
     const desktopUrl = `${window.location.origin}/?utm_source=evaluar_cv_pc`;
     await navigator.clipboard.writeText(desktopUrl).catch(() => {});
-    setNotice(pcNoticeEl, WEB_COPY.landing.evaluateCv.pcLinkCopied, 'ok');
+    setNotice(pcNoticeEl, copy.pcLinkCopied, 'ok');
     trackEvent('cv_eval_cta_clicked', { target: 'copy_pc_link' });
   });
 
@@ -144,10 +223,10 @@ export function initEvaluateCvPage() {
     e.preventDefault();
     const email = leadEmailInput?.value.trim() || '';
     if (!email) {
-      setNotice(leadNoticeEl, WEB_COPY.landing.evaluateCv.leadMissingEmail, 'err');
+      setNotice(leadNoticeEl, copy.leadMissingEmail, 'err');
       return;
     }
-    setNotice(leadNoticeEl, WEB_COPY.landing.evaluateCv.leadSending, 'ok');
+    setNotice(leadNoticeEl, copy.leadSending, 'ok');
     withButtonBusy(leadSubmitBtn, async () => {
       try {
         await apiFetch(ENDPOINTS.publicEvaluateCvLead, {
@@ -163,7 +242,7 @@ export function initEvaluateCvPage() {
           })
         });
         if (leadEmailInput) leadEmailInput.value = '';
-        setNotice(leadNoticeEl, WEB_COPY.landing.evaluateCv.leadSavedOk, 'ok');
+        setNotice(leadNoticeEl, copy.leadSavedOk, 'ok');
         trackEvent('generate_lead', { source: 'evaluar_cv', score: lastEval?.score ?? 0 });
       } catch (err) {
         setNotice(leadNoticeEl, err.message || WEB_COPY.common.unexpectedError, 'err');
