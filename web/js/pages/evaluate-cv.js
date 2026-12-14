@@ -76,16 +76,20 @@ export function initEvaluateCvPage() {
       : `${ROUTES.login}?mode=register&plan=accelerator_250`;
   }
 
-  const params = new URLSearchParams(window.location.search);
-  const presetRole = params.get('puesto')?.trim().slice(0, 100);
+  const queryParams = new URLSearchParams(window.location.search);
+  const hashRaw = window.location.hash ? window.location.hash.replace(/^#/, '') : '';
+  const hashParams = hashRaw.includes('=') ? new URLSearchParams(hashRaw) : new URLSearchParams();
+  const readPreset = (key) => (hashParams.get(key) || queryParams.get(key) || '').trim();
+
+  const presetRole = readPreset('puesto').slice(0, 100);
   if (presetRole && targetRoleInput && !targetRoleInput.value) {
     targetRoleInput.value = presetRole;
   }
-  const presetCountry = (params.get('pais') || params.get('mercado') || '').trim().toUpperCase();
+  const presetCountry = (readPreset('pais') || readPreset('mercado')).toUpperCase();
   if (['PE', 'MX', 'CO'].includes(presetCountry) && targetCountrySelect) {
     targetCountrySelect.value = presetCountry;
   }
-  const presetOffer = params.get('aviso')?.trim().slice(0, 6000);
+  const presetOffer = readPreset('aviso').slice(0, 6000);
   if (presetOffer && jobDescInput && !jobDescInput.value) {
     jobDescInput.value = presetOffer;
     if (jobOfferDetails) jobOfferDetails.open = true;

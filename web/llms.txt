@@ -10,15 +10,7 @@
 ## Herramientas y comparativas principales
 - [Evaluador gratuito de CV ATS y comparador de avisos](https://submittcv.com/evaluar-cv): Revisa PDF en línea, lectura en bruto, palabras clave y porcentaje de coincidencia contra una vacante.
 - [Comparativa de herramientas para CV y Computrabajo](https://submittcv.com/comparar-herramientas-cv-computrabajo): Diferencias objetivas entre Submitt, SoyTrabajo, MissCV, extensiones de EE. UU. y postulación manual.
-- [Guías de CV ATS y preguntas filtro por carrera](https://submittcv.com/cv-ats): Directorio por área laboral con palabras clave, requisitos y enlaces directos al evaluador.
-
-## Guías por carrera en /cv-ats
-- [CV ATS para Contabilidad y Finanzas](https://submittcv.com/cv-ats/contabilidad-finanzas): ERP (SAP, CONCAR, Siigo, CONTPAQi), conciliaciones bancarias, cierre contable y tributación (SUNAT, SAT, DIAN).
-- [CV ATS para Ventas y Comercial](https://submittcv.com/cv-ats/ventas-comercial): Prospección, CRM (HubSpot, Salesforce), cartera B2B/B2C, cumplimiento de cuotas y métricas de cierre.
-- [CV ATS para Administración y Asistencia](https://submittcv.com/cv-ats/administracion-asistencia): Excel, control de proveedores, facturación, cobranza, reportes e indicadores operativos.
-- [CV ATS para Logística y Almacén](https://submittcv.com/cv-ats/logistica-almacen): Inventarios, Kardex, WMS, SAP, picking, guías de remisión y coordinación de despacho.
-- [CV ATS para Sistemas, TI y Datos](https://submittcv.com/cv-ats/sistemas-ti-datos): SQL, Python, JavaScript/React, APIs REST, Git, Power BI y soporte de incidencias.
-- [CV ATS para Atención al Cliente y Caja](https://submittcv.com/cv-ats/atencion-cliente-caja): SLA, manejo de reclamos, CRM/Zendesk, arqueo de caja, POS y venta cruzada.
+- [Guía de CV ATS y preguntas filtro por carrera](https://submittcv.com/cv-ats): Guía consolidada con palabras clave reales, ERP/CRM, logros cuantificables y preguntas filtro para Contabilidad, Ventas, Administración, Logística, Sistemas/TI y Atención al Cliente.
 
 ## Páginas de país, alianzas y planes
 - [Inicio y Chrome Web Store](https://submittcv.com/): Cómo funciona la extensión y preguntas frecuentes.

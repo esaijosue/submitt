@@ -2254,19 +2254,18 @@ try {
   assert.ok(Array.isArray(evalApiRes.data.evaluation.missingKeywords));
   assert.ok(evalApiRes.data.evaluation.missingKeywords.includes('tributario'));
 
-  const [compareHtmlRes, hubHtmlRes, contabHtmlRes, ventasHtmlRes, adminGuideRes, logistGuideRes, tiGuideRes, sacGuideRes] = await Promise.all([
+  const [compareHtmlRes, hubHtmlRes, oldDoorwayRes, loginHtmlRes] = await Promise.all([
     fetch(`${BASE}/comparar-herramientas-cv-computrabajo`),
     fetch(`${BASE}/cv-ats`),
     fetch(`${BASE}/cv-ats/contabilidad-finanzas`),
-    fetch(`${BASE}/cv-ats/ventas-comercial`),
-    fetch(`${BASE}/cv-ats/administracion-asistencia`),
-    fetch(`${BASE}/cv-ats/logistica-almacen`),
-    fetch(`${BASE}/cv-ats/sistemas-ti-datos`),
-    fetch(`${BASE}/cv-ats/atencion-cliente-caja`)
+    fetch(`${BASE}/login`)
   ]);
-  for (const r of [compareHtmlRes, hubHtmlRes, contabHtmlRes, ventasHtmlRes, adminGuideRes, logistGuideRes, tiGuideRes, sacGuideRes]) {
-    assert.equal(r.status, 200);
-  }
+  assert.equal(compareHtmlRes.status, 200);
+  assert.equal(hubHtmlRes.status, 200);
+  assert.equal(oldDoorwayRes.status, 404);
+  assert.equal(loginHtmlRes.status, 200);
+  const loginHtml = await loginHtmlRes.text();
+  assert.ok(loginHtml.includes('noindex'));
 
   const evalOfferRes = await req('/api/public/evaluate-cv', {
     method: 'POST',
