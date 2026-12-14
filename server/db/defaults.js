@@ -92,7 +92,7 @@ export function defaultPlans() {
       credits: 10,
       dailyLimit: 10,
       billingType: 'once',
-      description: 'Prueba de bienvenida única al crear tu cuenta.'
+      description: 'Para probar con tu CV.'
     },
     {
       id: 'pack_30',

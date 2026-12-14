@@ -10,7 +10,7 @@
   <link rel="canonical" href="https://submittcv.com/evaluar-cv" />
   <meta property="og:title" content="Evaluador gratuito de CV para filtros ATS | Submitt" />
   <meta property="og:description"
-    content="Detecta en segundos por qué los filtros automáticos descartan tu PDF y qué palabras clave o cifras te faltan." />
+    content="Revisa qué frena tu PDF en filtros automáticos y qué palabras clave o cifras te faltan." />
   <meta property="og:image" content="https://submittcv.com/public/og-submitt.png" />
   <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
   <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2"
@@ -33,7 +33,7 @@
         <a href="/#precios">Precios</a>
         <a href="/evaluar-cv">Evaluar CV</a>
         <a href="/alianzas">Alianzas</a>
-        <a href="/contacto">Contacto</a>
+        <a href="/blog">Blog</a>
         <a id="navMobileAuthLink" href="/login" class="l-nav-mobile-only">Entrar</a>
       </nav>
 
@@ -71,7 +71,7 @@
       <div>
         <h1>Revisa si tu CV pasa los filtros automáticos</h1>
         <p class="l-doc-updated">
-          Sube tu PDF y detecta en segundos qué palabras clave te faltan o qué errores de diseño traban tu postulación en Computrabajo y Bumeran. No guardamos tu archivo.
+          Sube tu PDF y revisa qué palabras clave faltan o qué errores de diseño traban la lectura en Computrabajo y Bumeran.
         </p>
       </div>
 
@@ -79,7 +79,7 @@
         <div class="l-subpage-grid">
           <label class="field">
             <span>Puesto al que postulas (opcional)</span>
-            <input type="text" id="evalTargetRole" placeholder="Ej. Analista Contable, Asistente Administrativo o Ventas" maxlength="100" />
+            <input type="text" id="evalTargetRole" placeholder="Ej. Analista Contable, Ventas o Asistente" maxlength="100" />
           </label>
           <label class="field">
             <span>Mercado laboral</span>
@@ -120,22 +120,22 @@
 
         <div class="l-subpage-grid">
           <section class="l-subcard">
-            <h2>Qué está funcionando bien</h2>
+            <h2>Lo que está bien</h2>
             <ul id="evalStrengthsList"></ul>
           </section>
           <section class="l-subcard">
-            <h2>Puntos que frenan tus llamadas</h2>
+            <h2>Qué corregir</h2>
             <ul id="evalIssuesList"></ul>
           </section>
         </div>
 
         <div class="l-subpage-grid">
           <section class="l-subcard">
-            <h2>Palabras clave sugeridas para este puesto</h2>
+            <h2>Palabras clave recomendadas</h2>
             <div id="evalKeywordsWrap" class="l-eval-pills"></div>
           </section>
           <section class="l-subcard">
-            <h2>Cambios rápidos para hoy</h2>
+            <h2>Mejoras prioritarias</h2>
             <ul id="evalQuickWinsList"></ul>
           </section>
         </div>
@@ -143,9 +143,9 @@
         <div class="l-subpage-grid">
           <section class="l-subcard stack">
             <div>
-              <h2>Pack Acelerador Empleo · S/ 79</h2>
+              <h2>Pack Acelerador · S/ 79</h2>
               <p class="small muted m-0">
-                Descarga tu CV reordenado en PDF formato ATS de una sola columna desde tu cuenta y activa 250 postulaciones válidas por 60 días con Yape o tarjeta.
+                Reordena tu CV en PDF limpio de una columna desde tu cuenta y activa 250 postulaciones válidas por 60 días.
               </p>
             </div>
             <a id="evalPackCta" href="/login?mode=register&plan=accelerator_250" class="btn btn-primary btn-sm">Activar Pack Acelerador (S/ 79)</a>
@@ -153,9 +153,9 @@
 
           <section class="l-subcard stack">
             <div>
-              <h2>Guarda este diagnóstico en tu correo</h2>
+              <h2>Recibe tu diagnóstico por correo</h2>
               <p class="small muted m-0">
-                Te enviamos el resumen por email junto con el enlace directo para instalar Submitt cuando abras Chrome en tu computadora.
+                Te enviamos este resumen junto con el enlace para instalar Submitt cuando abras Chrome en tu computadora.
               </p>
             </div>
             <form id="evalLeadForm" class="growth-inline-row">
@@ -170,26 +170,6 @@
             <p id="evalPcNotice" class="notice hidden m-0"></p>
           </section>
         </div>
-
-        <section class="panel stack mb-0">
-          <h2 class="panel-title m-0">Ejemplo real: cómo lee Computrabajo/Bumeran un PDF antes vs después del formato ATS</h2>
-          <div class="l-subpage-grid">
-            <div class="l-subcard">
-              <p class="small semibold m-0">Antes (diseño en dos columnas de Canva)</p>
-              <pre class="growth-codes-pre mt-xs">HABILIDADES | EXPERIENCIA LABORAL
-Excel 80%   | Asistente Administrativo - Lima
-SAP         | • Manejo de facturas y proveedores
-Idiomas     | 2022 - 2025</pre>
-            </div>
-            <div class="l-subcard">
-              <p class="small semibold m-0">Después (PDF ATS limpio de una sola columna)</p>
-              <pre class="growth-codes-pre mt-xs">EXPERIENCIA LABORAL
-Asistente Administrativo | Andes SAC | Lima (03/2022 - 06/2025)
-* Redujo errores de conciliación y facturación en 20% con SAP y Excel.
-HABILIDADES: Excel avanzado, SAP FI, Facturación electrónica</pre>
-            </div>
-          </div>
-        </section>
       </section>
     </article>
   </main>

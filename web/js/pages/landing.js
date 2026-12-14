@@ -115,6 +115,8 @@ function syncNavAuthLinks(isLoggedIn) {
     el.textContent = WEB_COPY.landing.ctaAccount;
     el.href = ROUTES.account;
   });
+  const packCta = document.getElementById('pricingPackCta');
+  if (packCta) packCta.href = `${ROUTES.account}?tab=billing&plan=accelerator_250`;
 }
 
 export function initLandingPage() {

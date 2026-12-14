@@ -272,7 +272,7 @@ export const WEB_COPY = {
         matchText: 'Omitido',
         matchTone: 'warn',
         panelState: 'Sueldo por debajo de tu mínimo',
-        panelNote: 'Descartado sin descontar postulaciones de tu saldo.',
+        panelNote: 'Descartado sin consumir créditos.',
         actionLabel: 'Pasar al siguiente aviso',
         actionTone: 'secondary',
         interactivePrompt: null
@@ -292,8 +292,8 @@ export const WEB_COPY = {
         matchTone: 'warn',
         resolvedMatchText: '91%',
         panelState: 'Falta confirmar 1 dato',
-        resolvedPanelState: 'Listo para enviar y recordado',
-        panelNote: 'Confirma esta respuesta una vez y quedará guardada para los siguientes avisos.',
+        resolvedPanelState: 'Listo para enviar',
+        panelNote: 'Confirma una vez y se guarda para los siguientes avisos.',
         resolvedPanelNote: 'Respuesta aplicada en el formulario y guardada en tu cuenta.',
         actionLabel: 'Simular: Sí, esta semana',
         resolvedActionLabel: 'Postular a este aviso',
@@ -318,7 +318,7 @@ export const WEB_COPY = {
       priceFree: 'S/ 0',
       pricePen: (n) => `S/ ${n}`,
       billingMonthlyCycle: '/ mes',
-      billingOnceCycle: '/ única vez',
+      billingOnceCycle: '',
       accountPlanPrice: (pricePen, billingType = 'monthly') =>
         billingType === 'once' ? `S/ ${pricePen} · pago único` : `S/ ${pricePen} / mes`,
       accountPlanMeta: (credits, dailyLimit, _billingType = 'monthly', durationDays = 30) =>
@@ -379,12 +379,12 @@ export const WEB_COPY = {
         mid: 'Mejorable',
         low: 'Crítico'
       },
-      pcLinkCopied: 'Enlace copiado. Ábrelo luego en Google Chrome desde tu PC.',
+      pcLinkCopied: 'Enlace copiado. Ábrelo en Chrome desde tu computadora.',
       pcEmailSubject: 'Mi enlace para instalar Submitt en Chrome (PC)',
       pcEmailBody: (url, score, role) =>
         `Diagnóstico de CV en Submitt${role ? ` (${role})` : ''}: ${score}/100.\n\nAbre este enlace desde Chrome en tu computadora para postular en Computrabajo y Bumeran:\n${url}\n`,
       leadMissingEmail: 'Escribe un correo válido para enviarte tu resultado.',
-      leadSavedOk: 'Guardado. Revisa tu bandeja (o ábrelo luego en Chrome PC desde el enlace enviado).',
+      leadSavedOk: 'Enviado. Revisa tu bandeja.',
       leadSending: 'Guardando y enviando...'
     }
   }
