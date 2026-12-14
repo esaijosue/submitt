@@ -92,7 +92,7 @@ const TEMPLATES = {
     headline: `Tu cuenta está lista, ${safeName}`,
     paragraphs: [
       'Creaste tu cuenta gratuita en Submitt, pero todavía falta el paso principal: **cargar tu CV en PDF**.',
-      'Apenas lo subas, Submitt extrae tus habilidades, años de experiencia y pretensiones sin inventar ningún dato, para llenar formularios de Computrabajo y Bumeran en segundos.'
+      'Apenas lo subas, Submitt extrae tus habilidades, años de experiencia y pretensiones para llenar formularios de Computrabajo y Bumeran en segundos.'
     ],
     highlightBox: 'Paso único: entra a Mi Cuenta → Perfil y CV → Cargar CV (PDF máx. 5 MB).',
     ctaLabel: 'Subir mi CV ahora',
@@ -113,12 +113,12 @@ const TEMPLATES = {
   }),
 
   nocv_truthful_answers: ({ safeName }) => ({
-    subject: '¿Te preocupa que la IA invente datos en tus postulaciones?',
-    preheader: 'Submitt nunca inventa experiencia, licencias ni títulos que no figuren en tu CV.',
+    subject: '¿Cómo responde Submitt las preguntas filtro?',
+    preheader: 'Responde con los datos de tu CV y te pregunta antes de enviar si falta algo.',
     headline: 'Control total antes de enviar cada postulación',
     paragraphs: [
-      `Hola ${safeName}, diseñamos Submitt con una regla estricta: **veracidad absoluta**.`,
-      'Si una vacante pregunta por una licencia o requisito que no aparece en tu CV, la extensión se detiene y te pregunta antes de enviar. Además, guarda tu respuesta para no volver a preguntarte lo mismo en futuras postulaciones.'
+      `Hola ${safeName}, en Submitt tú mantienes el control de cada respuesta.`,
+      'Si una vacante pregunta por una licencia o requisito que no aparece en tu CV, la extensión se detiene y te pregunta antes de enviar. Además, guarda tu respuesta para futuros avisos.'
     ],
     highlightBox: 'Tú decides si revisar cada envío paso a paso o activar el filtro automático por salario.',
     ctaLabel: 'Cargar mi CV y probar gratis',
@@ -127,7 +127,7 @@ const TEMPLATES = {
 
   nocv_human_checkin: ({ safeName }) => ({
     subject: `¿Tuviste algún problema subiendo tu CV, ${safeName}?`,
-    preheader: 'Respuesta rápida — cuéntanos si algo falló con tu PDF.',
+    preheader: 'Respuesta rápida: cuéntanos si algo falló con tu PDF.',
     headline: '¿Hubo algún inconveniente?',
     paragraphs: [
       `Hola ${safeName}, vi que abriste tu cuenta hace un par de semanas pero aún no cargaste tu currículum.`,
@@ -140,7 +140,7 @@ const TEMPLATES = {
 
   // 2. CV_READY_INACTIVE
   cvready_first_apply: ({ safeName, creditsBalance }) => ({
-    subject: `${safeName}, tu CV ya está listo — haz tu primera postulación hoy`,
+    subject: `${safeName}, tu CV ya está listo: haz tu primera postulación hoy`,
     preheader: `Tienes ${creditsBalance} envíos gratuitos disponibles para Computrabajo y Bumeran.`,
     headline: 'Solo falta probarlo en una vacante real',
     paragraphs: [
@@ -218,8 +218,8 @@ const TEMPLATES = {
     preheader: 'S/ 0.25 por postulación con pago directo por Yape o tarjeta.',
     headline: 'Más entrevistas en menos tiempo',
     paragraphs: [
-      `Hola ${safeName}, ya comprobaste cómo Submitt responde formularios usando tu CV real.`,
-      'Cuando quieras acelerar tu búsqueda, el **Plan Starter (S/ 15)** te da 60 postulaciones al mes (hasta 15 por día) — equivalente a S/ 0.25 por postulación, activación inmediata con Yape o tarjeta.'
+      `Hola ${safeName}, ya probaste cómo Submitt responde formularios desde tu CV.`,
+      'Cuando quieras acelerar tu búsqueda, el **Plan Starter (S/ 15)** te da 60 postulaciones al mes (hasta 15 por día), equivalente a S/ 0.25 por postulación, con activación inmediata por Yape o tarjeta.'
     ],
     ctaLabel: 'Ver Plan Starter (S/ 15)',
     ctaPath: '/cuenta?tab=billing'
@@ -239,7 +239,7 @@ const TEMPLATES = {
 
   // 4. FREE_EXHAUSTED
   exhausted_unlock_starter: ({ safeName }) => ({
-    subject: `${safeName}, completaste tus envíos gratis — sigue hoy desde S/ 15`,
+    subject: `${safeName}, completaste tus envíos gratis: sigue hoy desde S/ 15`,
     preheader: 'Activa 60 o 120 postulaciones al instante con Yape o tarjeta.',
     headline: 'No frenes tu búsqueda laboral',
     paragraphs: [
@@ -265,7 +265,7 @@ const TEMPLATES = {
 
   exhausted_plan_comparison: ({ safeName }) => ({
     subject: 'Elige el plan exacto para tu ritmo de búsqueda',
-    preheader: 'Starter 60, Plus 120 o Pro 180 envíos — sin renovación automática oculta.',
+    preheader: 'Starter 60, Plus 120 o Pro 180 envíos, sin renovación automática oculta.',
     headline: 'Planes claros en soles, pago con Yape o tarjeta',
     paragraphs: [
       `Hola ${safeName}, aquí tienes el resumen rápido para elegir según cuántas vacantes postules por semana:\n- **Starter (S/ 15 / 30 días):** 60 envíos · máx. 15 por día.\n- **Plus Recomendado (S/ 25 / 30 días):** 120 envíos · máx. 20 por día.\n- **Pro (S/ 35 / 30 días):** 180 envíos · máx. 30 por día.\n- **Pack Acelerador (S/ 79 / 60 días):** 250 envíos · incluye descarga de tu CV formato ATS en PDF.`
@@ -338,11 +338,11 @@ const TEMPLATES = {
 
   paid_cycle_summary: ({ safeName, planName, creditsBalance, expiryLabel }) => ({
     subject: `Balance de tu ciclo ${planName}: te quedan ${creditsBalance} envíos`,
-    preheader: `Tu ciclo actual vence el ${expiryLabel} (créditos no acumulables).`,
+    preheader: `Tu ciclo actual vence el ${expiryLabel}.`,
     headline: 'Resumen de tu mes en Submitt',
     paragraphs: [
       `Hola ${safeName}, te compartimos el estado de tu ciclo **${planName}**: aún tienes **${creditsBalance} postulaciones disponibles** vigentes hasta el **${expiryLabel}**.`,
-      'Recuerda que los créditos mensuales son de ciclo de 30 días y no se acumulan al finalizar el mes, así que aprovecha tus envíos restantes en las convocatorias de esta semana.'
+      'Aprovecha tus envíos restantes en las convocatorias de esta semana antes del cierre del ciclo.'
     ],
     ctaLabel: 'Ir a Mi Cuenta',
     ctaPath: '/cuenta'
@@ -354,8 +354,8 @@ const TEMPLATES = {
     preheader: `Te quedan ${creditsBalance} envíos por usar antes del cierre del ciclo.`,
     headline: `Tu ciclo ${planName} está por terminar`,
     paragraphs: [
-      `Hola ${safeName}, queremos avisarte con tiempo que tu plan **${planName}** finaliza el **${expiryLabel}** y todavía cuentas con **${creditsBalance} envíos disponibles**.`,
-      'Como los créditos de 30 días no son acumulables, te conviene aprovecharlos antes de esa fecha y renovar cuando estés listo para el siguiente mes.'
+      `Hola ${safeName}, te avisamos con tiempo que tu plan **${planName}** finaliza el **${expiryLabel}** y todavía cuentas con **${creditsBalance} envíos disponibles**.`,
+      'Aprovéchalos antes de esa fecha y renueva solo cuando quieras continuar.'
     ],
     ctaLabel: 'Ver mi saldo y renovar',
     ctaPath: '/cuenta?tab=billing'
@@ -374,7 +374,7 @@ const TEMPLATES = {
   }),
 
   expiring_last_call: ({ safeName, planName }) => ({
-    subject: `Últimos días de tu plan ${planName} — renueva o cambia a Starter (S/ 15)`,
+    subject: `Últimos días de tu plan ${planName}: renueva o cambia a Starter (S/ 15)`,
     preheader: 'Elige el plan que mejor se ajuste a tu siguiente mes.',
     headline: 'Mantén tu ritmo sin interrupciones',
     paragraphs: [

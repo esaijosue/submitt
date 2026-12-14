@@ -82,8 +82,8 @@ export const LIFECYCLE_SEQUENCES = {
         step: 3,
         delayDays: 6,
         templateKey: 'nocv_truthful_answers',
-        angle: 'Cero datos inventados',
-        goal: 'Quitar miedo a preguntas filtro: Submitt responde solo con su CV real y pide confirmar si falta algo'
+        angle: 'Datos fieles al CV',
+        goal: 'Explicar que Submitt responde desde el CV y pide confirmar si falta algún requisito'
       },
       {
         step: 4,

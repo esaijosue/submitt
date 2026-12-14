@@ -5,9 +5,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google-site-verification" content="lmP1NtEmEEwMEUGg1lYhOHdlUQzDoJLtl6M4lGx2HTI" />
-  <title>Submitt | Postula en Computrabajo y Bumeran con tu CV</title>
+  <title>Submitt | Postula en Computrabajo y Bumeran sin repetir formularios</title>
   <meta name="description"
-    content="Extensión de Chrome para postular en Computrabajo y Bumeran con tu CV en PDF. Filtra por salario, responde preguntas y conserva el control." />
+    content="Extensión de Chrome para filtrar ofertas por salario mínimo y completar formularios en Computrabajo y Bumeran con tu CV en PDF." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://submittcv.com/" />
   <link rel="alternate" hreflang="es-PE" href="https://submittcv.com/" />
@@ -17,9 +17,9 @@
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_LA" />
   <meta property="og:site_name" content="Submitt" />
-  <meta property="og:title" content="Submitt | Postula en Computrabajo y Bumeran con tu CV" />
+  <meta property="og:title" content="Submitt | Postula en Computrabajo y Bumeran sin repetir formularios" />
   <meta property="og:description"
-    content="Filtra vacantes por tu salario mínimo y completa formularios en Computrabajo y Bumeran con tu CV en PDF." />
+    content="Filtra vacantes por tu salario mínimo y responde formularios en Computrabajo y Bumeran desde Chrome." />
   <meta property="og:url" content="https://submittcv.com/" />
   <meta property="og:image" content="https://submittcv.com/public/og-submitt.png" />
   <meta property="og:image:width" content="1200" />
@@ -66,12 +66,11 @@
           "url": "https://submittcv.com/",
           "screenshot": "https://submittcv.com/public/og-submitt.png",
           "featureList": [
-            "Lectura de CV en PDF sin inventar experiencia",
+            "Autocompletado de preguntas en Computrabajo y Bumeran desde tu CV en PDF",
             "Filtro previo por salario mínimo y palabras clave",
-            "Llenado de formularios en Computrabajo y Bumeran desde Chrome",
-            "Revisión antes de enviar y piloto programado"
+            "Revisión antes de enviar y piloto programado en Chrome"
           ],
-          "description": "Extensión de Chrome para postular en Computrabajo y Bumeran con tu CV en PDF, filtro salarial y revisión previa.",
+          "description": "Extensión de Chrome para filtrar vacantes por salario mínimo y postular en Computrabajo y Bumeran sin llenar formularios a mano.",
           "offers": [
             {
               "@type": "Offer",
@@ -162,26 +161,25 @@
     <section id="inicio" class="l-hero">
       <div class="l-wrap l-hero-split">
         <div class="l-hero-copy">
-          <h1 class="l-h1">Postula en Computrabajo y Bumeran con tu CV real</h1>
+          <h1 class="l-h1">Postula en Computrabajo y Bumeran sin repetir los mismos formularios</h1>
           <p class="l-hero-lead">
-            Submitt lee tu CV en PDF, filtra avisos debajo de tu sueldo mínimo y llena las preguntas dentro de tu sesión
-            abierta de Chrome. Si falta un requisito, frena y te pregunta antes de enviar.
+            Sube tu CV una vez, fija tu sueldo mínimo y deja que Submitt responda las preguntas por ti dentro de Chrome.
+            Tú apruebas cada envío o activas tandas diarias.
           </p>
 
           <div class="l-hero-ctas">
             <a href="https://chromewebstore.google.com/detail/dcinjcbdnocoimebcfdcepoholcjblin" target="_blank"
               rel="noreferrer" class="btn btn-primary btn-lg l-cta-cws" data-track-cta="hero_cws">Añadir a Chrome</a>
-            <a href="/evaluar-cv" class="btn btn-secondary btn-lg l-cta-eval" data-track-cta="hero_eval_cv">Evalúa tu CV
-              gratis</a>
+            <a href="/evaluar-cv" class="btn btn-secondary btn-lg l-cta-eval" data-track-cta="hero_eval_cv">Revisar mi
+              CV gratis</a>
           </div>
 
           <p class="l-hero-note l-hero-note-pc">
-            Incluye 10 envíos gratis al <a href="/login?mode=register" data-logged-cta>crear tu cuenta</a>. ¿Buscas
-            precios? <a href="#precios">Ver planes en soles</a>
+            Incluye 10 postulaciones gratis al registrarte. <a href="#precios">Ver planes</a>
           </p>
           <p class="l-hero-note l-hero-note-mobile">
-            La extensión corre en Chrome de escritorio. Evalúa tu CV en 15 segundos desde tu celular o <a
-              href="/login?mode=register" data-logged-cta>crea tu cuenta gratis</a>.
+            La extensión corre en Chrome desde computadora. Desde el celular puedes revisar gratis si tu CV pasa filtros
+            ATS o <a href="/login?mode=register" data-logged-cta>crear tu cuenta</a>.
           </p>
 
           <div class="l-trust-row">
@@ -193,45 +191,45 @@
           </div>
         </div>
 
-        <div id="heroLiveBench" class="l-bench" aria-label="Simulador interactivo de cómo responde Submitt">
-          <div id="heroBenchTabs" class="l-bench-tabs" role="tablist" aria-label="Escenarios en Computrabajo y Bumeran">
+        <div id="heroLiveBench" class="l-bench" aria-label="Vista previa de cómo responde Submitt">
+          <div id="heroBenchTabs" class="l-bench-tabs" role="tablist" aria-label="Ejemplos en Computrabajo y Bumeran">
             <button type="button" role="tab" aria-selected="true" class="l-bench-tab active"
-              data-bench-mode="cv_fill">Pregunta en CV</button>
+              data-bench-mode="cv_fill">Autocompletado</button>
             <button type="button" role="tab" aria-selected="false" class="l-bench-tab"
               data-bench-mode="salary_skip">Filtro de sueldo</button>
             <button type="button" role="tab" aria-selected="false" class="l-bench-tab"
-              data-bench-mode="missing_pause">Dato faltante</button>
+              data-bench-mode="missing_pause">Si falta un dato</button>
           </div>
 
           <div class="l-bench-split">
             <div class="l-bench-portal">
               <div class="l-bench-portal-head">
                 <span id="benchPortalLabel" class="l-bench-portal-tag">Bumeran · Aviso abierto</span>
-                <strong id="benchJobTitle" class="l-bench-job-title">Supervisor HSE / Zona Sur</strong>
-                <span id="benchJobMeta" class="l-bench-job-meta">Arequipa · Presencial · S/ 4,500</span>
+                <strong id="benchJobTitle" class="l-bench-job-title">Analista Comercial / Ventas B2B</strong>
+                <span id="benchJobMeta" class="l-bench-job-meta">Lima · Presencial · S/ 3,200</span>
               </div>
 
               <div id="benchFieldsList" class="l-bench-fields">
                 <div class="l-bench-field tone-ok">
                   <div class="l-bench-field-top">
-                    <span class="l-bench-field-q">¿Se encuentra titulado y colegiado?</span>
+                    <span class="l-bench-field-q">¿Años de experiencia en ventas o atención?</span>
                     <span class="l-bench-field-tag">Del CV</span>
                   </div>
-                  <div class="l-bench-field-val">Sí, Ingeniero Industrial colegiado (CIP 297979)</div>
+                  <div class="l-bench-field-val">3 años en ventas B2B y CRM</div>
                 </div>
                 <div class="l-bench-field tone-ok">
                   <div class="l-bench-field-top">
-                    <span class="l-bench-field-q">Departamento de residencia</span>
+                    <span class="l-bench-field-q">Distrito o ciudad de residencia</span>
                     <span class="l-bench-field-tag">Del CV</span>
                   </div>
-                  <div class="l-bench-field-val">Arequipa</div>
+                  <div class="l-bench-field-val">Lima</div>
                 </div>
                 <div class="l-bench-field tone-ok">
                   <div class="l-bench-field-top">
-                    <span class="l-bench-field-q">Pretensión salarial bruta</span>
+                    <span class="l-bench-field-q">Pretensión salarial mensual</span>
                     <span class="l-bench-field-tag">Tu mínimo</span>
                   </div>
-                  <div class="l-bench-field-val">4500</div>
+                  <div class="l-bench-field-val">3200</div>
                 </div>
               </div>
             </div>
@@ -244,12 +242,12 @@
 
               <div class="l-bench-status-box">
                 <div class="l-bench-match-row">
-                  <span>Evaluación</span>
-                  <span id="benchMatchBadge" class="l-bench-pill tone-ok">88% afinidad</span>
+                  <span>Compatibilidad</span>
+                  <span id="benchMatchBadge" class="l-bench-pill tone-ok">88%</span>
                 </div>
-                <div id="benchPanelState" class="l-bench-state">3 campos listos para enviar</div>
+                <div id="benchPanelState" class="l-bench-state">Listo para enviar</div>
                 <p id="benchPanelNote" class="l-bench-note">
-                  Revisa en tu pestaña si quieres ajustar alguna respuesta antes del clic final.
+                  Revisa tus respuestas en la pestaña antes del clic final.
                 </p>
               </div>
 
@@ -261,51 +259,32 @@
       </div>
     </section>
 
-    <!-- 2. CÓMO TRABAJA Y REGLAS REALES -->
+    <!-- 2. CÓMO FUNCIONA -->
     <section id="como-funciona" class="l-section l-section-surface">
       <div class="l-wrap">
         <div class="l-section-intro">
-          <h2 class="l-h2">Cómo trabaja en tu navegador</h2>
-          <p class="l-sec-sub">Sin bots en la nube ni contraseñas compartidas. Opera directo sobre tu Chrome abierto.</p>
+          <h2 class="l-h2">Cómo funciona</h2>
+          <p class="l-sec-sub">En dos minutos lo dejas listo en Chrome y empiezas a postular.</p>
         </div>
 
         <div class="l-seq-grid">
           <article class="l-seq-step">
             <span class="l-seq-num">01</span>
-            <h3>Sube tu CV una vez</h3>
-            <p>Carga tu PDF en tu cuenta e importa tu perfil de Computrabajo o Bumeran. Defines tu sueldo mínimo, zona
-              y términos excluidos.</p>
+            <h3>Sube tu CV y fija tu mínimo</h3>
+            <p>Cargas tu PDF una sola vez, defines desde cuánto quieres ganar y qué tipos de puesto prefieres omitir.</p>
           </article>
 
           <article class="l-seq-step">
             <span class="l-seq-num">02</span>
-            <h3>Completa preguntas filtro</h3>
-            <p>Abre una vacante o una página de resultados. El panel descarta sueldos menores y responde el cuestionario
-              usando únicamente datos de tu perfil.</p>
+            <h3>Abre tu búsqueda en el portal</h3>
+            <p>La extensión descarta vacantes debajo de tu piso salarial y completa el formulario usando los datos de tu
+              perfil.</p>
           </article>
 
           <article class="l-seq-step">
             <span class="l-seq-num">03</span>
-            <h3>Confirma o programa rondas</h3>
-            <p>Puedes aprobar cada envío en pantalla antes del clic final o programar horarios dentro del límite diario de
-              tu plan.</p>
-          </article>
-        </div>
-
-        <div class="l-rules-strip">
-          <article class="l-rule-item">
-            <h3>No inventa experiencia</h3>
-            <p>Si el aviso exige un certificado o brevete que no figura en tu CV, Submitt se detiene para que respondas tú
-              y lo recuerda para después.</p>
-          </article>
-          <article class="l-rule-item">
-            <h3>Reembolso si el aviso cerró</h3>
-            <p>Si la vacante ya expiró o decides cancelar cuando aparece un CAPTCHA, el crédito regresa solo a tu saldo.</p>
-          </article>
-          <article class="l-rule-item">
-            <h3>Primero en el teléfono</h3>
-            <p>Si llegaste desde el celular, evalúa gratis qué filtros ATS rechazan tu CV en <a href="/evaluar-cv"
-                class="l-text-link">Evaluar CV</a> y luego instala en PC.</p>
+            <h3>Revisa o programa tandas</h3>
+            <p>Apruebas cada envío en pantalla antes de mandarlo o dejas el piloto programado dentro de tu límite diario.</p>
           </article>
         </div>
       </div>
@@ -414,7 +393,8 @@
             </span>
           </div>
           <p class="m-0">
-            Vigencia de 30 días sin cobros automáticos ni suscripción oculta. Garantía: si el aviso cerró o aparece CAPTCHA y cancelas, el crédito regresa solo.
+            Vigencia de 30 días sin cobros automáticos. Si un envío se cancela o el aviso cerró, el crédito no se
+            descuenta.
           </p>
         </div>
 
@@ -422,16 +402,16 @@
           <div class="l-extra-box">
             <div>
               <h3>Pack Acelerador Empleo · S/ 79</h3>
-              <p>Corrige tu PDF al formato ATS que leen los portales y activa 250 postulaciones válidas por 60 días.</p>
+              <p>Descarga tu CV en PDF limpio para filtros automáticos y suma 250 postulaciones válidas por 60 días.</p>
             </div>
-            <a href="/evaluar-cv" class="l-inline-link" data-track-cta="pricing_accelerator">Evaluar CV y ver pack</a>
+            <a href="/evaluar-cv" class="l-inline-link" data-track-cta="pricing_accelerator">Evaluar mi CV primero</a>
           </div>
           <div class="l-extra-box">
             <div>
-              <h3>Asesores de CV, escuelas y bootcamps</h3>
-              <p>Lotes de 50 o 100 licencias con códigos canjeables desde S/ 13 por alumno o cliente.</p>
+              <h3>Institutos, bootcamps y asesores de CV</h3>
+              <p>Paquetes de 25 a 100 códigos canjeables para alumnos o clientes desde S/ 13 c/u.</p>
             </div>
-            <a href="/alianzas" class="l-inline-link" data-track-cta="pricing_alliances">Ver planes por lote</a>
+            <a href="/alianzas" class="l-inline-link" data-track-cta="pricing_alliances">Ver tarifas B2B</a>
           </div>
         </div>
       </div>
@@ -447,31 +427,30 @@
 
         <div class="l-faq-list">
           <details class="l-faq-item">
-            <summary>¿Funciona en todos los rubros y países?</summary>
-            <p>Sí. Aplica en cualquier área dentro de Perú, México, Colombia, Chile, Argentina, Ecuador y el resto de
-              países de Computrabajo y Bumeran.</p>
+            <summary>¿Funciona para cualquier carrera o puesto?</summary>
+            <p>Sí. Sirve para cualquier rubro dentro de Computrabajo y Bumeran en Perú, México, Colombia, Chile,
+              Argentina y el resto de países de la región.</p>
           </details>
 
           <details class="l-faq-item">
-            <summary>¿Puedo empezar si abrí la página desde mi celular?</summary>
-            <p>Sí. Desde el teléfono puedes pasar nuestro diagnóstico gratuito en <a href="/evaluar-cv">Evaluar CV</a> o
-              crear tu cuenta y subir tu PDF. Cuando abras Chrome en tu PC, la extensión ya tendrá todo cargado.</p>
+            <summary>¿Puedo usarlo desde el celular?</summary>
+            <p>La extensión para postular corre en Chrome de computadora. Desde tu teléfono puedes probar gratis el <a
+                href="/evaluar-cv">evaluador de CV</a> o crear tu cuenta y dejar tu perfil cargado.</p>
           </details>
 
           <details class="l-faq-item">
-            <summary>¿Qué pasa si sale un CAPTCHA o la oferta ya cerró?</summary>
-            <p>Submitt pausa el envío para que lo resuelvas en tu pestaña. Si decides cancelar o el aviso ya cerró, el
-              crédito vuelve solo a tu saldo.</p>
+            <summary>¿Qué pasa si la vacante cerró o pide resolver algo?</summary>
+            <p>El envío se pausa en tu pestaña. Si decides cancelar o la oferta expiró, ese crédito regresa a tu saldo.</p>
           </details>
 
           <details class="l-faq-item">
-            <summary>¿El piloto programado corre con la PC apagada?</summary>
-            <p>No. Necesita Chrome abierto para mantener tu sesión real del portal y evitar bloqueos.</p>
+            <summary>¿Necesito dejar la computadora prendida para el piloto?</summary>
+            <p>Sí, porque trabaja directo en tu navegador sin guardar tus contraseñas de empleo.</p>
           </details>
 
           <details class="l-faq-item">
-            <summary>¿Puedo editar o borrar mis respuestas guardadas?</summary>
-            <p>Sí, desde Mi Cuenta en la pestaña de Perfil y CV o directamente desde el panel lateral de Chrome.</p>
+            <summary>¿Puedo editar o borrar las respuestas guardadas?</summary>
+            <p>Sí, desde Mi Cuenta o directo en el panel de Chrome cuando quieras.</p>
           </details>
         </div>
       </div>
@@ -481,8 +460,8 @@
     <section class="l-section l-closing-strip">
       <div class="l-wrap l-closing-inner">
         <div>
-          <h2 class="l-h2">Empieza gratis con tu CV hoy</h2>
-          <p class="l-sec-sub">Revisa errores ATS en segundos o crea tu cuenta con 10 envíos incluidos.</p>
+          <h2 class="l-h2">Deja de llenar el mismo formulario diez veces al día</h2>
+          <p class="l-sec-sub">Prueba 10 postulaciones gratis o revisa cómo leen tu CV los portales.</p>
         </div>
         <div class="l-hero-ctas">
           <a href="/evaluar-cv" class="btn btn-secondary btn-lg" data-track-cta="closing_eval_cv">Evaluar mi CV</a>

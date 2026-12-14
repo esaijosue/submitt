@@ -28,7 +28,7 @@ export const SP_COPY = {
     tooLarge: 'El PDF supera el límite de 5 MB.',
     readError: 'No se pudo leer el archivo PDF local.',
     processingFile: (name) => `Procesando ${name}...`,
-    uploadDone: '✓ Listo — CV cargado correctamente',
+    uploadDone: '✓ Listo, CV cargado',
     feedDoneTitle: '✓ CV cargado',
     feedDoneBody: (escapedName) => `${escapedName} listo para postular.`,
     loadedLabel: 'CV cargado',

@@ -215,7 +215,7 @@ export function createAdminMarketingController() {
     tbody.innerHTML = logs
       .map((l) => {
         const statusCls = l.status === 'SENT' ? 'pill-ok' : (l.status === 'BOUNCED' ? 'pill-warn' : 'pill-err');
-        const stepTxt = l.sequenceStep > 0 ? `#${l.sequenceStep}` : '—';
+        const stepTxt = l.sequenceStep > 0 ? `#${l.sequenceStep}` : '-';
         return `
           <tr>
             <td><strong>${escapeHtml(l.recipientEmail)}</strong></td>

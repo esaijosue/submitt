@@ -8,10 +8,10 @@ Este documento contiene textos listos para copiar y usar hoy mismo, alineados a 
 
 Objetivo: tener dos piezas limpias para fijar en el perfil de TikTok/YouTube Shorts, enviar a centros de empleabilidad y subir a la ficha de Chrome Web Store. No necesitas salir en cámara ni editar diario; basta grabación de pantalla + subtítulos claros o voz tranquila.
 
-### Video A (30 segundos): "Postulando en Bumeran sin inventar datos"
+### Video A (30 segundos): "Postulando en Bumeran sin repetir formularios"
 - **Pantalla:** abre una oferta real en `bumeran.com.pe` con el panel lateral de Submitt abierto a la derecha. Muestra la landing `submittcv.com` los últimos 3 segundos.
-- **Texto en pantalla (0-4s):** "Así responde Submitt tus preguntas de Bumeran leyendo tu PDF real."
-- **Acción (4-16s):** haz clic en postular dentro de un aviso que pregunta colegiatura, ciudad y salario. Muestra cómo se completan con datos de tu CV.
+- **Texto en pantalla (0-4s):** "Así llena Submitt tus preguntas de Bumeran leyendo tu PDF."
+- **Acción (4-16s):** haz clic en postular dentro de un aviso que pregunta ciudad, disponibilidad y sueldo. Muestra cómo se completan con tus datos.
 - **Momento clave (16-24s):** abre una oferta donde pide un requisito que NO está en el CV (ej. licencia A-IIB). Muestra el aviso amarillo de pausa: Submitt se detiene y pide confirmación en vez de mentir.
 - **Cierre (24-30s):** texto en pantalla: "10 envíos gratis al registrarte en Chrome -> submittcv.com"
 
@@ -32,7 +32,7 @@ Asunto (si es correo): Piloto gratuito de empleabilidad para egresados de [Insti
 
 Hola [Nombre], vi que coordinas empleabilidad en [Institución].
 
-Armamos una herramienta web y extensión para Chrome (Submitt) que evalúa si el CV en PDF de un egresado pasa filtros ATS y luego autocompleta formularios en Computrabajo y Bumeran sin inventar requisitos.
+Armamos una herramienta web y extensión para Chrome (Submitt) que evalúa si el CV en PDF de un egresado pasa filtros ATS y luego autocompleta formularios en Computrabajo y Bumeran desde su perfil.
 
 Si te sirve probarlo con tu promoción actual, te genero hoy mismo un lote de 20 códigos sin costo desde nuestra plataforma para que los alumnos lo validen esta semana. ¿Te paso el acceso de prueba y lo conversamos en 10 minutos?
 
@@ -66,7 +66,7 @@ Objetivo: reclutar creadores pequeños y medianos en Perú, México y Colombia (
 ### Mensaje directo A (para creadores de empleo / tips de CV)
 Hola [Nombre], sigo tus videos sobre búsqueda laboral en [Perú / México / Colombia].
 
-Construí Submitt (`submittcv.com`): primero incluye un evaluador ATS gratuito para que la gente revise su CV desde el celular (`/evaluar-cv`), y desde Chrome en PC postula en Computrabajo y Bumeran filtrando por sueldo mínimo sin inventar datos.
+Construí Submitt (`submittcv.com`): incluye un evaluador ATS gratuito para revisar el CV desde el celular (`/evaluar-cv`), y desde Chrome en PC postula en Computrabajo y Bumeran filtrando por sueldo mínimo.
 
 Abrimos programa directo de afiliados en `submittcv.com/alianzas`: te damos un código propio (ejemplo `?ref=[TUNOMBRE]`) que entrega +10 postulaciones gratis adicionales a quien compre cualquier plan y te paga 30% de cada venta aprobada por Yape o transferencia mensual.
 
@@ -82,14 +82,14 @@ Además puedes usar `submittcv.com/evaluar-cv` como filtro previo rápido antes 
 ### 5 guiones cortos para que graben tus afiliados
 1. **"El filtro que nadie mira en Computrabajo"**: muestra en pantalla un salario publicado debajo de tu mínimo y cómo se descarta antes de perder el tiempo, cerrando con `?ref=CODIGO`.
 2. **"Por qué no te llaman aunque mandes 40 CVs al día"**: sube un PDF con dos columnas a `submittcv.com/evaluar-cv`, muestra cómo se pierde texto y explica cómo corregirlo.
-3. **"Lo que pasa cuando Bumeran pregunta algo que no tienes en tu CV"**: muestra el freno honesto en pantalla ("no inventa requisitos, te pide confirmarlo") para romper el miedo a la automatización.
+3. **"Cuando Bumeran pregunta un dato que no está en tu CV"**: muestra la pausa en pantalla donde te pide confirmarlo y lo guarda para futuras postulaciones.
 4. **"Pretensión salarial: qué poner cuando solo acepta números"**: explica neto vs bruto y muestra el envío directo en número entero, con link en perfil (`?ref=CODIGO`).
 5. **"¿Cuántas horas pierdes llenando las mismas 5 preguntas en Computrabajo?"**: compara llenar a mano vs abrir la lista con panel lateral en Chrome.
 
 ### Cómo activar un creador en 30 segundos
 1. Entra a `/admin?tab=growth`.
-2. En **Creador o afiliado (30% por venta)** ingresa el código (ej. `CARLOS`), nombre, correo (si usa el mismo correo para comprar, el sistema bloquea auto-referido automáticamente) y Yape/WhatsApp.
-3. Entrégale su enlace: `https://submittcv.com/?ref=CARLOS` o `https://submittcv.com/evaluar-cv?ref=CARLOS` (nuestro script guarda el `ref` en `localStorage` por 30 días en todas las páginas públicas y lo envía en registro Google, registro correo y checkout).
+2. En **Creador o afiliado (30% por venta)** ingresa el código (ej. `TUCODIGO`), nombre, correo (si usa el mismo correo para comprar, el sistema bloquea auto-referido automáticamente) y Yape/WhatsApp.
+3. Entrégale su enlace: `https://submittcv.com/?ref=TUCODIGO` o `https://submittcv.com/evaluar-cv?ref=TUCODIGO` (nuestro script guarda el `ref` en `localStorage` por 30 días en todas las páginas públicas y lo envía en registro Google, registro correo y checkout).
 4. Al cierre de mes revisa **Por pagar** y haz clic en **Marcar pagado** tras transferir por Yape.
 
 ---
@@ -110,7 +110,7 @@ También armé una herramienta web gratuita donde puedes subir tu PDF incluso de
 En varios avisos de Bumeran y Computrabajo el campo de pretensión salarial solo acepta dígitos enteros. Si pones "0" o texto como "a tratar" muchos formularios o filtros automáticos te mandan al fondo. Calcula tu mínimo mensual real considerando descuentos de ley (AFP/ONP) y coloca siempre un número redondo limpio (ejemplo `2800` o `4500`). Si alguien quiere revisar cómo está leyendo su CV el filtro automático antes de postular esta semana, dejo aquí el evaluador gratuito: `https://submittcv.com/evaluar-cv`
 
 ### Post 3 (Grupo egresados / universitarios: Primeros envíos ordenados)
-Para los que recién egresan y pasan tardes enteras respondiendo las mismas preguntas de disponibilidad, distrito y pretensiones en Computrabajo y Bumeran: si postulan desde Google Chrome en computadora, hice una extensión gratuita de entrada (10 postulaciones de prueba al subir tu PDF) que llena el formulario leyendo solo tu CV real y se detiene para que revises antes de enviar nada. Se instala desde `https://submittcv.com` (y si están en el celular pueden pasar primero su CV por `https://submittcv.com/evaluar-cv`).
+Para los que recién egresan y pasan tardes enteras respondiendo las mismas preguntas de disponibilidad, distrito y pretensiones en Computrabajo y Bumeran: si postulan desde Google Chrome en computadora, hice una extensión (10 postulaciones gratis al subir tu PDF) que llena el formulario leyendo tu CV y se detiene para que revises antes de enviar nada. Se instala desde `https://submittcv.com` (y si están en el celular pueden pasar primero su CV por `https://submittcv.com/evaluar-cv`).
 
 ### Post 4 (Comunidades de México)
 Para quienes están buscando en Computrabajo México o Bumeran MX: dos detalles que más filtran perfiles sin que uno se entere son poner "0" en pretensión salarial mensual (en vez de tu monto real en MXN) y usar CVs con gráficos de habilidades en columnas. Aquí armamos una página específica para portales en México con tabla de filtros comunes y un verificador gratuito de PDF ATS para celular: `https://submittcv.com/mexico`
@@ -131,7 +131,7 @@ Cuando buscas trabajo activamente durante 1 o 2 meses en portales masivos, el ma
 Uno de los filtros más subestimados al buscar empleo en Computrabajo o Bumeran es postular en piloto manual a 25 ofertas donde el sueldo ni aparece o está 40% debajo de tu piso. Si dedicas 3 minutos por formulario, son más de 60 minutos perdidos cada tarde sin retorno. Antes de mandar en automático: 1) fija un mínimo salarial estricto en tu filtro, 2) omite palabras clave de rubros que no aceptas, y 3) limpia tu PDF para que el lector automático encuentre tus años y herramientas. Dejo por aquí nuestro verificador ATS gratis por si quieren testear su PDF actual: `https://submittcv.com/evaluar-cv`
 
 ### Post 10 (Grupos de WhatsApp / Telegram de empleo técnico, minería y logística)
-Para los que postulan en puestos operativos, supervisión HSE, mantenimiento, logística o almacén en Bumeran y Computrabajo: si su PDF no menciona literalmente su brevete, colegiatura vigente o certificaciones clave (ej. MATPEL, Trabajo en Altura, SAP), muchos formularios los dejan en cola fría aunque tengan años de experiencia. Pueden revisar en 15 segundos desde el teléfono qué palabras detecta y cuáles faltan en su CV usando `https://submittcv.com/evaluar-cv` (es gratis y no guarda su archivo).
+Para quienes postulan en puestos operativos, mantenimiento, logística o almacén en Bumeran y Computrabajo: si su PDF no menciona literalmente su licencia, certificaciones clave o herramientas (ej. Excel, SAP, manejo defensivo), muchos filtros los dejan fuera aunque tengan experiencia. Pueden revisar en 15 segundos desde el teléfono qué palabras detecta y cuáles faltan en su CV usando `https://submittcv.com/evaluar-cv` (es gratis y no guarda su archivo).
 
 ---
 
@@ -139,24 +139,24 @@ Para los que postulan en puestos operativos, supervisión HSE, mantenimiento, lo
 
 - **Nombre (<= 45 chars):** `Submitt: Postula en Computrabajo y Bumeran`
 - **Resumen corto (<= 132 chars):**
-  `Filtra vacantes por salario y responde formularios en Computrabajo y Bumeran leyendo tu CV real en PDF, bajo tu revisión.`
+  `Filtra vacantes por salario y responde formularios en Computrabajo y Bumeran leyendo tu CV en PDF, bajo tu revisión.`
 - **Descripción larga recomendada:**
   ```
-  Submitt agiliza tus postulaciones en Computrabajo y Bumeran desde Google Chrome usando la información real de tu CV en PDF.
+  Submitt agiliza tus postulaciones en Computrabajo y Bumeran desde Google Chrome usando la información de tu CV en PDF.
 
   Cómo funciona:
   1. Sube tu CV en PDF una sola vez y define tu salario mínimo, ciudad y palabras a incluir o excluir.
   2. Abre tu búsqueda o una oferta en Computrabajo o Bumeran (Perú, México o Colombia).
-  3. Submitt filtra avisos debajo de tu sueldo mínimo antes de abrirlos y autocompleta preguntas frecuentes con datos verificados de tu perfil.
+  3. Submitt filtra avisos debajo de tu sueldo mínimo antes de abrirlos y autocompleta preguntas frecuentes con tus datos.
 
-  Reglas de control y veracidad:
-  - Sin datos inventados: si un formulario pregunta por una licencia, certificado o requisito que no figura en tu PDF, Submitt se detiene para que confirmes y guarda tu respuesta para futuros avisos.
-  - Revisión antes de enviar: puedes dejar activa la pausa previa al clic final para verificar cada formulario en tu propia pestaña.
-  - Historial web: consulta luego qué puesto, salario y respuestas enviaste cuando te llamen a entrevista.
+  Control antes de enviar:
+  - Si un formulario pregunta por un requisito o certificado que no figura en tu PDF, Submitt se detiene para que confirmes y recuerda tu respuesta para futuros avisos.
+  - Revisión previa: puedes mantener activa la pausa antes del clic final para revisar cada formulario en tu propia pestaña.
+  - Historial web: consulta qué puesto, salario y respuestas enviaste cuando te llamen a entrevista.
 
   Planes transparentes:
-  - Bono único de bienvenida con 10 postulaciones gratis al registrar tu CV.
-  - Recargas opcionales desde S/ 15 (30 o 60 días, sin renovación automática oculta).
+  - 10 postulaciones gratis de bienvenida al registrar tu CV.
+  - Planes opcionales desde S/ 15 (30 o 60 días, sin suscripción automática).
   ```
 - **5 capturas recomendadas en el carrusel de CWS (orden exacto):**
   1. Captura en Bumeran con el panel lateral respondiendo preguntas filtro reales + barra de afinidad.

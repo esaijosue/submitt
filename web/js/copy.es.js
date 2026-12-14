@@ -5,7 +5,7 @@ export const WEB_COPY = {
     saved: 'Guardado.',
     updated: 'Actualizado.',
     loading: 'Cargando...',
-    emptyValue: '—',
+    emptyValue: '-',
     currencyPrefix: 'S/ ',
     defaultAvailability: 'Inmediata',
     defaultAvatar: 'U',
@@ -43,7 +43,7 @@ export const WEB_COPY = {
     tooLarge: 'El PDF supera el límite de 5 MB.',
     readError: 'No se pudo leer el archivo PDF local.',
     uploadingNotice: (fileName) => `Subiendo y analizando ${fileName}...`,
-    uploadedNotice: (fileName) => `✓ Listo — ${fileName} cargado correctamente.`,
+    uploadedNotice: (fileName) => `✓ Listo, ${fileName} cargado.`,
     loadPdfError: 'No se pudo cargar la vista previa del PDF.',
     atsDownloadBtn: 'Descargar CV ATS (PDF)',
     atsLockedBtn: 'Generar CV ATS (Pack S/ 79)',
@@ -157,7 +157,7 @@ export const WEB_COPY = {
           headline: 'Completa tu perfil en 20 segundos',
           bodyText:
             'Hola {nombre},\n\nVimos que ya creaste tu cuenta en Submitt y tienes tu **plan gratuito** listo para usar.\n\nPara empezar:\n- Sube tu CV en PDF en **Mi Cuenta → Perfil y CV**.\n- Fija tu pretensión salarial mínima en soles.\n- Abre una vacante en Computrabajo o Bumeran y lanza la extensión.',
-          highlightBox: 'Submitt nunca inventa datos: responde solo con lo que figura en tu CV real.',
+          highlightBox: 'Responde solo con los datos de tu CV y pide confirmación si falta algún requisito.',
           ctaLabel: 'Subir mi CV ahora',
           ctaPathOrUrl: '/cuenta?tab=profile',
           psNote: '¿Dudas? Responde este correo y te ayudamos.'
@@ -244,58 +244,58 @@ export const WEB_COPY = {
     benchScenarios: {
       cv_fill: {
         portalLabel: 'Bumeran · Aviso abierto',
-        jobTitle: 'Supervisor HSE / Zona Sur',
-        jobMeta: 'Arequipa · Presencial · S/ 4,500',
+        jobTitle: 'Analista Comercial / Ventas B2B',
+        jobMeta: 'Lima · Presencial · S/ 3,200',
         fields: [
-          { label: '¿Se encuentra titulado y colegiado?', value: 'Sí, Ingeniero Industrial colegiado (CIP 297979)', state: 'ok', tag: 'Del CV' },
-          { label: 'Departamento de residencia', value: 'Arequipa', state: 'ok', tag: 'Del CV' },
-          { label: 'Pretensión salarial bruta', value: '4500', state: 'ok', tag: 'Tu mínimo' }
+          { label: '¿Años de experiencia en ventas o atención?', value: '3 años en ventas B2B y CRM', state: 'ok', tag: 'Del CV' },
+          { label: 'Distrito o ciudad de residencia', value: 'Lima', state: 'ok', tag: 'Del CV' },
+          { label: 'Pretensión salarial mensual', value: '3200', state: 'ok', tag: 'Tu mínimo' }
         ],
         panelBadge: '10 créd.',
-        matchText: '88% afinidad',
+        matchText: '88%',
         matchTone: 'ok',
-        panelState: '3 campos listos para enviar',
-        panelNote: 'Revisa en tu pestaña si quieres ajustar alguna respuesta antes del clic final.',
+        panelState: 'Listo para enviar',
+        panelNote: 'Revisa tus respuestas en la pestaña antes del clic final.',
         actionLabel: 'Postular a este aviso',
         actionTone: 'primary',
         interactivePrompt: null
       },
       salary_skip: {
-        portalLabel: 'Computrabajo · Lista de búsqueda',
-        jobTitle: 'Asistente Administrativo Junior',
+        portalLabel: 'Computrabajo · Resultados',
+        jobTitle: 'Asistente Administrativo',
         jobMeta: 'Lima · Presencial · S/ 1,350',
         fields: [
           { label: 'Sueldo publicado', value: 'S/ 1,350 / mes', state: 'warn', tag: 'Debajo de S/ 2,500' },
-          { label: 'Estado en lote', value: 'Saltado automáticamente antes de abrir', state: 'ok', tag: '0 créd.' }
+          { label: 'Acción', value: 'Omitido antes de abrir el aviso', state: 'ok', tag: '0 créd.' }
         ],
         panelBadge: '10 créd.',
         matchText: 'Omitido',
         matchTone: 'warn',
-        panelState: 'No coincide con tu mínimo',
-        panelNote: 'Descartado por tu filtro de salario mínimo. Tu saldo queda intacto.',
+        panelState: 'Sueldo por debajo de tu mínimo',
+        panelNote: 'Descartado sin descontar postulaciones de tu saldo.',
         actionLabel: 'Pasar al siguiente aviso',
         actionTone: 'secondary',
         interactivePrompt: null
       },
       missing_pause: {
         portalLabel: 'Bumeran · Preguntas filtro',
-        jobTitle: 'Coordinador de Operaciones Mina',
-        jobMeta: 'Moquegua · Presencial · S/ 5,200',
+        jobTitle: 'Ejecutivo de Cuentas / Atención',
+        jobMeta: 'Lima · Híbrido · S/ 2,800',
         fields: [
-          { label: 'Años en operaciones mineras', value: '5 años comprobados en tu PDF', state: 'ok', tag: 'Del CV' },
-          { label: '¿Cuentas con licencia de conducir A-IIB vigente?', value: 'No figura en el PDF', state: 'warn', tag: 'Consulta' }
+          { label: 'Manejo de Excel y facturación', value: 'Excel intermedio y facturación', state: 'ok', tag: 'Del CV' },
+          { label: '¿Cuentas con disponibilidad inmediata?', value: 'No figura en tu perfil', state: 'warn', tag: 'Consulta' }
         ],
-        resolvedValue: 'Sí, licencia A-IIB vigente (guardado en perfil)',
-        resolvedTag: 'Recordado',
+        resolvedValue: 'Sí, disponibilidad inmediata',
+        resolvedTag: 'Guardado',
         panelBadge: '10 créd.',
         matchText: 'En pausa',
         matchTone: 'warn',
-        resolvedMatchText: '91% afinidad',
-        panelState: 'Falta un dato para responder',
-        resolvedPanelState: 'Listo y guardado para futuros avisos',
-        panelNote: 'Submitt no inventa requisitos. Confirma tu respuesta una vez y la recordará.',
+        resolvedMatchText: '91%',
+        panelState: 'Falta confirmar 1 dato',
+        resolvedPanelState: 'Listo para enviar y recordado',
+        panelNote: 'Confirma esta respuesta una vez y quedará guardada para los siguientes avisos.',
         resolvedPanelNote: 'Respuesta aplicada en el formulario y guardada en tu cuenta.',
-        actionLabel: 'Simular: Sí, tengo A-IIB',
+        actionLabel: 'Simular: Sí, esta semana',
         resolvedActionLabel: 'Postular a este aviso',
         actionTone: 'primary'
       }
@@ -322,8 +322,8 @@ export const WEB_COPY = {
       accountPlanPrice: (pricePen, billingType = 'monthly') =>
         billingType === 'once' ? `S/ ${pricePen} · pago único` : `S/ ${pricePen} / mes`,
       accountPlanMeta: (credits, dailyLimit, _billingType = 'monthly', durationDays = 30) =>
-        `${credits} postulaciones · máx. ${dailyLimit}/día · ${durationDays} días (no acumulables)`,
-      creditsExpiresOn: (dateStr) => `Vence el ${dateStr} · No acumulables`
+        `${credits} postulaciones · máx. ${dailyLimit}/día · ${durationDays} días`,
+      creditsExpiresOn: (dateStr) => `Vence el ${dateStr}`
     },
     growth: {
       affiliateBonusHint: (code, partnerName, bonusCredits) =>
