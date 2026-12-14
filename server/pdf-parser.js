@@ -31,21 +31,31 @@ export function normalizeWhitespace(input) {
     .trim();
 }
 
+const RIGHT_ALIGNED_DATE_RE = /^(?:(?:ene|feb|mar|abr|may|jun|jul|ago|set|sep|oct|nov|dic)[a-z]*\.?\s*[-/. ]*)?(?:\d{1,2}\s*[-/. ]\s*)?(?:19|20)\d{2}\b|\b(?:actualidad|presente|vigente)\b/i;
+
 export function analyzePdfLayout(rawStdout = '') {
   const raw = String(rawStdout || '').replace(/\r/g, '\n');
-  const pageBreaks = (raw.match(/\f/g) || []).length;
-  const lines = raw.split('\n');
+  const withoutTrailingBreaks = raw.replace(/\f+$/, '');
+  const internalBreaks = (withoutTrailingBreaks.match(/\f/g) || []).length;
+  const lines = withoutTrailingBreaks.split('\n');
   let multiColumnLines = 0;
   for (const line of lines) {
     const trimmed = line.trim();
     if (trimmed.length < 18) continue;
-    // Dos o más bloques separados por >= 6 espacios dentro de la misma línea visual
-    if (/\S[ ]{6,}\S/.test(trimmed)) {
+    const chunks = trimmed.split(/[ ]{8,}/).map((c) => c.trim()).filter(Boolean);
+    if (chunks.length < 2) continue;
+    if (chunks.length >= 3) {
+      multiColumnLines += 1;
+      continue;
+    }
+    const rightChunk = chunks[1];
+    // Ignorar encabezados limpios de una columna que solo alinean fechas a la derecha
+    if (!RIGHT_ALIGNED_DATE_RE.test(rightChunk)) {
       multiColumnLines += 1;
     }
   }
   return {
-    pageCount: Math.max(1, pageBreaks + (raw.trim() ? 0 : 1)),
+    pageCount: Math.max(1, internalBreaks + 1),
     multiColumnLines
   };
 }

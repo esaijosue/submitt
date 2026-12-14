@@ -105,8 +105,40 @@ const ROLE_CLUSTER_BANKS = [
       { label: 'Metas / SLA', terms: ['sla', 'metas', 'calidad', 'indicadores'] },
       { label: 'Venta cruzada', terms: ['venta', 'ventas', 'fidelizacion', 'retencion'] }
     ]
+  },
+  {
+    match: /(chofer|conductor|transport|repart|delivery|flota)/,
+    keywords: [
+      { label: 'Licencia de conducir / Brevete', terms: ['licencia', 'brevete', 'a-i', 'a-iia', 'a-iib', 'a-iiib', 'a-iiic', 'tipo b', 'c1', 'c2'] },
+      { label: 'Rutas y despacho', terms: ['rutas', 'reparto', 'despacho', 'entregas', 'distribucion'] },
+      { label: 'Récord de conductor / Seguridad vial', terms: ['record', 'papeletas', 'infracciones', 'manejo defensivo'] },
+      { label: 'Mantenimiento básico / Guías', terms: ['guia de remision', 'guias', 'bitacora', 'inspeccion vehicular'] }
+    ]
+  },
+  {
+    match: /(enfermer|medic|salud|farmac|obstetr|nutric|psicolog|clinic)/,
+    keywords: [
+      { label: 'Colegiatura / Habilitación vigente', terms: ['colegiatura', 'colegiado', 'habilitado', 'cep', 'cmp', 'rethus', 'cedula profesional'] },
+      { label: 'Atención de pacientes / Triaje', terms: ['pacientes', 'triaje', 'historia clinica', 'atencion'] },
+      { label: 'Protocolos de bioseguridad', terms: ['bioseguridad', 'minsa', 'essalud', 'imss', 'protocolos'] },
+      { label: 'Historia clínica / Reportes', terms: ['historia clinica', 'excel', 'farmacovigilancia', 'medicamentos'] }
+    ]
+  },
+  {
+    match: /(abogad|legal|derech|juridic)/,
+    keywords: [
+      { label: 'Colegiatura / Cédula profesional', terms: ['colegiatura', 'colegiado', 'cal', 'cedula', 'tarjeta profesional'] },
+      { label: 'Contratos y normativa', terms: ['contratos', 'derecho', 'normativa', 'cumplimiento', 'compliance'] },
+      { label: 'Gestión procesal / Trámites', terms: ['demandas', 'expedientes', 'audiencias', 'sunarp', 'indecopi'] }
+    ]
   }
 ];
+
+const ROLE_STOPWORDS = new Set([
+  'de', 'en', 'la', 'el', 'los', 'las', 'para', 'con', 'por', 'del', 'al', 'y', 'o',
+  'junior', 'senior', 'zona', 'norte', 'sur', 'este', 'oeste', 'lima', 'peru', 'mexico',
+  'colombia', 'bogota', 'cdmx', 'remoto', 'presencial', 'hibrido', 'medio', 'tiempo', 'area'
+]);
 
 function sanitizeList(arr, max = 6) {
   if (!Array.isArray(arr)) return [];
@@ -124,20 +156,68 @@ function normalizeAscii(str) {
 }
 
 function tokenizeRoleKeywords(targetRole) {
-  const stop = new Set(['de', 'en', 'la', 'el', 'los', 'las', 'para', 'con', 'por', 'del', 'al', 'y', 'o']);
   return normalizeAscii(targetRole)
     .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 3 && !stop.has(w));
+    .filter((w) => w.length >= 3 && !ROLE_STOPWORDS.has(w));
+}
+
+const SPANISH_TERM_SYNONYMS = {
+  contable: ['contador', 'contadora', 'contabilidad', 'contaduria'],
+  contador: ['contable', 'contabilidad', 'contaduria'],
+  contadora: ['contable', 'contabilidad', 'contaduria'],
+  tributario: ['tributaria', 'tributacion'],
+  tributaria: ['tributario', 'tributacion'],
+  chofer: ['conductor', 'conductora', 'brevete', 'manejo'],
+  conductor: ['chofer', 'brevete', 'licencia'],
+  enfermera: ['enfermeria', 'enfermero'],
+  enfermero: ['enfermeria', 'enfermera'],
+  programador: ['desarrollador', 'software', 'developer', 'sistemas'],
+  desarrollador: ['programador', 'software', 'developer'],
+  administrativo: ['administracion', 'administrador', 'administradora'],
+  ventas: ['vendedor', 'vendedora', 'comercial', 'ejecutivo de cuentas'],
+  comercial: ['ventas', 'vendedor', 'vendedora']
+};
+
+function keywordExistsInCv(term, lowerClean) {
+  const norm = normalizeAscii(term).trim();
+  if (!norm) return false;
+  if (lowerClean.includes(norm)) return true;
+  const syns = SPANISH_TERM_SYNONYMS[norm];
+  if (syns && syns.some((s) => lowerClean.includes(s))) return true;
+  if (norm.includes(' ')) return false;
+  if (norm.length >= 6) {
+    const stemLen = norm.endsWith('ion') ? norm.length - 3 : norm.length - 2;
+    const stem = norm.slice(0, Math.max(5, stemLen));
+    const wordRe = new RegExp(`\\b${stem}[a-z0-9]*`, 'i');
+    return wordRe.test(lowerClean);
+  }
+  return false;
+}
+
+function hasValidPhoneInCv(cleanText) {
+  const withoutDateRanges = cleanText.replace(
+    /\b(?:19|20)\d{2}\s*[-–/]\s*(?:(?:19|20)\d{2}|actualidad|presente)\b/gi,
+    ' '
+  );
+  const candidates = withoutDateRanges.match(/\+?\d[\d\s()-]{6,17}\d/g) || [];
+  for (const cand of candidates) {
+    const digits = cand.replace(/\D/g, '');
+    if (digits.length < 8 || digits.length > 15) continue;
+    if (/^(19|20)\d{2}(19|20)\d{2}$/.test(digits)) continue;
+    if (/^(\d)\1{6,}$/.test(digits)) continue;
+    return true;
+  }
+  return false;
 }
 
 function extractRoleMatchAnalysis(targetRole, lowerClean) {
   const foundKeywords = [];
   const missingKeywords = [];
   const roleTokens = tokenizeRoleKeywords(targetRole);
-  const missingRoleTokens = roleTokens.filter((kw) => !lowerClean.includes(kw));
+  const missingRoleTokens = roleTokens.filter((kw) => !keywordExistsInCv(kw, lowerClean));
 
   for (const kw of roleTokens) {
-    if (lowerClean.includes(kw) && !foundKeywords.includes(kw)) foundKeywords.push(kw);
+    if (keywordExistsInCv(kw, lowerClean) && !foundKeywords.includes(kw)) foundKeywords.push(kw);
   }
   for (const kw of missingRoleTokens) {
     if (!missingKeywords.includes(kw)) missingKeywords.push(kw);
@@ -147,7 +227,7 @@ function extractRoleMatchAnalysis(targetRole, lowerClean) {
   const cluster = ROLE_CLUSTER_BANKS.find((b) => b.match.test(normRole));
   if (cluster) {
     for (const item of cluster.keywords) {
-      const matched = item.terms.some((t) => lowerClean.includes(normalizeAscii(t)));
+      const matched = item.terms.some((t) => keywordExistsInCv(t, lowerClean));
       if (matched) {
         if (!foundKeywords.some((k) => normalizeAscii(k) === normalizeAscii(item.label))) {
           foundKeywords.push(item.label);
@@ -228,29 +308,29 @@ function buildDeterministicAtsEvaluation({
     detail: `${wordCount} palabras en ${pageCount} pág.`
   });
 
-  const pipeCount = (cleanText.match(/\|/g) || []).length;
-  const hasColumnRisk = multiColumnLines >= 4 || pipeCount > 12;
+  const hasColumnRisk = multiColumnLines >= 4;
   if (hasColumnRisk) {
     score -= 8;
-    issues.push('El diseño parece usar dos columnas o cajas laterales: al pasarlo a texto, el lector mezcla líneas de un bloque con otro.');
+    issues.push('El diseño usa dos columnas o cajas paralelas: al pasarlo a texto, el lector mezcla líneas de un bloque con otro.');
     quickWins.push('Pasa todo a una sola columna continua de arriba hacia abajo antes de subirlo al portal.');
-    checks.push({ id: 'layout', label: 'Columnas y diseño', status: 'warn', detail: 'Posibles columnas paralelas detectadas' });
+    checks.push({ id: 'layout', label: 'Columnas y diseño', status: 'warn', detail: `${multiColumnLines} líneas en paralelo detectadas` });
   } else {
     score += 8;
-    strengths.push('Flujo de lectura continuo en una columna sin saltos cruzados evidentes.');
-    checks.push({ id: 'layout', label: 'Columnas y diseño', status: 'ok', detail: 'Lectura lineal limpia' });
+    strengths.push('Flujo de lectura continuo en una columna sin columnas paralelas que mezclen datos.');
+    checks.push({ id: 'layout', label: 'Columnas y diseño', status: 'ok', detail: 'Lectura lineal en 1 columna' });
   }
 
   const hasEmail = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(cleanText);
-  const hasPhone = /(?:\+?\d[\d\s()-]{6,15}\d)/.test(cleanText);
+  const hasPhone = hasValidPhoneInCv(cleanText);
   if (hasEmail && hasPhone) {
     score += 10;
-    strengths.push('Correo y número de contacto visibles en texto plano en la cabecera.');
+    strengths.push('Correo y teléfono de contacto visibles en texto plano.');
     checks.push({ id: 'contact', label: 'Contacto', status: 'ok', detail: 'Correo y celular legibles' });
   } else {
-    issues.push('Falta correo o teléfono en texto plano en la parte superior del CV.');
-    quickWins.push('Pon tu correo y celular arriba en texto normal, fuera de imágenes o encabezados ocultos.');
-    checks.push({ id: 'contact', label: 'Contacto', status: 'err', detail: 'Falta correo o teléfono legible' });
+    const missingContactParts = [!hasEmail && 'correo electrónico', !hasPhone && 'teléfono/celular'].filter(Boolean).join(' ni ');
+    issues.push(`No se detectó ${missingContactParts} legible en texto plano.`);
+    quickWins.push('Pon tu correo y celular arriba en texto normal, fuera de imágenes o cuadros gráficos.');
+    checks.push({ id: 'contact', label: 'Contacto', status: 'err', detail: `Falta ${missingContactParts}` });
   }
 
   const foundSections = SECTION_REGEXES.filter((s) => s.re.test(cleanText)).map((s) => s.key);
@@ -262,21 +342,22 @@ function buildDeterministicAtsEvaluation({
     quickWins.push('Usa nombres de sección directos: Experiencia laboral, Educación y Habilidades.');
   }
 
-  const hasDates = /\b(20\d{2}|19\d{2})\b/.test(cleanText);
-  const metricMatches = cleanText.match(/(?:\d+%|\bs\/\s?\d+|\$\s?\d+|\b\d+\s?(?:personas|clientes|equipos|proyectos|toneladas|horas|ventas|millones))/gi) || [];
-  if (hasDates && metricMatches.length >= 2) {
+  const yearTokens = cleanText.match(/\b(?:19|20)\d{2}\b/g) || [];
+  const hasDateRanges = /\b(?:(?:19|20)\d{2}|actualidad|presente)\b/i.test(cleanText) && yearTokens.length >= 2;
+  const metricMatches = cleanText.match(/(?:\d+%|\bs\/\s?\d+|\$\s?\d+|\b\d+\s?(?:personas|clientes|equipos|proyectos|toneladas|horas|ventas|millones|pacientes|tickets|tiendas|locales|facturas|usuarios|unidades|alumnos|sucursales))/gi) || [];
+  if (hasDateRanges && metricMatches.length >= 2) {
     score += 14;
-    strengths.push('Incluye fechas de trayectoria y resultados cuantificados con cifras o porcentajes.');
-    checks.push({ id: 'dates', label: 'Fechas y logros', status: 'ok', detail: `${metricMatches.length} cifras medibles` });
-  } else if (hasDates) {
+    strengths.push('Incluye fechas de trayectoria y resultados medibles con cifras.');
+    checks.push({ id: 'dates', label: 'Fechas y logros', status: 'ok', detail: `${metricMatches.length} cifras detectadas` });
+  } else if (hasDateRanges) {
     score += 6;
-    issues.push('Tiene años de experiencia, pero faltan cifras o resultados medibles (%, montos, volumen gestionado).');
-    quickWins.push('Agrega resultados concretos en tus últimos puestos (ejemplo: "Redujo tiempos de cierre en 18%").');
-    checks.push({ id: 'dates', label: 'Fechas y logros', status: 'warn', detail: 'Faltan cifras o porcentajes' });
+    issues.push('Tiene fechas de trayectoria, pero faltan cifras concretas (montos, porcentajes o volumen atendido).');
+    quickWins.push('Añade datos concretos en tus puestos recientes (ej. volumen atendido al día, metas o ahorros en %).');
+    checks.push({ id: 'dates', label: 'Fechas y logros', status: 'warn', detail: 'Faltan cifras de alcance o logros' });
   } else {
-    issues.push('No se detectan años en tus puestos anteriores; el filtro de antigüedad queda sin respaldo.');
+    issues.push('Faltan fechas claras de inicio y fin en tus empleos; los filtros de antigüedad quedan sin respaldo.');
     quickWins.push('Indica mes y año de inicio y fin en cada experiencia (ejemplo: 03/2022 - 11/2025).');
-    checks.push({ id: 'dates', label: 'Fechas y logros', status: 'err', detail: 'Faltan fechas mes/año' });
+    checks.push({ id: 'dates', label: 'Fechas y logros', status: 'err', detail: 'Faltan rangos mes/año' });
   }
 
   const verbMatches = cleanText.match(ACTION_VERB_RE) || [];
