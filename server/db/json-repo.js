@@ -8,9 +8,12 @@ import { newId, makePasswordHash } from '../auth/password.js';
 import { canonicalizeEmail } from '../auth/email-guard.js';
 import {
   BOOTSTRAP_ADMIN_LIMITS,
+  CREDIT_CYCLE_DAYS,
   FIRST_USER_BOOTSTRAP_LIMITS,
   MAX_PREPARE_CACHE_ENTRIES,
   MAX_TELEMETRY_ALERTS,
+  USER_REFERRAL_BONUS_CREDITS,
+  USER_REFERRAL_MAX_PER_MONTH,
   buildCvFingerprint,
   computeCycleExpiryIso,
   computeMetricsSummary,
@@ -18,7 +21,9 @@ import {
   defaultPlans,
   defaultPortalConfigs,
   defaultSettings,
+  generateShortCode,
   mergePortalConfigDefaults,
+  normalizeGrowthCode,
   normalizePhoneTail,
   resolveExpiredCycle
 } from './defaults.js';
@@ -62,8 +67,20 @@ export async function createLocalJsonRepo(config) {
       jobSpecCache: {},
       creditReservations: {},
       emailCampaigns: [],
-      emailCampaignLogs: []
+      emailCampaignLogs: [],
+      affiliatePartners: [],
+      vouchers: [],
+      partnerInquiries: [],
+      referralRewards: []
     };
+  }
+
+  function nextUniqueReferralCode(users) {
+    let code = generateShortCode('SUB', 6);
+    while (users.some((u) => u.referralCode === code)) {
+      code = generateShortCode('SUB', 6);
+    }
+    return code;
   }
 
   let cache = null;
@@ -168,7 +185,7 @@ export async function createLocalJsonRepo(config) {
     async countUsers() {
       return (await load()).users.length;
     },
-    async createUserWithBootstrap({ id, email, canonicalEmail, fullName, passwordHash, freePlan }) {
+    async createUserWithBootstrap({ id, email, canonicalEmail, fullName, passwordHash, freePlan, referredBy = '' }) {
       const s = await load();
       const canon = canonicalEmail || canonicalizeEmail(email);
       if (s.users.some((u) => u.email === email || (u.canonicalEmail || canonicalizeEmail(u.email)) === canon)) {
@@ -191,6 +208,9 @@ export async function createLocalJsonRepo(config) {
         marketingUnsubscribedAt: null,
         marketingBounced: false,
         unsubscribeToken: crypto.randomBytes(20).toString('hex'),
+        referralCode: nextUniqueReferralCode(s.users),
+        referredBy: normalizeGrowthCode(referredBy),
+        userReferralRewarded: false,
         status: 'active',
         createdAt: new Date().toISOString()
       };
@@ -198,7 +218,7 @@ export async function createLocalJsonRepo(config) {
       await persist();
       return user;
     },
-    async findOrCreateGoogleUser({ id, email, canonicalEmail, fullName, passwordHash, freePlan, googleSub }) {
+    async findOrCreateGoogleUser({ id, email, canonicalEmail, fullName, passwordHash, freePlan, googleSub, referredBy = '' }) {
       const s = await load();
       const canon = canonicalEmail || canonicalizeEmail(email);
       let existing = s.users.find((u) => googleSub && u.googleSub === googleSub);
@@ -217,6 +237,10 @@ export async function createLocalJsonRepo(config) {
         }
         if (!existing.canonicalEmail) {
           existing.canonicalEmail = canon;
+          changed = true;
+        }
+        if (!existing.referralCode) {
+          existing.referralCode = nextUniqueReferralCode(s.users);
           changed = true;
         }
         if (changed) await persist();
@@ -239,6 +263,9 @@ export async function createLocalJsonRepo(config) {
         marketingUnsubscribedAt: null,
         marketingBounced: false,
         unsubscribeToken: crypto.randomBytes(20).toString('hex'),
+        referralCode: nextUniqueReferralCode(s.users),
+        referredBy: normalizeGrowthCode(referredBy),
+        userReferralRewarded: false,
         status: 'active',
         createdAt: new Date().toISOString()
       };
@@ -461,9 +488,16 @@ export async function createLocalJsonRepo(config) {
     },
     async createPayment(p) {
       const s = await load();
-      s.payments.unshift(p);
+      const row = {
+        affiliateCode: '',
+        commissionPen: 0,
+        commissionPaid: false,
+        durationDays: CREDIT_CYCLE_DAYS,
+        ...p
+      };
+      s.payments.unshift(row);
       await persist();
-      return p;
+      return row;
     },
     async findPaymentById(id) {
       return (await load()).payments.find((p) => p.id === id) || null;
@@ -510,7 +544,7 @@ export async function createLocalJsonRepo(config) {
             u.dailyLimit = plan.dailyLimit;
           }
           if (u.role !== 'admin') {
-            u.creditsExpiresAt = computeCycleExpiryIso();
+            u.creditsExpiresAt = computeCycleExpiryIso(Date.now(), Number(pay.durationDays || plan?.durationDays || CREDIT_CYCLE_DAYS));
           }
         }
       } else if (action === 'refund') {
@@ -808,6 +842,243 @@ export async function createLocalJsonRepo(config) {
         return { id: row.id };
       }
       return null;
+    },
+    async ensureUserReferralCode(userId) {
+      const s = await load();
+      const u = s.users.find((x) => x.id === userId);
+      if (!u) return '';
+      if (!u.referralCode) {
+        u.referralCode = nextUniqueReferralCode(s.users);
+        await persist();
+      }
+      return u.referralCode;
+    },
+    async getUserReferralSummary(userId) {
+      const s = await load();
+      const u = s.users.find((x) => x.id === userId);
+      if (!u) return null;
+      if (!u.referralCode) {
+        u.referralCode = nextUniqueReferralCode(s.users);
+        await persist();
+      }
+      const code = u.referralCode;
+      const invitedCount = s.users.filter((x) => x.id !== userId && x.referredBy === code).length;
+      const rewards = (s.referralRewards || []).filter((r) => r.inviterUserId === userId);
+      return {
+        referralCode: code,
+        invitedCount,
+        rewardedCount: rewards.length,
+        creditsEarnedTotal: rewards.reduce((acc, r) => acc + Number(r.creditsAwarded || 0), 0)
+      };
+    },
+    async grantReferralRewardIfEligible({ inviteeUserId }) {
+      const s = await load();
+      if (!Array.isArray(s.referralRewards)) s.referralRewards = [];
+      const invitee = s.users.find((u) => u.id === inviteeUserId);
+      if (!invitee || !invitee.referredBy || invitee.userReferralRewarded) {
+        return { rewarded: false };
+      }
+      const inviter = s.users.find((u) => u.referralCode === invitee.referredBy && u.id !== invitee.id && u.status === 'active');
+      if (!inviter) return { rewarded: false };
+      if ((inviter.canonicalEmail || canonicalizeEmail(inviter.email)) === (invitee.canonicalEmail || canonicalizeEmail(invitee.email))) {
+        return { rewarded: false };
+      }
+      const inviterFp = s.profiles?.[inviter.id]?.cvFingerprint || '';
+      const inviteeFp = s.profiles?.[invitee.id]?.cvFingerprint || '';
+      if (inviterFp && inviteeFp && inviterFp === inviteeFp) {
+        return { rewarded: false };
+      }
+      if (s.referralRewards.some((r) => r.inviteeUserId === invitee.id)) {
+        return { rewarded: false };
+      }
+      const monthAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      const recentCount = s.referralRewards.filter((r) => r.inviterUserId === inviter.id && Date.parse(r.createdAt) >= monthAgo).length;
+      if (recentCount >= USER_REFERRAL_MAX_PER_MONTH) {
+        return { rewarded: false };
+      }
+      invitee.userReferralRewarded = true;
+      inviter.creditsBalance += USER_REFERRAL_BONUS_CREDITS;
+      s.referralRewards.unshift({
+        id: newId('ref'),
+        inviterUserId: inviter.id,
+        inviteeUserId: invitee.id,
+        creditsAwarded: USER_REFERRAL_BONUS_CREDITS,
+        createdAt: new Date().toISOString()
+      });
+      await persist();
+      return { rewarded: true, inviterId: inviter.id, creditsAwarded: USER_REFERRAL_BONUS_CREDITS };
+    },
+    async getAffiliatePartnerByCode(rawCode) {
+      const code = normalizeGrowthCode(rawCode);
+      if (!code) return null;
+      return ((await load()).affiliatePartners || []).find((a) => a.code === code) || null;
+    },
+    async upsertAffiliatePartner({ code, partnerName, partnerEmail = '', partnerPhone = '', commissionPct = 30, buyerBonusCredits = 10, active = true }) {
+      const s = await load();
+      if (!Array.isArray(s.affiliatePartners)) s.affiliatePartners = [];
+      const cleanCode = normalizeGrowthCode(code);
+      const nowIso = new Date().toISOString();
+      const existing = s.affiliatePartners.find((a) => a.code === cleanCode);
+      if (existing) {
+        existing.partnerName = String(partnerName || existing.partnerName).slice(0, 120);
+        existing.partnerEmail = String(partnerEmail ?? existing.partnerEmail).trim().toLowerCase().slice(0, 200);
+        existing.partnerPhone = String(partnerPhone ?? existing.partnerPhone).trim().slice(0, 40);
+        existing.commissionPct = Number(commissionPct);
+        existing.buyerBonusCredits = Math.max(0, Math.min(50, Math.trunc(Number(buyerBonusCredits ?? 10))));
+        existing.active = Boolean(active);
+        await persist();
+        return existing;
+      }
+      const row = {
+        id: newId('aff'),
+        code: cleanCode,
+        partnerName: String(partnerName || cleanCode).slice(0, 120),
+        partnerEmail: String(partnerEmail || '').trim().toLowerCase().slice(0, 200),
+        partnerPhone: String(partnerPhone || '').trim().slice(0, 40),
+        commissionPct: Number(commissionPct),
+        buyerBonusCredits: Math.max(0, Math.min(50, Math.trunc(Number(buyerBonusCredits ?? 10)))),
+        active: Boolean(active),
+        createdAt: nowIso
+      };
+      s.affiliatePartners.unshift(row);
+      await persist();
+      return row;
+    },
+    async listAffiliatePartnersWithStats() {
+      const s = await load();
+      const partners = s.affiliatePartners || [];
+      const approvedPays = (s.payments || []).filter((p) => p.status === 'approved' && p.affiliateCode);
+      return partners.map((partner) => {
+        const matched = approvedPays.filter((p) => p.affiliateCode === partner.code);
+        const unpaid = matched.filter((p) => !p.commissionPaid);
+        return {
+          ...partner,
+          salesCount: matched.length,
+          grossPen: Number(matched.reduce((acc, p) => acc + Number(p.amount || 0), 0).toFixed(2)),
+          commissionPen: Number(matched.reduce((acc, p) => acc + Number(p.commissionPen || 0), 0).toFixed(2)),
+          unpaidSalesCount: unpaid.length,
+          unpaidCommissionPen: Number(unpaid.reduce((acc, p) => acc + Number(p.commissionPen || 0), 0).toFixed(2))
+        };
+      });
+    },
+    async markAffiliateCommissionsPaid(rawCode) {
+      const code = normalizeGrowthCode(rawCode);
+      const s = await load();
+      let updatedCount = 0;
+      for (const p of s.payments || []) {
+        if (p.affiliateCode === code && p.status === 'approved' && !p.commissionPaid) {
+          p.commissionPaid = true;
+          updatedCount += 1;
+        }
+      }
+      await persist();
+      return { ok: true, updatedCount };
+    },
+    async createVoucherBatch({ batchName, partnerOrg = '', planId = 'plus_90', creditsAmount = 120, dailyLimit = 20, durationDays = 30, count = 1, codePrefix = 'B2B' }) {
+      const s = await load();
+      if (!Array.isArray(s.vouchers)) s.vouchers = [];
+      const existingCodes = new Set(s.vouchers.map((v) => v.code));
+      const nowIso = new Date().toISOString();
+      const created = [];
+      for (let i = 0; i < count; i++) {
+        let code = generateShortCode(codePrefix, 6);
+        while (existingCodes.has(code)) {
+          code = generateShortCode(codePrefix, 6);
+        }
+        existingCodes.add(code);
+        const row = {
+          code,
+          batchName: String(batchName).trim().slice(0, 120),
+          partnerOrg: String(partnerOrg || '').trim().slice(0, 120),
+          planId,
+          creditsAmount,
+          dailyLimit,
+          durationDays,
+          redeemedByUserId: null,
+          redeemedByEmail: '',
+          redeemedAt: null,
+          createdAt: nowIso
+        };
+        s.vouchers.unshift(row);
+        created.push(row);
+      }
+      await persist();
+      return created;
+    },
+    async listVoucherBatches() {
+      const s = await load();
+      const map = new Map();
+      for (const v of s.vouchers || []) {
+        if (!map.has(v.batchName)) {
+          map.set(v.batchName, {
+            batchName: v.batchName,
+            partnerOrg: v.partnerOrg,
+            planId: v.planId,
+            creditsAmount: v.creditsAmount,
+            durationDays: v.durationDays,
+            totalCount: 0,
+            redeemedCount: 0,
+            createdAt: v.createdAt
+          });
+        }
+        const entry = map.get(v.batchName);
+        entry.totalCount += 1;
+        if (v.redeemedAt) entry.redeemedCount += 1;
+      }
+      return [...map.values()];
+    },
+    async listVouchersByBatch(batchName) {
+      const s = await load();
+      return (s.vouchers || []).filter((v) => v.batchName === batchName);
+    },
+    async redeemVoucher({ code, userId }) {
+      const cleanCode = normalizeGrowthCode(code);
+      if (!cleanCode) return { error: 'not_found' };
+      const s = await load();
+      const v = (s.vouchers || []).find((item) => item.code === cleanCode);
+      if (!v) return { error: 'not_found' };
+      if (v.redeemedAt) return { error: 'already_redeemed' };
+      if ((s.vouchers || []).some((item) => item.batchName === v.batchName && item.redeemedByUserId === userId)) {
+        return { error: 'batch_duplicate' };
+      }
+      const u = s.users.find((x) => x.id === userId);
+      if (!u) return { error: 'not_found' };
+      const nowIso = new Date().toISOString();
+      v.redeemedByUserId = userId;
+      v.redeemedByEmail = u.email;
+      v.redeemedAt = nowIso;
+      u.planId = v.planId;
+      u.creditsBalance = Math.max(0, Number(u.creditsBalance || 0)) + Number(v.creditsAmount || 0);
+      u.dailyLimit = Math.max(Number(u.dailyLimit || 10), Number(v.dailyLimit || 20));
+      if (u.role !== 'admin') {
+        const baseMs = Math.max(Date.now(), u.creditsExpiresAt ? Date.parse(u.creditsExpiresAt) || Date.now() : Date.now());
+        u.creditsExpiresAt = computeCycleExpiryIso(baseMs, v.durationDays || 30);
+      }
+      await persist();
+      return { ok: true, voucher: { ...v }, user: { ...u } };
+    },
+    async createPartnerInquiry({ type = 'b2b', name, email, phone = '', orgName = '', volume = '', message = '' }) {
+      const s = await load();
+      if (!Array.isArray(s.partnerInquiries)) s.partnerInquiries = [];
+      const row = {
+        id: newId('inq'),
+        type: String(type || 'b2b').slice(0, 30),
+        name: String(name || '').trim().slice(0, 120),
+        email: String(email || '').trim().toLowerCase().slice(0, 200),
+        phone: String(phone || '').trim().slice(0, 40),
+        orgName: String(orgName || '').trim().slice(0, 120),
+        volume: String(volume || '').trim().slice(0, 60),
+        message: String(message || '').trim().slice(0, 1000),
+        createdAt: new Date().toISOString()
+      };
+      s.partnerInquiries.unshift(row);
+      s.partnerInquiries = s.partnerInquiries.slice(0, 300);
+      await persist();
+      return row;
+    },
+    async listPartnerInquiries(limit = 60) {
+      const safeLimit = Math.max(1, Math.min(200, Number(limit) || 60));
+      return ((await load()).partnerInquiries || []).slice(0, safeLimit);
     }
   };
 }

@@ -26,7 +26,12 @@ function renderPlansHtml(plans) {
   return plans
     .filter((pl) => pl.pricePen > 0)
     .map((pl) => {
-      const meta = WEB_COPY.landing.pricing.accountPlanMeta(pl.credits, pl.dailyLimit, pl.billingType);
+      const meta = WEB_COPY.landing.pricing.accountPlanMeta(
+        pl.credits,
+        pl.dailyLimit,
+        pl.billingType,
+        pl.durationDays || 30
+      );
       const priceLabel = WEB_COPY.landing.pricing.accountPlanPrice(pl.pricePen, pl.billingType);
       return `
       <div class="panel mb-0 plan-card" data-plan-card="${escapeHtml(pl.id)}">
@@ -198,7 +203,9 @@ export function initAccountPage() {
   let lastApplications = [];
   let availablePlans = [];
   let cvNoticeTimer = null;
-  let pendingInitialPdfView = new URLSearchParams(window.location.search).get('view') === 'pdf';
+  const initialUrlParams = new URLSearchParams(window.location.search);
+  let pendingInitialPdfView = initialUrlParams.get('view') === 'pdf';
+  let pendingInitialPlanId = String(initialUrlParams.get('plan') || '').trim();
   const pdfViewer = createPdfViewer({ getAccountData: () => lastAccountData });
   pdfViewer.bindEvents();
 
@@ -210,6 +217,53 @@ export function initAccountPage() {
   const plansEl = document.getElementById('plansContainer');
   const tbody = document.getElementById('appsTableBody');
   const appsMsg = document.getElementById('appsMsg');
+  const referralUrlInput = document.getElementById('referralShareUrlInput');
+  const copyReferralBtn = document.getElementById('copyReferralLinkBtn');
+  const referralStatsEl = document.getElementById('referralStatsLine');
+  const referralNoticeEl = document.getElementById('referralNotice');
+  const voucherForm = document.getElementById('voucherRedeemForm');
+  const voucherInput = document.getElementById('voucherCodeInput');
+  const voucherBtn = document.getElementById('voucherRedeemBtn');
+  const voucherMsgEl = document.getElementById('voucherMsg');
+  const atsDownloadBtn = document.getElementById('downloadAtsCvBtn');
+  const cvUploadStatusEl = document.getElementById('cvUploadStatus');
+
+  atsDownloadBtn?.addEventListener('click', () => {
+    const planId = lastAccountData?.user?.planId || 'free';
+    const isAdmin = lastAccountData?.user?.role === 'admin';
+    if (planId !== 'accelerator_250' && !isAdmin) {
+      document.querySelector('.nav-item[data-tab="billing"]')?.click();
+      const accelPlan = availablePlans.find((p) => p.id === 'accelerator_250');
+      if (accelPlan) directCheckout.openForPlan(accelPlan, atsDownloadBtn);
+      return;
+    }
+    withButtonBusy(atsDownloadBtn, async () => {
+      try {
+        const res = await fetch(ENDPOINTS.profileAtsCv, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${getToken()}`
+          },
+          body: JSON.stringify({})
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || WEB_COPY.cv.atsDownloadError);
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'cv-ats-submitt.pdf';
+        a.click();
+        URL.revokeObjectURL(url);
+        setNotice(cvUploadStatusEl, WEB_COPY.cv.atsDownloadOk, 'ok');
+      } catch (err) {
+        setNotice(cvUploadStatusEl, err.message || WEB_COPY.cv.atsDownloadError, 'err');
+      }
+    });
+  });
 
   const extLink = document.getElementById('onboardExtLink');
   if (extLink) extLink.href = EXTENSION_STORE_URL;
@@ -227,6 +281,45 @@ export function initAccountPage() {
     if (!btn) return;
     const plan = availablePlans.find((p) => p.id === btn.dataset.plan);
     directCheckout.openForPlan(plan, btn);
+  });
+
+  copyReferralBtn?.addEventListener('click', async () => {
+    const url = referralUrlInput?.value?.trim() || '';
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice(referralNoticeEl, WEB_COPY.landing.growth.referralCopied, 'ok');
+    } catch {
+      referralUrlInput?.select();
+      setNotice(referralNoticeEl, WEB_COPY.landing.growth.referralCopyFallback, 'ok');
+    }
+  });
+
+  voucherForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = voucherInput?.value?.trim().toUpperCase() || '';
+    if (!code) {
+      setNotice(voucherMsgEl, WEB_COPY.landing.growth.voucherMissing, 'err');
+      return;
+    }
+    setNotice(voucherMsgEl, '');
+    withButtonBusy(voucherBtn, async () => {
+      try {
+        const out = await apiFetch(ENDPOINTS.billingRedeemVoucher, {
+          method: 'POST',
+          body: JSON.stringify({ code })
+        });
+        if (voucherInput) voucherInput.value = '';
+        trackEvent('voucher_redeemed', { code });
+        const bonusCredits = Number(out?.voucher?.creditsAmount || out?.voucher?.credits || 0);
+        const org = out?.voucher?.partnerOrg || 'Submitt';
+        setNotice(voucherMsgEl, WEB_COPY.landing.growth.voucherRedeemed(bonusCredits, org), 'ok');
+        window.postMessage({ type: MSG_TYPES.profileUpdated }, window.location.origin);
+        await refreshAccountData();
+      } catch (err) {
+        setNotice(voucherMsgEl, err.message || WEB_COPY.common.unexpectedError, 'err');
+      }
+    });
   });
 
   tbody.addEventListener('change', async (e) => {
@@ -251,12 +344,29 @@ export function initAccountPage() {
 
   async function refreshAccountData() {
     try {
-      const [me, appsRes, plansRes] = await Promise.all([
+      const [me, appsRes, plansRes, refRes] = await Promise.all([
         apiFetch(ENDPOINTS.me),
         apiFetch(ENDPOINTS.applications),
-        apiFetch(ENDPOINTS.billingPlans)
+        apiFetch(ENDPOINTS.billingPlans),
+        apiFetch(ENDPOINTS.growthReferralSummary).catch(() => null)
       ]);
       lastAccountData = me;
+
+      if (refRes) {
+        const fallbackShare = refRes.referralCode
+          ? `${window.location.origin}/?ref=${encodeURIComponent(refRes.referralCode)}`
+          : '';
+        if (referralUrlInput) {
+          referralUrlInput.value = refRes.shareUrl || fallbackShare;
+        }
+        if (referralStatsEl) {
+          referralStatsEl.textContent = WEB_COPY.landing.growth.referralStats(
+            Number(refRes.invitedCount || 0),
+            Number(refRes.rewardedCount || 0),
+            Number(refRes.creditsEarnedTotal || 0)
+          );
+        }
+      }
 
       updateHeaderAndAvatar(me);
       hydrateProfileForm(me);
@@ -277,12 +387,29 @@ export function initAccountPage() {
         }
       }
 
+      if (atsDownloadBtn) {
+        const canDownloadAts = me?.user?.planId === 'accelerator_250' || me?.user?.role === 'admin';
+        atsDownloadBtn.classList.toggle('hidden', !hasAnyCv);
+        atsDownloadBtn.textContent = canDownloadAts ? WEB_COPY.cv.atsDownloadBtn : WEB_COPY.cv.atsLockedBtn;
+      }
+
       availablePlans = plansRes.plans || [];
       directCheckout.configure({
         mpPublicKey: plansRes.mpPublicKey,
         directCheckoutEnabled: plansRes.directCheckoutEnabled
       });
       plansEl.innerHTML = renderPlansHtml(availablePlans);
+      if (pendingInitialPlanId) {
+        const targetPlan = availablePlans.find((p) => p.id === pendingInitialPlanId && p.pricePen > 0);
+        pendingInitialPlanId = '';
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('plan');
+        history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search);
+        if (targetPlan) {
+          document.querySelector('.nav-item[data-tab="billing"]')?.click();
+          directCheckout.openForPlan(targetPlan);
+        }
+      }
       lastApplications = appsRes.applications || [];
       tbody.innerHTML = renderApplicationsRowsHtml(lastApplications);
       syncOnboardingCard(me, lastApplications);

@@ -1,7 +1,8 @@
 export const STORAGE_KEYS = {
   theme: 'submitt_theme',
   sidebarCollapsed: 'submitt_sidebar_collapsed',
-  token: 'submitt_token'
+  token: 'submitt_token',
+  refCode: 'submitt_ref_code'
 };
 
 export const THEMES = ['system', 'light', 'dark'];
@@ -11,6 +12,8 @@ export const ROUTES = {
   login: '/login',
   account: '/cuenta',
   admin: '/admin',
+  evaluateCv: '/evaluar-cv',
+  alliances: '/alianzas',
   privacy: '/privacidad',
   terms: '/terminos',
   cookies: '/cookies',
@@ -31,11 +34,22 @@ export const ENDPOINTS = {
   profile: '/api/profile',
   profileCv: '/api/profile/cv',
   profileCvFile: '/api/profile/cv/file',
+  profileAtsCv: '/api/profile/ats-cv',
+  publicEvaluateCv: '/api/public/evaluate-cv',
   applications: '/api/applications',
   applicationStatus: (id) => `/api/applications/${encodeURIComponent(id)}`,
   billingPlans: '/api/billing/plans',
   billingCheckout: '/api/billing/checkout',
+  billingRedeemVoucher: '/api/billing/redeem-voucher',
+  growthCode: '/api/growth/code',
+  growthInquiry: '/api/growth/inquiry',
+  growthReferralSummary: '/api/growth/referral-summary',
   adminOverview: '/api/admin/overview',
+  adminGrowthOverview: '/api/admin/growth/overview',
+  adminGrowthAffiliates: '/api/admin/growth/affiliates',
+  adminGrowthAffiliatePaid: (code) => `/api/admin/growth/affiliates/${encodeURIComponent(code)}/mark-paid`,
+  adminGrowthVouchers: '/api/admin/growth/vouchers',
+  adminGrowthVoucherBatch: (batch) => `/api/admin/growth/vouchers/${encodeURIComponent(batch)}`,
   adminUserCredits: (id) => `/api/admin/users/${encodeURIComponent(id)}/credits`,
   adminUserPlan: (id) => `/api/admin/users/${encodeURIComponent(id)}/plan`,
   adminUserPasswordReset: (id) => `/api/admin/users/${encodeURIComponent(id)}/password-reset`,

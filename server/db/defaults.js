@@ -31,9 +31,35 @@ export const MAX_TELEMETRY_ALERTS = 50;
 export const MAX_PREPARE_CACHE_ENTRIES = 500;
 export const CREDIT_CYCLE_DAYS = 30;
 export const CREDIT_CYCLE_MS = CREDIT_CYCLE_DAYS * 24 * 60 * 60 * 1000;
+export const USER_REFERRAL_BONUS_CREDITS = 15;
+export const USER_REFERRAL_MAX_PER_MONTH = 3;
 
-export function computeCycleExpiryIso(fromMs = Date.now()) {
-  return new Date(fromMs + CREDIT_CYCLE_MS).toISOString();
+export function generateShortCode(prefix = 'SUB', len = 6) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.randomBytes(len);
+  let body = '';
+  for (let i = 0; i < len; i++) {
+    body += alphabet[bytes[i] % alphabet.length];
+  }
+  const cleanPrefix = String(prefix || 'SUB').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'SUB';
+  return `${cleanPrefix}-${body}`;
+}
+
+export function normalizeGrowthCode(raw) {
+  return String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+}
+
+export function resolvePlanDurationDays(plan) {
+  if (!plan) return CREDIT_CYCLE_DAYS;
+  if (Number.isFinite(Number(plan.durationDays)) && Number(plan.durationDays) > 0) {
+    return Math.trunc(Number(plan.durationDays));
+  }
+  return plan.id === 'accelerator_250' ? 60 : CREDIT_CYCLE_DAYS;
+}
+
+export function computeCycleExpiryIso(fromMs = Date.now(), durationDays = CREDIT_CYCLE_DAYS) {
+  const safeDays = Math.max(1, Math.min(365, Math.trunc(Number(durationDays) || CREDIT_CYCLE_DAYS)));
+  return new Date(fromMs + safeDays * 24 * 60 * 60 * 1000).toISOString();
 }
 
 export function resolveExpiredCycle(user, freePlan, nowMs = Date.now()) {
@@ -95,8 +121,20 @@ export function defaultPlans() {
       priceUsd: 9.3,
       credits: 180,
       dailyLimit: 30,
+      durationDays: 30,
       billingType: 'monthly',
       description: 'Para búsqueda intensiva diaria.'
+    },
+    {
+      id: 'accelerator_250',
+      name: 'Pack Acelerador',
+      pricePen: 79,
+      priceUsd: 21,
+      credits: 250,
+      dailyLimit: 25,
+      durationDays: 60,
+      billingType: 'once',
+      description: '250 postulaciones por 60 días + generador de CV formato ATS descargable.'
     }
   ];
 }

@@ -1,6 +1,54 @@
-import { ENDPOINTS } from './config.js';
+import { ENDPOINTS, EXTENSION_STORE_URL, STORAGE_KEYS } from './config.js';
 
 const GA_MEASUREMENT_ID_RE = /^G-[A-Z0-9]{6,20}$/;
+const REF_CODE_RE = /^[A-Z0-9_-]{3,32}$/i;
+
+export function captureRefFromUrl() {
+  if (typeof window === 'undefined') return '';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawRef = String(params.get('ref') || params.get('codigo') || '').trim().toUpperCase();
+    if (REF_CODE_RE.test(rawRef)) {
+      localStorage.setItem(STORAGE_KEYS.refCode, rawRef);
+      return rawRef;
+    }
+    return String(localStorage.getItem(STORAGE_KEYS.refCode) || '').trim().toUpperCase();
+  } catch {
+    return '';
+  }
+}
+
+export function getStoredRefCode() {
+  try {
+    const raw = String(localStorage.getItem(STORAGE_KEYS.refCode) || '').trim().toUpperCase();
+    return REF_CODE_RE.test(raw) ? raw : '';
+  } catch {
+    return '';
+  }
+}
+
+export function bindGlobalCtaTracking(pageKind = 'web') {
+  if (typeof document === 'undefined') return;
+  document.addEventListener('click', (event) => {
+    const target = event.target?.closest?.('a, button');
+    if (!target) return;
+    const href = String(target.getAttribute?.('href') || '');
+    if (href.includes('chromewebstore.google.com') || href === EXTENSION_STORE_URL) {
+      trackEvent('cws_install_clicked', {
+        page: pageKind || 'web',
+        location: target.dataset?.trackCta || 'link'
+      });
+      return;
+    }
+    const trackKey = target.dataset?.trackCta;
+    if (trackKey) {
+      trackEvent('cta_clicked', {
+        cta_name: trackKey,
+        page: pageKind || 'web'
+      });
+    }
+  });
+}
 
 let activeMeasurementId = '';
 let initStarted = false;

@@ -21,6 +21,7 @@ import { handleBillingRoutes } from './routes/billing.routes.js';
 import { handlePortalsRoutes } from './routes/portals.routes.js';
 import { handleAdminRoutes } from './routes/admin.routes.js';
 import { handleMarketingRoutes } from './routes/marketing.routes.js';
+import { handleGrowthRoutes } from './routes/growth.routes.js';
 import { startMarketingScheduler } from './marketing/scheduler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -110,6 +111,7 @@ export async function createAppServer() {
         handleBillingRoutes,
         handlePortalsRoutes,
         handleMarketingRoutes,
+        handleGrowthRoutes,
         handleAdminRoutes
       ];
 

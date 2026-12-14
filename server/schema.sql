@@ -47,11 +47,15 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS marketing_opt_in BOOLEAN NOT NULL DEF
 ALTER TABLE users ADD COLUMN IF NOT EXISTS marketing_unsubscribed_at TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS marketing_bounced BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS unsubscribe_token TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_code TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS user_referral_rewarded BOOLEAN NOT NULL DEFAULT FALSE;
 UPDATE users SET credits_expires_at = created_at + INTERVAL '30 days' WHERE role <> 'admin' AND credits_expires_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub <> '';
 CREATE INDEX IF NOT EXISTS idx_users_canonical_email ON users(canonical_email) WHERE canonical_email <> '';
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_unsubscribe_token ON users(unsubscribe_token) WHERE unsubscribe_token <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_referral_code ON users(referral_code) WHERE referral_code <> '';
 
 CREATE TABLE IF NOT EXISTS candidate_profiles (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -103,6 +107,11 @@ CREATE TABLE IF NOT EXISTS payments (
 
 CREATE INDEX IF NOT EXISTS idx_payments_user_date ON payments(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_payments_status_date ON payments(status, created_at DESC);
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS affiliate_code TEXT NOT NULL DEFAULT '';
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS commission_pen NUMERIC(10, 2) NOT NULL DEFAULT 0;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS commission_paid BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS duration_days INT NOT NULL DEFAULT 30;
+CREATE INDEX IF NOT EXISTS idx_payments_affiliate_code ON payments(affiliate_code) WHERE affiliate_code <> '';
 
 CREATE TABLE IF NOT EXISTS prepare_cache (
   cache_key TEXT PRIMARY KEY,
@@ -194,3 +203,54 @@ CREATE INDEX IF NOT EXISTS idx_email_logs_sent_at ON email_campaign_logs(sent_at
 CREATE INDEX IF NOT EXISTS idx_email_logs_recipient ON email_campaign_logs(LOWER(recipient_email));
 CREATE INDEX IF NOT EXISTS idx_email_logs_user_state ON email_campaign_logs(user_id, lifecycle_state);
 CREATE INDEX IF NOT EXISTS idx_email_logs_campaign ON email_campaign_logs(campaign_id) WHERE campaign_id <> '';
+
+CREATE TABLE IF NOT EXISTS affiliate_partners (
+  id TEXT PRIMARY KEY,
+  code TEXT UNIQUE NOT NULL,
+  partner_name TEXT NOT NULL,
+  partner_email TEXT NOT NULL DEFAULT '',
+  partner_phone TEXT NOT NULL DEFAULT '',
+  commission_pct NUMERIC(5, 2) NOT NULL DEFAULT 30.00,
+  buyer_bonus_credits INT NOT NULL DEFAULT 10,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS vouchers (
+  code TEXT PRIMARY KEY,
+  batch_name TEXT NOT NULL,
+  partner_org TEXT NOT NULL DEFAULT '',
+  plan_id TEXT NOT NULL DEFAULT 'plus_90',
+  credits_amount INT NOT NULL DEFAULT 120,
+  daily_limit INT NOT NULL DEFAULT 20,
+  duration_days INT NOT NULL DEFAULT 30,
+  redeemed_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  redeemed_by_email TEXT NOT NULL DEFAULT '',
+  redeemed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_vouchers_batch ON vouchers(batch_name, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_vouchers_redeemed_user ON vouchers(redeemed_by_user_id) WHERE redeemed_by_user_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS partner_inquiries (
+  id TEXT PRIMARY KEY,
+  inquiry_type TEXT NOT NULL DEFAULT 'b2b',
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  org_name TEXT NOT NULL DEFAULT '',
+  volume TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS referral_rewards (
+  id TEXT PRIMARY KEY,
+  inviter_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  invitee_user_id TEXT UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  credits_awarded INT NOT NULL DEFAULT 15,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_referral_rewards_inviter ON referral_rewards(inviter_user_id, created_at DESC);

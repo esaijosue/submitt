@@ -461,6 +461,12 @@ export async function handleApplyRoutes({ req, res, pathname, repo, config, real
     if (status === 'applied' && body.reservationId) {
       await repo.consumeCreditReservation(String(body.reservationId), user.id);
     }
+    if (status === 'applied') {
+      const refRes = await repo.grantReferralRewardIfEligible({ inviteeUserId: user.id }).catch(() => null);
+      if (refRes?.rewarded && refRes.inviterId) {
+        realtime?.emitSync?.(refRes.inviterId, 'billing');
+      }
+    }
 
     const freshUser = await repo.findUserById(user.id);
     realtime?.emitSync(user.id, 'application');

@@ -3,7 +3,9 @@ import { httpError } from '../http/errors.js';
 import { corsHeadersFor, readJsonBody, sendJson } from '../http/response.js';
 import { getAuthUser } from '../auth/jwt.js';
 import { extractTextFromPdfBase64 } from '../pdf-parser.js';
+import { buildCleanAtsCvPdfBuffer, evaluateCvAts } from '../cv-ats.js';
 import { mergeProfileWithPortalGateway, parseCvWithGateway } from '../llm-gateway.js';
+import { getClientIp } from '../http/rate-limit.js';
 import { buildCvFingerprint, buildDefaultPreferences, normalizePhoneTail } from '../db/defaults.js';
 import { hasUserCvPdf, readUserCvPdf, saveUserCvPdf } from '../storage/cv-storage.js';
 
@@ -359,6 +361,67 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
       ok: true,
       marketingOptIn: updated ? updated.marketingOptIn !== false : body.marketingOptIn
     }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/public/evaluate-cv') {
+    cvLimiter?.consume(`pub-eval:${getClientIp(req, config)}`);
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    if (!body.pdfBase64) {
+      throw httpError.badRequest(MESSAGES.profile.pdfOnlyMissing);
+    }
+    const fileName = String(body.fileName || MESSAGES.profile.defaultFileName).slice(0, 200);
+    if (!/\.pdf$/i.test(fileName)) {
+      throw httpError.badRequest(MESSAGES.profile.pdfOnlyExtension);
+    }
+    let pdfOut;
+    try {
+      pdfOut = await extractTextFromPdfBase64(body.pdfBase64, {
+        maxBytes: config.maxPdfBytes,
+        pdftotextPath: config.pdftotextPath
+      });
+    } catch (err) {
+      throw httpError.badRequest(err.message);
+    }
+
+    const settings = await repo.getSettings();
+    const evaluation = await evaluateCvAts({
+      rawText: pdfOut.text,
+      pdfBase64: pdfOut.needsMultimodal ? pdfOut.cleanBase64 : '',
+      needsMultimodal: pdfOut.needsMultimodal,
+      targetRole: String(body.targetRole || '').trim().slice(0, 120),
+      targetCountry: ['PE', 'MX', 'CO'].includes(String(body.targetCountry || '').toUpperCase())
+        ? String(body.targetCountry).toUpperCase()
+        : 'PE',
+      llmConfig: settings.llm,
+      runtimeConfig: config
+    });
+    sendJson(req, res, 200, { ok: true, evaluation }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/profile/ats-cv') {
+    const user = await getAuthUser(req, repo, config.jwtSecret);
+    if (!user) throw httpError.unauthorized();
+    if (user.planId !== 'accelerator_250' && user.role !== 'admin') {
+      throw httpError.paymentRequired(MESSAGES.profile.atsRequiresAccelerator);
+    }
+    const body = await readJsonBody(req, config.maxJsonBodyBytes).catch(() => ({}));
+    const entry = await repo.getProfile(user.id);
+    const profile = entry?.structured || { fullName: user.fullName || user.email, email: user.email };
+    const prefs = entry?.preferences || buildDefaultPreferences(config);
+    const targetRole = String(body?.targetRole || '').trim().slice(0, 120);
+    const pdfBuffer = buildCleanAtsCvPdfBuffer({ profile, prefs, targetRole });
+
+    res.writeHead(200, {
+      'Content-Type': 'application/pdf',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store',
+      'Content-Disposition': 'attachment; filename="cv-ats-submitt.pdf"',
+      'Content-Length': pdfBuffer.length,
+      ...corsHeadersFor(req, config)
+    });
+    res.end(pdfBuffer);
     return true;
   }
 

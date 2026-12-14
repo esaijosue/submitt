@@ -1,7 +1,7 @@
 import { ROUTES } from './js/config.js';
 import { WEB_COPY } from './js/copy.es.js';
 import { clearToken, getToken } from './js/api.js';
-import { initAnalytics } from './js/analytics.js';
+import { bindGlobalCtaTracking, captureRefFromUrl, initAnalytics } from './js/analytics.js';
 import { initThemeSwitcher } from './js/theme.js';
 import { initSidebarCollapse, initTabs } from './js/sidebar.js';
 import { initAuthPage } from './js/pages/auth.js';
@@ -11,8 +11,12 @@ import { initLandingPage } from './js/pages/landing.js';
 import { initContactPage } from './js/pages/contact.js';
 import { initUnsubscribePage } from './js/pages/unsubscribe.js';
 import { initBlogPage } from './js/pages/blog.js';
+import { initAlliancesPage } from './js/pages/alianzas.js';
+import { initEvaluateCvPage } from './js/pages/evaluate-cv.js';
 
+captureRefFromUrl();
 initAnalytics();
+bindGlobalCtaTracking(document.body?.dataset?.page || 'web');
 initThemeSwitcher();
 initSidebarCollapse();
 initTabs();
@@ -71,4 +75,8 @@ if (pageKind === 'landing') {
   initUnsubscribePage();
 } else if (pageKind === 'blog' || pageKind === 'blog-article') {
   initBlogPage();
+} else if (pageKind === 'alliances') {
+  initAlliancesPage();
+} else if (pageKind === 'evaluate-cv') {
+  initEvaluateCvPage();
 }

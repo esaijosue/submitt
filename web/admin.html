@@ -47,6 +47,12 @@
             <span class="nav-label">Email Marketing</span>
           </span>
         </button>
+        <button type="button" class="nav-item" data-tab="growth" title="Alianzas y Códigos">
+          <span class="nav-item-left">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span class="nav-label">Alianzas y Códigos</span>
+          </span>
+        </button>
         <a class="nav-item" href="/cuenta" title="Mi Cuenta">
           <span class="nav-item-left">
             <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
@@ -492,6 +498,178 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section id="tab-growth" class="hidden">
+      <div class="pane-head">
+        <h2 class="pane-title">Alianzas, creadores y lotes B2B</h2>
+        <button type="button" id="refreshGrowthBtn" class="btn btn-ghost btn-sm">Actualizar</button>
+      </div>
+
+      <p id="growthGlobalMsg" class="notice hidden mb-sm"></p>
+
+      <div id="growthStatsRow" class="stats-row mb-md"></div>
+
+      <div class="grid-2 mb-md">
+        <section class="panel stack mb-0">
+          <h3 class="panel-title m-0">Creador o afiliado (30% por venta)</h3>
+          <form id="affCreateForm" class="stack">
+            <div class="grid-2">
+              <label class="field">
+                <span>Código</span>
+                <input type="text" id="affCode" placeholder="CARLOS" maxlength="24" required />
+              </label>
+              <label class="field">
+                <span>Nombre del creador</span>
+                <input type="text" id="affName" placeholder="Carlos Empleo" maxlength="100" required />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Correo</span>
+                <input type="email" id="affEmail" placeholder="creador@correo.com" />
+              </label>
+              <label class="field">
+                <span>WhatsApp / Yape</span>
+                <input type="text" id="affPhone" placeholder="999888777" maxlength="32" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Comisión (%)</span>
+                <input type="number" id="affCommissionPct" value="30" min="0" max="80" step="1" />
+              </label>
+              <label class="field">
+                <span>Bono al comprador (+envíos)</span>
+                <input type="number" id="affBuyerBonus" value="10" min="0" max="100" step="1" />
+              </label>
+            </div>
+            <label class="check-row">
+              <input type="checkbox" id="affActive" checked />
+              <span>Código activo en checkout</span>
+            </label>
+            <button type="submit" id="affSaveBtn" class="btn btn-primary btn-sm">Guardar afiliado</button>
+          </form>
+        </section>
+
+        <section class="panel stack mb-0">
+          <h3 class="panel-title m-0">Generar lote B2B de códigos</h3>
+          <form id="voucherBatchForm" class="stack">
+            <div class="grid-2">
+              <label class="field">
+                <span>Nombre del lote</span>
+                <input type="text" id="vbBatchName" placeholder="UPN-2026-PROMO1" maxlength="80" required />
+              </label>
+              <label class="field">
+                <span>Institución / empresa</span>
+                <input type="text" id="vbPartnerOrg" placeholder="Universidad UPN" maxlength="80" required />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Plan asignado</span>
+                <select id="vbPlanId">
+                  <option value="pack_30">Starter (60 postulaciones)</option>
+                  <option value="plus_90" selected>Plus (120 postulaciones)</option>
+                  <option value="pro_150">Pro (180 postulaciones)</option>
+                  <option value="accelerator_250">Pack Acelerador (250 postulaciones)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Cantidad (1 a 200)</span>
+                <input type="number" id="vbCount" value="25" min="1" max="200" required />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Duración (días)</span>
+                <input type="number" id="vbDurationDays" value="30" min="7" max="365" />
+              </label>
+              <label class="field">
+                <span>Prefijo de código</span>
+                <input type="text" id="vbCodePrefix" value="B2B" maxlength="10" />
+              </label>
+            </div>
+            <button type="submit" id="vbCreateBtn" class="btn btn-primary btn-sm">Generar lote</button>
+          </form>
+        </section>
+      </div>
+
+      <section class="panel panel-table mb-md">
+        <div class="panel-head">
+          <h3 class="panel-title m-0">Creadores registrados</h3>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Creador</th>
+                <th>Ventas</th>
+                <th>Comisión total</th>
+                <th>Por pagar</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="affiliatesTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="grid-2 mb-md">
+        <section class="panel panel-table mb-0">
+          <div class="panel-head">
+            <h3 class="panel-title m-0">Lotes B2B emitidos</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Lote</th>
+                  <th>Organización</th>
+                  <th>Plan</th>
+                  <th>Canjeados</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="voucherBatchesTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel stack mb-0">
+          <div class="row between wrap">
+            <h3 id="selectedBatchLabel" class="panel-title m-0">Códigos del lote</h3>
+            <div class="row">
+              <button type="button" id="copyBatchCodesBtn" class="btn btn-secondary btn-sm" disabled>Copiar códigos</button>
+              <button type="button" id="downloadBatchCsvBtn" class="btn btn-ghost btn-sm" disabled>CSV</button>
+            </div>
+          </div>
+          <pre id="voucherCodesBox" class="growth-codes-pre">Selecciona o genera un lote para ver y exportar sus códigos.</pre>
+        </section>
+      </div>
+
+      <section class="panel panel-table">
+        <div class="panel-head">
+          <h3 class="panel-title m-0">Solicitudes desde /alianzas</h3>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Organización</th>
+                <th>Contacto</th>
+                <th>Volumen</th>
+                <th>Mensaje</th>
+              </tr>
+            </thead>
+            <tbody id="partnerInquiriesTableBody"></tbody>
+          </table>
+        </div>
+      </section>
     </section>
 
     <div id="adminConfirmModal" class="mkt-modal-backdrop hidden" role="dialog" aria-modal="true">

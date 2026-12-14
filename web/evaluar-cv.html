@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evaluar CV gratis (formato ATS Computrabajo y Bumeran) | Submitt</title>
+  <meta name="description"
+    content="Revisa gratis desde tu celular o PC si tu CV en PDF pasa los filtros ATS de Computrabajo, Bumeran y portales de empleo en Perú, México y Colombia." />
+  <link rel="canonical" href="https://submittcv.com/evaluar-cv" />
+  <meta property="og:title" content="Evaluador gratuito de CV para filtros ATS | Submitt" />
+  <meta property="og:description"
+    content="Detecta en segundos por qué los filtros automáticos descartan tu PDF y qué palabras clave o cifras te faltan." />
+  <meta property="og:image" content="https://submittcv.com/public/og-submitt.png" />
+  <link rel="icon" type="image/png" href="/public/faviconsubmitt.png" />
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2"
+    crossorigin />
+  <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/landing.css" />
+</head>
+
+<body class="landing-body" data-page="evaluate-cv">
+  <header class="l-header">
+    <div class="l-wrap l-header-inner">
+      <a class="wordmark" href="/">
+        <img src="/public/LogoSubmittBlue.png" alt="Submitt" width="84" height="17" class="brand-logo logo-light" />
+        <img src="/public/LogoSubmittWhite.png" alt="Submitt" width="84" height="17" class="brand-logo logo-dark" />
+      </a>
+
+      <nav id="landingNavLinks" class="l-nav" aria-label="Navegación principal">
+        <a href="/#como-funciona">Cómo funciona</a>
+        <a href="/#precios">Precios</a>
+        <a href="/evaluar-cv">Evaluar CV</a>
+        <a href="/alianzas">Alianzas</a>
+        <a href="/contacto">Contacto</a>
+        <a id="navMobileAuthLink" href="/login" class="l-nav-mobile-only">Entrar</a>
+      </nav>
+
+      <div class="l-header-actions">
+        <button type="button" id="authThemeBtn" class="l-theme-btn" aria-label="Apariencia" title="Apariencia">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+        </button>
+        <div id="authThemePopover" class="popover-floating hidden" data-theme-switcher>
+          <button type="button" class="theme-menu-item" data-theme-val="light"><span
+              class="row gap-sm"><span>Claro</span></span><span class="check-dot"></span></button>
+          <button type="button" class="theme-menu-item" data-theme-val="system"><span
+              class="row gap-sm"><span>Sistema</span></span><span class="check-dot"></span></button>
+          <button type="button" class="theme-menu-item" data-theme-val="dark"><span
+              class="row gap-sm"><span>Oscuro</span></span><span class="check-dot"></span></button>
+        </div>
+        <a id="navAuthLink" href="/login" class="btn btn-ghost btn-sm">Entrar</a>
+        <a href="/login?mode=register" class="btn btn-primary btn-sm">Probar gratis</a>
+        <button type="button" id="mobileNavBtn" class="l-mobile-toggle" aria-label="Menú" aria-expanded="false">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="l-doc-wrap l-subpage-wide">
+    <article class="l-doc-card stack">
+      <div>
+        <h1>Evaluador gratuito de CV para filtros ATS</h1>
+        <p class="l-doc-updated">
+          Sube tu PDF desde el celular o la computadora. Revisamos lectura de texto, estructura, cifras de impacto y palabras clave usadas en Computrabajo y Bumeran. No guardamos tu archivo.
+        </p>
+      </div>
+
+      <form id="evalCvForm" class="panel stack mb-0">
+        <div class="l-subpage-grid">
+          <label class="field">
+            <span>Puesto al que postulas (opcional)</span>
+            <input type="text" id="evalTargetRole" placeholder="Ej. Analista Contable, Supervisor HSE o Asistente" maxlength="100" />
+          </label>
+          <label class="field">
+            <span>Mercado laboral</span>
+            <select id="evalTargetCountry">
+              <option value="PE" selected>Perú</option>
+              <option value="MX">México</option>
+              <option value="CO">Colombia</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="field">
+          <span>Tu CV en PDF (máx. 5 MB)</span>
+          <div class="row wrap gap-sm">
+            <label class="btn btn-secondary btn-sm">
+              <input type="file" id="evalCvFile" accept=".pdf,application/pdf" class="sr-only" />
+              <span>Elegir archivo PDF</span>
+            </label>
+            <span id="evalFileName" class="small muted">Ningún archivo seleccionado</span>
+          </div>
+        </div>
+
+        <button type="submit" id="evalSubmitBtn" class="btn btn-primary">Evaluar mi CV gratis</button>
+        <p id="evalNotice" class="notice hidden m-0"></p>
+      </form>
+
+      <section id="evalResultCard" class="hidden stack">
+        <div class="panel stack mb-0">
+          <div class="row between wrap">
+            <div class="row gap-sm">
+              <span id="evalScoreValue" class="l-eval-score">0/100</span>
+              <span id="evalVerdictPill" class="pill pill-warn">Mejorable</span>
+            </div>
+            <span id="evalWordCount" class="small muted"></span>
+          </div>
+          <p id="evalSummaryText" class="m-0"></p>
+        </div>
+
+        <div class="l-subpage-grid">
+          <section class="l-subcard">
+            <h2>Qué está funcionando bien</h2>
+            <ul id="evalStrengthsList"></ul>
+          </section>
+          <section class="l-subcard">
+            <h2>Puntos que frenan tus llamadas</h2>
+            <ul id="evalIssuesList"></ul>
+          </section>
+        </div>
+
+        <div class="l-subpage-grid">
+          <section class="l-subcard">
+            <h2>Palabras clave sugeridas para este puesto</h2>
+            <div id="evalKeywordsWrap" class="l-eval-pills"></div>
+          </section>
+          <section class="l-subcard">
+            <h2>Cambios rápidos para hoy</h2>
+            <ul id="evalQuickWinsList"></ul>
+          </section>
+        </div>
+
+        <div class="l-subpage-grid">
+          <section class="l-subcard stack">
+            <div>
+              <h2>Pack Acelerador Empleo · S/ 79</h2>
+              <p class="small muted m-0">
+                Descarga tu CV reordenado en PDF formato ATS de una sola columna desde tu cuenta y activa 250 postulaciones válidas por 60 días con Yape o tarjeta.
+              </p>
+            </div>
+            <a id="evalPackCta" href="/login?mode=register&plan=accelerator_250" class="btn btn-primary btn-sm">Activar Pack Acelerador (S/ 79)</a>
+          </section>
+
+          <section class="l-subcard stack">
+            <div>
+              <h2>¿Estás en el celular?</h2>
+              <p class="small muted m-0">
+                Guarda el enlace para instalar la extensión de Submitt en Google Chrome cuando abras tu computadora y usar tus 10 envíos gratis.
+              </p>
+            </div>
+            <div class="row wrap gap-sm">
+              <button type="button" id="evalCopyPcLinkBtn" class="btn btn-secondary btn-sm">Copiar enlace para mi PC</button>
+              <a id="evalEmailReminderLink" href="mailto:" class="btn btn-ghost btn-sm">Enviarme recordatorio</a>
+            </div>
+            <p id="evalPcNotice" class="notice hidden m-0"></p>
+          </section>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer class="l-footer">
+    <div class="l-wrap">
+      <div class="l-footer-top">
+        <a class="wordmark" href="/">
+          <img src="/public/LogoSubmittBlue.png" alt="Submitt" width="84" height="17" class="brand-logo logo-light" />
+          <img src="/public/LogoSubmittWhite.png" alt="Submitt" width="84" height="17" class="brand-logo logo-dark" />
+        </a>
+        <div class="l-footer-links">
+          <a href="/#como-funciona">Cómo funciona</a>
+          <a href="/#precios">Precios</a>
+          <a href="/evaluar-cv">Evaluar CV</a>
+          <a href="/alianzas">Alianzas</a>
+          <a href="/contacto">Contacto</a>
+          <a href="/login">Entrar</a>
+        </div>
+      </div>
+      <div class="l-footer-bottom">
+        <span>Extensión Chrome para Computrabajo y Bumeran</span>
+        <div class="l-footer-legal">
+          <a href="/privacidad">Privacidad</a>
+          <a href="/terminos">Términos</a>
+          <a href="/cookies">Cookies</a>
+          <a href="/contacto">Contacto</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+
+</html>

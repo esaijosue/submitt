@@ -4,6 +4,7 @@ import { AppError, httpError } from '../http/errors.js';
 import { readJsonBody, sendJson } from '../http/response.js';
 import { newId } from '../auth/password.js';
 import { getAuthUser, sanitizeUser, timingSafeEqualHex } from '../auth/jwt.js';
+import { normalizeGrowthCode, resolvePlanDurationDays } from '../db/defaults.js';
 import { sendTransactionalEmail } from '../marketing/engine.js';
 
 export function verifyMercadoPagoSignature(req, paymentId, config) {
@@ -129,6 +130,25 @@ export async function handleBillingRoutes({ req, res, pathname, repo, config, re
       ? (cleanMethodId === 'yape' ? 'yape' : `card:${cleanMethodId}`)
       : String(body.method || 'mercadopago').slice(0, 40);
 
+    const candidateAffCode = normalizeGrowthCode(body.affiliateCode || user.referredBy || '');
+    let appliedPartner = null;
+    if (candidateAffCode) {
+      const foundPartner = await repo.getAffiliatePartnerByCode(candidateAffCode);
+      if (
+        foundPartner &&
+        foundPartner.active &&
+        (!foundPartner.partnerEmail || foundPartner.partnerEmail.toLowerCase() !== user.email.toLowerCase())
+      ) {
+        appliedPartner = foundPartner;
+      }
+    }
+    const bonusCredits = appliedPartner ? Number(appliedPartner.buyerBonusCredits || 0) : 0;
+    const totalCreditsGranted = Number(plan.credits || 0) + bonusCredits;
+    const commissionPen = appliedPartner
+      ? Number(((Number(plan.pricePen || 0) * Number(appliedPartner.commissionPct || 0)) / 100).toFixed(2))
+      : 0;
+    const planDurationDays = resolvePlanDurationDays(plan);
+
     const payment = await repo.createPayment({
       id: paymentId,
       userId: user.id,
@@ -138,8 +158,11 @@ export async function handleBillingRoutes({ req, res, pathname, repo, config, re
       method: storedMethod,
       currency: 'PEN',
       amount: plan.pricePen,
-      creditsGranted: plan.credits,
+      creditsGranted: totalCreditsGranted,
       referenceCode: String(body.referenceCode || '').slice(0, 100),
+      affiliateCode: appliedPartner ? appliedPartner.code : '',
+      commissionPen,
+      durationDays: planDurationDays,
       status: 'pending',
       createdAt: new Date().toISOString()
     });

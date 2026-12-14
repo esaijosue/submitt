@@ -23,7 +23,7 @@ import {
   signOAuthState,
   verifyOAuthState
 } from '../auth/google-oauth.js';
-import { buildDefaultPreferences } from '../db/defaults.js';
+import { buildDefaultPreferences, normalizeGrowthCode } from '../db/defaults.js';
 import { hasUserCvPdf } from '../storage/cv-storage.js';
 import { sendTransactionalEmail } from '../marketing/engine.js';
 
@@ -45,6 +45,7 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
     authLimiter.consume(`auth:google:${getClientIp(req, config)}`);
     const reqUrl = new URL(req.url || '/', 'http://localhost');
     const extAuth = reqUrl.searchParams.get('ext_auth') === '1';
+    const refCode = normalizeGrowthCode(reqUrl.searchParams.get('ref') || '');
 
     if (!config.google?.clientId || !config.google?.clientSecret) {
       redirectLocation(res, `/login?auth_error=google_not_configured${extAuth ? '&ext_auth=1' : ''}`);
@@ -52,7 +53,7 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
     }
 
     const nonce = crypto.randomBytes(16).toString('hex');
-    const state = signOAuthState({ nonce, extAuth }, config.jwtSecret);
+    const state = signOAuthState({ nonce, extAuth, ref: refCode }, config.jwtSecret);
     const redirectUri = `${config.appUrl}/api/auth/google/callback`;
     const isSecure = config.appUrl.startsWith('https://');
     const cookie = `submitt_oauth_nonce=${encodeURIComponent(nonce)}; HttpOnly; SameSite=Lax; Path=/api/auth/google/callback; Max-Age=600${isSecure ? '; Secure' : ''}`;
@@ -123,7 +124,8 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
         fullName: googleUser.fullName || googleUser.email.split('@')[0],
         passwordHash: randomPasswordHash,
         freePlan,
-        googleSub: googleUser.googleSub
+        googleSub: googleUser.googleSub,
+        referredBy: parsedState?.ref || ''
       });
 
       if (user.status !== 'active') {
@@ -186,7 +188,8 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
       canonicalEmail: canonicalizeEmail(email),
       fullName: fullName || email.split('@')[0],
       passwordHash,
-      freePlan
+      freePlan,
+      referredBy: body.referralCode || ''
     });
 
     void sendTransactionalEmail({ repo, config, kind: 'welcome', user });

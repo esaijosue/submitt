@@ -1,7 +1,7 @@
 import { ENDPOINTS, MSG_TYPES } from './config.js';
 import { WEB_COPY } from './copy.es.js';
 import { apiFetch } from './api.js';
-import { trackEvent } from './analytics.js';
+import { getStoredRefCode, trackEvent } from './analytics.js';
 import { setNotice, withButtonBusy } from './dom.js';
 
 const MP_SDK_URL = 'https://sdk.mercadopago.com/js/v2';
@@ -54,6 +54,9 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
   const yapeSubmitBtn = document.getElementById('yapePaySubmitBtn');
   const cardSubmitBtn = document.getElementById('cardPaySubmitBtn');
   const msgEl = document.getElementById('billingMsg');
+  const affiliateInput = document.getElementById('checkoutAffiliateInput');
+  const affiliateApplyBtn = document.getElementById('checkoutAffiliateApplyBtn');
+  const affiliateMsg = document.getElementById('checkoutAffiliateMsg');
 
   let publicKey = '';
   let directEnabled = false;
@@ -61,6 +64,47 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
   let activeCardForm = null;
   let selectedPlan = null;
   let activeMethod = 'yape';
+  let activeAffiliateCode = '';
+  let affiliateManuallyEdited = false;
+
+  async function validateAffiliateCode(rawCode, { silent = false } = {}) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) {
+      activeAffiliateCode = '';
+      if (affiliateMsg) setNotice(affiliateMsg, '');
+      return;
+    }
+    if (!silent && affiliateMsg) {
+      setNotice(affiliateMsg, WEB_COPY.landing.growth.affiliateChecking, 'ok');
+    }
+    try {
+      const res = await apiFetch(`${ENDPOINTS.growthCode}?code=${encodeURIComponent(code)}`);
+      if (res?.valid && res.code) {
+        activeAffiliateCode = res.code;
+        if (affiliateInput) affiliateInput.value = res.code;
+        if (affiliateMsg) {
+          setNotice(
+            affiliateMsg,
+            WEB_COPY.landing.growth.affiliateBonusHint(res.code, res.partnerName || res.code, res.buyerBonusCredits || 10),
+            'ok'
+          );
+        }
+        return;
+      }
+      activeAffiliateCode = '';
+      if (silent) {
+        if (affiliateInput && !affiliateManuallyEdited) affiliateInput.value = '';
+        if (affiliateMsg) setNotice(affiliateMsg, '');
+      } else if (affiliateMsg) {
+        setNotice(affiliateMsg, WEB_COPY.landing.growth.affiliateInvalid, 'err');
+      }
+    } catch {
+      activeAffiliateCode = '';
+      if (!silent && affiliateMsg) {
+        setNotice(affiliateMsg, WEB_COPY.landing.growth.affiliateInvalid, 'err');
+      }
+    }
+  }
 
   function unmountCardForm() {
     if (activeCardForm && typeof activeCardForm.unmount === 'function') {
@@ -178,7 +222,8 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
                 installments: Number(data.installments || 1),
                 payerEmail: data.cardholderEmail,
                 identificationType: data.identificationType,
-                identificationNumber: data.identificationNumber
+                identificationNumber: data.identificationNumber,
+                ...(activeAffiliateCode ? { affiliateCode: activeAffiliateCode } : {})
               });
             });
           }
@@ -226,13 +271,22 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
   async function openForPlan(plan, triggerBtn = null) {
     if (!plan) return;
     setNotice(msgEl, '');
+    trackEvent('checkout_opened', {
+      plan_id: plan.id,
+      price_pen: Number(plan.pricePen || 0),
+      mode: directEnabled ? 'direct' : 'redirect'
+    });
 
     if (!directEnabled) {
       await withButtonBusy(triggerBtn, async () => {
         try {
           const out = await apiFetch(ENDPOINTS.billingCheckout, {
             method: 'POST',
-            body: JSON.stringify({ planId: plan.id, method: 'mercadopago' })
+            body: JSON.stringify({
+              planId: plan.id,
+              method: 'mercadopago',
+              ...(activeAffiliateCode ? { affiliateCode: activeAffiliateCode } : {})
+            })
           });
           trackEvent('checkout_clicked', { plan_id: plan.id });
           setNotice(msgEl, out.message || WEB_COPY.billing.paymentPending, 'ok');
@@ -254,6 +308,12 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
 
     panelEl?.classList.remove('hidden');
     updateMethodTabs();
+    if (!affiliateManuallyEdited && !activeAffiliateCode) {
+      const storedRef = getStoredRefCode();
+      if (storedRef) {
+        validateAffiliateCode(storedRef, { silent: true });
+      }
+    }
     panelEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
     if (activeMethod === 'card') {
@@ -262,6 +322,20 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
   }
 
   closeBtn?.addEventListener('click', closePanel);
+
+  affiliateInput?.addEventListener('input', () => {
+    affiliateManuallyEdited = true;
+    const val = affiliateInput.value.trim().toUpperCase();
+    if (!val) {
+      activeAffiliateCode = '';
+      if (affiliateMsg) setNotice(affiliateMsg, '');
+    }
+  });
+
+  affiliateApplyBtn?.addEventListener('click', () => {
+    affiliateManuallyEdited = true;
+    validateAffiliateCode(affiliateInput?.value || '', { silent: false });
+  });
 
   payTabYape?.addEventListener('click', () => {
     activeMethod = 'yape';
@@ -321,7 +395,8 @@ export function createDirectCheckoutController({ getAccountData, onPaymentSucces
         paymentMethodId: 'yape',
         installments: 1,
         payerEmail: getAccountData()?.user?.email || '',
-        ...(dni ? { identificationType: 'DNI', identificationNumber: dni } : {})
+        ...(dni ? { identificationType: 'DNI', identificationNumber: dni } : {}),
+        ...(activeAffiliateCode ? { affiliateCode: activeAffiliateCode } : {})
       });
     });
   });

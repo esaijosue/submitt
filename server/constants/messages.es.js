@@ -39,7 +39,9 @@ export const MESSAGES = {
     keptSalaryNote: (kept, portal) => `salario S/ ${kept} (en portal: S/ ${portal})`,
     keptCityNote: (kept, portal) => `ciudad ${kept} (en portal: ${portal})`,
     syncNoteKept: (notes) => `Se mantiene tu ${notes.join(' y ')} de Submitt.`,
-    defaultAvailability: 'Inmediata'
+    defaultAvailability: 'Inmediata',
+    atsRequiresAccelerator: 'La descarga de CV formato ATS en PDF se incluye en el Pack Acelerador (S/ 79 · 60 días).',
+    atsEmptyProfileFallback: 'Completa tus datos en Mi cuenta para generar el CV en formato ATS.'
   },
   apply: {
     uploadCvFirst: 'Primero sube tu CV en PDF.',
@@ -88,6 +90,15 @@ export const MESSAGES = {
     paymentAlreadyRefunded: 'Ese pago ya fue reembolsado.',
     invalidReviewAction: 'Acción de revisión inválida (usa approve o reject).',
     checkoutTitlePrefix: 'Submitt - '
+  },
+  growth: {
+    invalidAffiliatePayload: 'Ingresa un código (3-24 letras/números) y nombre válido.',
+    affiliateNotFound: 'Código de creador no encontrado.',
+    invalidVoucherPayload: 'Ingresa nombre de lote, plan y cantidad entre 1 y 200.',
+    voucherNotFound: 'Código no válido. Verifica si está bien escrito.',
+    voucherAlreadyRedeemed: 'Este código ya fue canjeado anteriormente.',
+    voucherBatchDuplicate: 'Ya canjeaste un código de este mismo lote en tu cuenta.',
+    invalidInquiryPayload: 'Completa tu nombre y correo electrónico válido.'
   },
   admin: {
     defaultAdminName: 'Administrador',

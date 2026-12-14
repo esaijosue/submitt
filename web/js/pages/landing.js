@@ -3,34 +3,70 @@ import { WEB_COPY } from '../copy.es.js';
 import { apiFetch, getToken } from '../api.js';
 import { escapeHtml } from '../dom.js';
 
-function renderPreviewStage(modeKey) {
-  const data = WEB_COPY.landing.previewModes[modeKey] || WEB_COPY.landing.previewModes.single;
+const CORE_LANDING_PLAN_IDS = new Set(['free', 'pack_30', 'plus_90', 'pro_150']);
+
+function renderHeroBench(modeKey, resolvedMissing = false) {
+  const scenarios = WEB_COPY.landing.benchScenarios || {};
+  const data = scenarios[modeKey] || scenarios.cv_fill;
+  if (!data) return;
+
+  const isResolved = modeKey === 'missing_pause' && resolvedMissing;
   const setText = (id, value) => {
     const el = document.getElementById(id);
     if (el && typeof value === 'string') el.textContent = value;
   };
-  setText('showcaseHeading', data.heading);
-  setText('showcaseSummary', data.summary);
-  setText('mockBrowserUrl', data.browserUrl);
-  setText('mockPortalTag', data.portalTag);
-  setText('mockPortalTitle', data.portalTitle);
-  setText('mockPortalMeta', data.portalMeta);
-  setText('mockMatchBadge', data.matchBadge);
-  setText('mockStepState', data.stepState);
-  setText('mockQ1Label', data.row1Label);
-  setText('mockQ1Value', data.row1Value);
-  setText('mockQ2Label', data.row2Label);
-  setText('mockQ2Value', data.row2Value);
-  setText('mockFooterNote', data.footerNote);
-  setText('mockCtaLabel', data.ctaLabel);
+
+  setText('benchPortalLabel', data.portalLabel);
+  setText('benchJobTitle', data.jobTitle);
+  setText('benchJobMeta', data.jobMeta);
+  setText('benchPanelBadge', data.panelBadge);
+  setText('benchMatchBadge', isResolved ? data.resolvedMatchText : data.matchText);
+  setText('benchPanelState', isResolved ? data.resolvedPanelState : data.panelState);
+  setText('benchPanelNote', isResolved ? data.resolvedPanelNote : data.panelNote);
+  setText('benchActionBtn', isResolved ? data.resolvedActionLabel : data.actionLabel);
+
+  const matchEl = document.getElementById('benchMatchBadge');
+  if (matchEl) {
+    const tone = isResolved ? 'ok' : (data.matchTone || 'ok');
+    matchEl.className = `l-bench-pill tone-${tone}`;
+  }
+
+  const fieldsEl = document.getElementById('benchFieldsList');
+  if (fieldsEl && Array.isArray(data.fields)) {
+    fieldsEl.innerHTML = data.fields
+      .map((field, idx) => {
+        const useResolved = isResolved && idx === data.fields.length - 1;
+        const val = useResolved ? data.resolvedValue : field.value;
+        const tag = useResolved ? data.resolvedTag : field.tag;
+        const st = useResolved ? 'ok' : field.state;
+        return `
+          <div class="l-bench-field tone-${escapeHtml(st)}">
+            <div class="l-bench-field-top">
+              <span class="l-bench-field-q">${escapeHtml(field.label)}</span>
+              <span class="l-bench-field-tag">${escapeHtml(tag)}</span>
+            </div>
+            <div class="l-bench-field-val">${escapeHtml(val)}</div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  const actionBtn = document.getElementById('benchActionBtn');
+  if (actionBtn) {
+    actionBtn.className = `btn btn-full btn-sm ${data.actionTone === 'secondary' && !isResolved ? 'btn-secondary' : 'btn-primary'}`;
+    actionBtn.dataset.interactiveResolve = modeKey === 'missing_pause' && !isResolved ? '1' : '0';
+  }
 }
 
 function renderPricingCards(plans, isLoggedIn) {
   const container = document.getElementById('landingPlansGrid');
   if (!container || !Array.isArray(plans) || !plans.length) return;
+  const corePlans = plans.filter((p) => CORE_LANDING_PLAN_IDS.has(p.id));
+  const listToRender = corePlans.length ? corePlans : plans.slice(0, 4);
   const copy = WEB_COPY.landing.pricing;
 
-  container.innerHTML = plans
+  container.innerHTML = listToRender
     .map((plan) => {
       const isFree = Number(plan.pricePen || 0) <= 0;
       const isOnce = plan.billingType === 'once';
@@ -83,6 +119,9 @@ function syncNavAuthLinks(isLoggedIn) {
 
 export function initLandingPage() {
   let cachedPlans = null;
+  let currentBenchMode = 'cv_fill';
+  let resolvedMissingDemo = false;
+
   const syncAuthUi = () => {
     const isLoggedIn = Boolean(getToken());
     syncNavAuthLinks(isLoggedIn);
@@ -97,18 +136,33 @@ export function initLandingPage() {
     }
   });
 
-  const tabsWrap = document.getElementById('heroModeTabs');
+  const tabsWrap = document.getElementById('heroBenchTabs');
   if (tabsWrap) {
-    renderPreviewStage('single');
+    renderHeroBench(currentBenchMode, resolvedMissingDemo);
     tabsWrap.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-preview-mode]');
+      const btn = e.target.closest('[data-bench-mode]');
       if (!btn) return;
-      tabsWrap.querySelectorAll('[data-preview-mode]').forEach((item) => {
+      currentBenchMode = btn.dataset.benchMode || 'cv_fill';
+      resolvedMissingDemo = false;
+      tabsWrap.querySelectorAll('[data-bench-mode]').forEach((item) => {
         const isCurrent = item === btn;
         item.classList.toggle('active', isCurrent);
         item.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
       });
-      renderPreviewStage(btn.dataset.previewMode);
+      renderHeroBench(currentBenchMode, resolvedMissingDemo);
+    });
+  }
+
+  const benchActionBtn = document.getElementById('benchActionBtn');
+  if (benchActionBtn) {
+    benchActionBtn.addEventListener('click', () => {
+      if (benchActionBtn.dataset.interactiveResolve === '1') {
+        resolvedMissingDemo = true;
+        renderHeroBench('missing_pause', true);
+      } else {
+        const targetHref = getToken() ? ROUTES.account : `${ROUTES.login}?mode=register`;
+        window.location.href = targetHref;
+      }
     });
   }
 

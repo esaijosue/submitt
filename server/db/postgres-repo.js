@@ -9,9 +9,12 @@ import { newId, makePasswordHash } from '../auth/password.js';
 import { canonicalizeEmail } from '../auth/email-guard.js';
 import {
   BOOTSTRAP_ADMIN_LIMITS,
+  CREDIT_CYCLE_DAYS,
   FIRST_USER_BOOTSTRAP_LIMITS,
   MAX_PREPARE_CACHE_ENTRIES,
   MAX_TELEMETRY_ALERTS,
+  USER_REFERRAL_BONUS_CREDITS,
+  USER_REFERRAL_MAX_PER_MONTH,
   buildCvFingerprint,
   computeCycleExpiryIso,
   computeMetricsSummary,
@@ -19,9 +22,12 @@ import {
   defaultPlans,
   defaultPortalConfigs,
   defaultSettings,
+  generateShortCode,
   mergePortalConfigDefaults,
+  normalizeGrowthCode,
   normalizePhoneTail,
-  resolveExpiredCycle
+  resolveExpiredCycle,
+  resolvePlanDurationDays
 } from './defaults.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -44,6 +50,9 @@ const mapUser = (r) => r && ({
   marketingUnsubscribedAt: r.marketing_unsubscribed_at instanceof Date ? r.marketing_unsubscribed_at.toISOString() : (r.marketing_unsubscribed_at || null),
   marketingBounced: Boolean(r.marketing_bounced),
   unsubscribeToken: r.unsubscribe_token || '',
+  referralCode: r.referral_code || '',
+  referredBy: r.referred_by || '',
+  userReferralRewarded: Boolean(r.user_referral_rewarded),
   createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
 });
 
@@ -128,6 +137,10 @@ const mapPayment = (r) => ({
   amount: Number(r.amount),
   creditsGranted: r.credits_granted,
   referenceCode: r.reference_code,
+  affiliateCode: r.affiliate_code || '',
+  commissionPen: Number(r.commission_pen || 0),
+  commissionPaid: Boolean(r.commission_paid),
+  durationDays: Number(r.duration_days || 30),
   status: r.status,
   creditsExpiresAt: r.credits_expires_at instanceof Date ? r.credits_expires_at.toISOString() : (r.credits_expires_at || null),
   createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
@@ -272,6 +285,7 @@ export async function createPostgresRepo(config) {
         priceUsd: Number(r.price_usd),
         credits: r.credits,
         dailyLimit: r.daily_limit,
+        durationDays: resolvePlanDurationDays({ id: r.id, durationDays: r.duration_days }),
         billingType: r.billing_type,
         description: r.description
       }));
@@ -354,7 +368,7 @@ export async function createPostgresRepo(config) {
       const { rows } = await pool.query(`SELECT COUNT(*)::int AS c FROM users`);
       return rows[0].c;
     },
-    async createUserWithBootstrap({ id, email, fullName, passwordHash, freePlan }) {
+    async createUserWithBootstrap({ id, email, fullName, passwordHash, freePlan, referredBy = '' }) {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
@@ -371,9 +385,11 @@ export async function createPostgresRepo(config) {
         const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS c FROM users`);
         const isFirstUser = countRows[0].c === 0;
         const unsubToken = crypto.randomBytes(20).toString('hex');
+        const referralCode = generateShortCode('SUB', 6);
+        const cleanRefBy = normalizeGrowthCode(referredBy);
         const { rows } = await client.query(
-          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, marketing_opt_in, unsubscribe_token, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE, $12, 'active') RETURNING *`,
+          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, marketing_opt_in, unsubscribe_token, referral_code, referred_by, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE, $12, $13, $14, 'active') RETURNING *`,
           [
             id,
             email,
@@ -386,7 +402,9 @@ export async function createPostgresRepo(config) {
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
             isFirstUser ? null : computeCycleExpiryIso(),
-            unsubToken
+            unsubToken,
+            referralCode,
+            cleanRefBy
           ]
         );
         await client.query('COMMIT');
@@ -401,7 +419,7 @@ export async function createPostgresRepo(config) {
         client.release();
       }
     },
-    async findOrCreateGoogleUser({ id, email, fullName, passwordHash, freePlan, googleSub }) {
+    async findOrCreateGoogleUser({ id, email, fullName, passwordHash, freePlan, googleSub, referredBy = '' }) {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
@@ -419,9 +437,10 @@ export async function createPostgresRepo(config) {
           const nextName = u.full_name || fullName || '';
           const nextSub = u.google_sub || googleSub || '';
           const nextCanon = u.canonical_email || canonicalEmail || '';
+          const nextRefCode = u.referral_code || generateShortCode('SUB', 6);
           const { rows: updated } = await client.query(
-            `UPDATE users SET google_sub = $1, full_name = $2, canonical_email = $3 WHERE id = $4 RETURNING *`,
-            [nextSub, nextName, nextCanon, u.id]
+            `UPDATE users SET google_sub = $1, full_name = $2, canonical_email = $3, referral_code = $4 WHERE id = $5 RETURNING *`,
+            [nextSub, nextName, nextCanon, nextRefCode, u.id]
           );
           await client.query('COMMIT');
           return mapUser(updated[0]);
@@ -429,9 +448,11 @@ export async function createPostgresRepo(config) {
         const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS c FROM users`);
         const isFirstUser = countRows[0].c === 0;
         const unsubToken = crypto.randomBytes(20).toString('hex');
+        const referralCode = generateShortCode('SUB', 6);
+        const cleanRefBy = normalizeGrowthCode(referredBy);
         const { rows } = await client.query(
-          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, marketing_opt_in, unsubscribe_token, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE, $12, 'active') RETURNING *`,
+          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, marketing_opt_in, unsubscribe_token, referral_code, referred_by, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE, $12, $13, $14, 'active') RETURNING *`,
           [
             id,
             email,
@@ -444,7 +465,9 @@ export async function createPostgresRepo(config) {
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
             isFirstUser ? null : computeCycleExpiryIso(),
-            unsubToken
+            unsubToken,
+            referralCode,
+            cleanRefBy
           ]
         );
         await client.query('COMMIT');
@@ -743,9 +766,24 @@ export async function createPostgresRepo(config) {
     },
     async createPayment(p) {
       const { rows } = await pool.query(
-        `INSERT INTO payments (id, user_id, user_email, plan_id, plan_name, method, currency, amount, credits_granted, reference_code, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
-        [p.id, p.userId, p.userEmail, p.planId, p.planName, p.method, p.currency, p.amount, p.creditsGranted, p.referenceCode, p.status]
+        `INSERT INTO payments (id, user_id, user_email, plan_id, plan_name, method, currency, amount, credits_granted, reference_code, affiliate_code, commission_pen, commission_paid, duration_days, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, FALSE, $13, $14) RETURNING *`,
+        [
+          p.id,
+          p.userId,
+          p.userEmail,
+          p.planId,
+          p.planName,
+          p.method,
+          p.currency,
+          p.amount,
+          p.creditsGranted,
+          p.referenceCode,
+          p.affiliateCode || '',
+          Number(p.commissionPen || 0),
+          Number(p.durationDays || CREDIT_CYCLE_DAYS),
+          p.status
+        ]
       );
       return mapPayment(rows[0]);
     },
@@ -803,7 +841,10 @@ export async function createPostgresRepo(config) {
         if (action === 'approve') {
           const { rows: planRows } = await client.query(`SELECT daily_limit FROM plans WHERE id = $1`, [pay.plan_id]);
           const planDailyLimit = planRows[0]?.daily_limit ?? null;
-          const nextExpiresAt = computeCycleExpiryIso();
+          const nextExpiresAt = computeCycleExpiryIso(
+            Date.now(),
+            resolvePlanDurationDays({ id: pay.plan_id, durationDays: pay.duration_days })
+          );
           const { rows: userRows } = await client.query(
             `UPDATE users
              SET credits_balance = $1,
@@ -1189,6 +1230,359 @@ export async function createPostgresRepo(config) {
         return rows[0] || null;
       }
       return null;
+    },
+    async ensureUserReferralCode(userId) {
+      const { rows } = await pool.query(`SELECT referral_code FROM users WHERE id = $1`, [userId]);
+      if (!rows[0]) return '';
+      if (rows[0].referral_code) return rows[0].referral_code;
+      const code = generateShortCode('SUB', 6);
+      const { rows: upd } = await pool.query(
+        `UPDATE users SET referral_code = $1 WHERE id = $2 AND referral_code = '' RETURNING referral_code`,
+        [code, userId]
+      );
+      return upd[0]?.referral_code || code;
+    },
+    async getUserReferralSummary(userId) {
+      const code = await this.ensureUserReferralCode(userId);
+      if (!code) return null;
+      const [{ rows: invRows }, { rows: rewRows }] = await Promise.all([
+        pool.query(`SELECT COUNT(*)::int AS c FROM users WHERE referred_by = $1 AND id <> $2`, [code, userId]),
+        pool.query(
+          `SELECT COUNT(*)::int AS cnt, COALESCE(SUM(credits_awarded), 0)::int AS total FROM referral_rewards WHERE inviter_user_id = $1`,
+          [userId]
+        )
+      ]);
+      return {
+        referralCode: code,
+        invitedCount: Number(invRows[0]?.c || 0),
+        rewardedCount: Number(rewRows[0]?.cnt || 0),
+        creditsEarnedTotal: Number(rewRows[0]?.total || 0)
+      };
+    },
+    async grantReferralRewardIfEligible({ inviteeUserId }) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rows: invRes } = await client.query(`SELECT * FROM users WHERE id = $1 FOR UPDATE`, [inviteeUserId]);
+        const invitee = invRes[0];
+        if (!invitee || !invitee.referred_by || invitee.user_referral_rewarded) {
+          await client.query('ROLLBACK');
+          return { rewarded: false };
+        }
+        const { rows: inviterRows } = await client.query(
+          `SELECT * FROM users WHERE referral_code = $1 AND id <> $2 AND status = 'active' LIMIT 1 FOR UPDATE`,
+          [invitee.referred_by, invitee.id]
+        );
+        const inviter = inviterRows[0];
+        if (!inviter || (inviter.canonical_email && invitee.canonical_email && inviter.canonical_email === invitee.canonical_email)) {
+          await client.query('ROLLBACK');
+          return { rewarded: false };
+        }
+        const { rows: fpRows } = await client.query(
+          `SELECT user_id, cv_fingerprint FROM candidate_profiles WHERE user_id = ANY($1::text[])`,
+          [[inviter.id, invitee.id]]
+        );
+        const fpByUser = Object.fromEntries(fpRows.map((r) => [r.user_id, r.cv_fingerprint]));
+        if (fpByUser[inviter.id] && fpByUser[invitee.id] && fpByUser[inviter.id] === fpByUser[invitee.id]) {
+          await client.query('ROLLBACK');
+          return { rewarded: false };
+        }
+        const { rows: dupRew } = await client.query(`SELECT 1 FROM referral_rewards WHERE invitee_user_id = $1`, [invitee.id]);
+        if (dupRew.length) {
+          await client.query('ROLLBACK');
+          return { rewarded: false };
+        }
+        const { rows: recentRows } = await client.query(
+          `SELECT COUNT(*)::int AS cnt FROM referral_rewards WHERE inviter_user_id = $1 AND created_at >= NOW() - INTERVAL '30 days'`,
+          [inviter.id]
+        );
+        if (Number(recentRows[0]?.cnt || 0) >= USER_REFERRAL_MAX_PER_MONTH) {
+          await client.query('ROLLBACK');
+          return { rewarded: false };
+        }
+        await client.query(`UPDATE users SET user_referral_rewarded = TRUE WHERE id = $1`, [invitee.id]);
+        await client.query(`UPDATE users SET credits_balance = credits_balance + $1 WHERE id = $2`, [USER_REFERRAL_BONUS_CREDITS, inviter.id]);
+        await client.query(
+          `INSERT INTO referral_rewards (id, inviter_user_id, invitee_user_id, credits_awarded) VALUES ($1, $2, $3, $4)`,
+          [newId('ref'), inviter.id, invitee.id, USER_REFERRAL_BONUS_CREDITS]
+        );
+        await client.query('COMMIT');
+        return { rewarded: true, inviterId: inviter.id, creditsAwarded: USER_REFERRAL_BONUS_CREDITS };
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+    async getAffiliatePartnerByCode(rawCode) {
+      const code = normalizeGrowthCode(rawCode);
+      if (!code) return null;
+      const { rows } = await pool.query(`SELECT * FROM affiliate_partners WHERE code = $1 LIMIT 1`, [code]);
+      const r = rows[0];
+      return r ? {
+        id: r.id,
+        code: r.code,
+        partnerName: r.partner_name,
+        partnerEmail: r.partner_email,
+        partnerPhone: r.partner_phone,
+        commissionPct: Number(r.commission_pct),
+        buyerBonusCredits: Number(r.buyer_bonus_credits),
+        active: Boolean(r.active),
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+      } : null;
+    },
+    async upsertAffiliatePartner({ code, partnerName, partnerEmail = '', partnerPhone = '', commissionPct = 30, buyerBonusCredits = 10, active = true }) {
+      const cleanCode = normalizeGrowthCode(code);
+      const safePct = Number(commissionPct);
+      const safeBonus = Math.max(0, Math.min(50, Math.trunc(Number(buyerBonusCredits ?? 10))));
+      const { rows } = await pool.query(
+        `INSERT INTO affiliate_partners (id, code, partner_name, partner_email, partner_phone, commission_pct, buyer_bonus_credits, active)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (code) DO UPDATE SET
+           partner_name = EXCLUDED.partner_name,
+           partner_email = EXCLUDED.partner_email,
+           partner_phone = EXCLUDED.partner_phone,
+           commission_pct = EXCLUDED.commission_pct,
+           buyer_bonus_credits = EXCLUDED.buyer_bonus_credits,
+           active = EXCLUDED.active
+         RETURNING *`,
+        [
+          newId('aff'),
+          cleanCode,
+          String(partnerName || cleanCode).slice(0, 120),
+          String(partnerEmail || '').trim().toLowerCase().slice(0, 200),
+          String(partnerPhone || '').trim().slice(0, 40),
+          safePct,
+          safeBonus,
+          Boolean(active)
+        ]
+      );
+      const r = rows[0];
+      return {
+        id: r.id,
+        code: r.code,
+        partnerName: r.partner_name,
+        partnerEmail: r.partner_email,
+        partnerPhone: r.partner_phone,
+        commissionPct: Number(r.commission_pct),
+        buyerBonusCredits: Number(r.buyer_bonus_credits),
+        active: Boolean(r.active),
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+      };
+    },
+    async listAffiliatePartnersWithStats() {
+      const { rows } = await pool.query(`
+        SELECT a.*,
+          COUNT(p.id) FILTER (WHERE p.status = 'approved')::int AS sales_count,
+          COALESCE(SUM(p.amount) FILTER (WHERE p.status = 'approved'), 0)::double precision AS gross_pen,
+          COALESCE(SUM(p.commission_pen) FILTER (WHERE p.status = 'approved'), 0)::double precision AS commission_pen,
+          COUNT(p.id) FILTER (WHERE p.status = 'approved' AND p.commission_paid = FALSE)::int AS unpaid_sales_count,
+          COALESCE(SUM(p.commission_pen) FILTER (WHERE p.status = 'approved' AND p.commission_paid = FALSE), 0)::double precision AS unpaid_commission_pen
+        FROM affiliate_partners a
+        LEFT JOIN payments p ON p.affiliate_code = a.code
+        GROUP BY a.id
+        ORDER BY a.created_at DESC
+      `);
+      return rows.map((r) => ({
+        id: r.id,
+        code: r.code,
+        partnerName: r.partner_name,
+        partnerEmail: r.partner_email,
+        partnerPhone: r.partner_phone,
+        commissionPct: Number(r.commission_pct),
+        buyerBonusCredits: Number(r.buyer_bonus_credits),
+        active: Boolean(r.active),
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at,
+        salesCount: Number(r.sales_count || 0),
+        grossPen: Number(Number(r.gross_pen || 0).toFixed(2)),
+        commissionPen: Number(Number(r.commission_pen || 0).toFixed(2)),
+        unpaidSalesCount: Number(r.unpaid_sales_count || 0),
+        unpaidCommissionPen: Number(Number(r.unpaid_commission_pen || 0).toFixed(2))
+      }));
+    },
+    async markAffiliateCommissionsPaid(rawCode) {
+      const code = normalizeGrowthCode(rawCode);
+      const res = await pool.query(
+        `UPDATE payments SET commission_paid = TRUE WHERE affiliate_code = $1 AND status = 'approved' AND commission_paid = FALSE`,
+        [code]
+      );
+      return { ok: true, updatedCount: Number(res.rowCount || 0) };
+    },
+    async createVoucherBatch({ batchName, partnerOrg = '', planId = 'plus_90', creditsAmount = 120, dailyLimit = 20, durationDays = 30, count = 1, codePrefix = 'B2B' }) {
+      const cleanBatch = String(batchName).trim().slice(0, 120);
+      const cleanOrg = String(partnerOrg || '').trim().slice(0, 120);
+      const created = [];
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        for (let i = 0; i < count; i++) {
+          let inserted = null;
+          for (let attempt = 0; attempt < 5 && !inserted; attempt++) {
+            const code = generateShortCode(codePrefix, 6);
+            const { rows } = await client.query(
+              `INSERT INTO vouchers (code, batch_name, partner_org, plan_id, credits_amount, daily_limit, duration_days)
+               VALUES ($1, $2, $3, $4, $5, $6, $7)
+               ON CONFLICT (code) DO NOTHING RETURNING *`,
+              [code, cleanBatch, cleanOrg, planId, creditsAmount, dailyLimit, durationDays]
+            );
+            inserted = rows[0] || null;
+          }
+          if (inserted) {
+            created.push({
+              code: inserted.code,
+              batchName: inserted.batch_name,
+              partnerOrg: inserted.partner_org,
+              planId: inserted.plan_id,
+              creditsAmount: inserted.credits_amount,
+              dailyLimit: inserted.daily_limit,
+              durationDays: inserted.duration_days,
+              redeemedAt: null,
+              createdAt: inserted.created_at instanceof Date ? inserted.created_at.toISOString() : inserted.created_at
+            });
+          }
+        }
+        await client.query('COMMIT');
+        return created;
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+    async listVoucherBatches() {
+      const { rows } = await pool.query(`
+        SELECT batch_name,
+               MAX(partner_org) AS partner_org,
+               MAX(plan_id) AS plan_id,
+               MAX(credits_amount)::int AS credits_amount,
+               MAX(duration_days)::int AS duration_days,
+               COUNT(*)::int AS total_count,
+               COUNT(*) FILTER (WHERE redeemed_at IS NOT NULL)::int AS redeemed_count,
+               MAX(created_at) AS created_at
+        FROM vouchers
+        GROUP BY batch_name
+        ORDER BY MAX(created_at) DESC
+      `);
+      return rows.map((r) => ({
+        batchName: r.batch_name,
+        partnerOrg: r.partner_org || '',
+        planId: r.plan_id,
+        creditsAmount: Number(r.credits_amount || 0),
+        durationDays: Number(r.duration_days || 30),
+        totalCount: Number(r.total_count || 0),
+        redeemedCount: Number(r.redeemed_count || 0),
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+      }));
+    },
+    async listVouchersByBatch(batchName) {
+      const { rows } = await pool.query(`SELECT * FROM vouchers WHERE batch_name = $1 ORDER BY redeemed_at IS NULL DESC, code ASC`, [batchName]);
+      return rows.map((r) => ({
+        code: r.code,
+        batchName: r.batch_name,
+        partnerOrg: r.partner_org || '',
+        planId: r.plan_id,
+        creditsAmount: r.credits_amount,
+        dailyLimit: r.daily_limit,
+        durationDays: r.duration_days,
+        redeemedByUserId: r.redeemed_by_user_id || null,
+        redeemedByEmail: r.redeemed_by_email || '',
+        redeemedAt: r.redeemed_at instanceof Date ? r.redeemed_at.toISOString() : (r.redeemed_at || null),
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+      }));
+    },
+    async redeemVoucher({ code, userId }) {
+      const cleanCode = normalizeGrowthCode(code);
+      if (!cleanCode) return { error: 'not_found' };
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rows: vRows } = await client.query(`SELECT * FROM vouchers WHERE code = $1 FOR UPDATE`, [cleanCode]);
+        const v = vRows[0];
+        if (!v) { await client.query('ROLLBACK'); return { error: 'not_found' }; }
+        if (v.redeemed_at) { await client.query('ROLLBACK'); return { error: 'already_redeemed' }; }
+        const { rows: dupBatch } = await client.query(
+          `SELECT 1 FROM vouchers WHERE batch_name = $1 AND redeemed_by_user_id = $2 LIMIT 1`,
+          [v.batch_name, userId]
+        );
+        if (dupBatch.length) { await client.query('ROLLBACK'); return { error: 'batch_duplicate' }; }
+        const { rows: uRows } = await client.query(`SELECT * FROM users WHERE id = $1 FOR UPDATE`, [userId]);
+        const u = uRows[0];
+        if (!u) { await client.query('ROLLBACK'); return { error: 'not_found' }; }
+        const nextCredits = Math.max(0, Number(u.credits_balance || 0)) + Number(v.credits_amount || 0);
+        const nextDaily = Math.max(Number(u.daily_limit || 10), Number(v.daily_limit || 20));
+        const baseMs = Math.max(Date.now(), u.credits_expires_at ? Date.parse(u.credits_expires_at) || Date.now() : Date.now());
+        const nextExp = u.role === 'admin' ? null : computeCycleExpiryIso(baseMs, v.duration_days || 30);
+        const { rows: updV } = await client.query(
+          `UPDATE vouchers SET redeemed_by_user_id = $1, redeemed_by_email = $2, redeemed_at = NOW() WHERE code = $3 RETURNING *`,
+          [userId, u.email, cleanCode]
+        );
+        const { rows: updU } = await client.query(
+          `UPDATE users SET plan_id = $1, credits_balance = $2, daily_limit = $3, credits_expires_at = $4 WHERE id = $5 RETURNING *`,
+          [v.plan_id, nextCredits, nextDaily, nextExp, userId]
+        );
+        await client.query('COMMIT');
+        return {
+          ok: true,
+          voucher: {
+            code: updV[0].code,
+            batchName: updV[0].batch_name,
+            creditsAmount: updV[0].credits_amount,
+            durationDays: updV[0].duration_days
+          },
+          user: mapUser(updU[0])
+        };
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+    async createPartnerInquiry({ type = 'b2b', name, email, phone = '', orgName = '', volume = '', message = '' }) {
+      const id = newId('inq');
+      const { rows } = await pool.query(
+        `INSERT INTO partner_inquiries (id, inquiry_type, name, email, phone, org_name, volume, message)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+        [
+          id,
+          String(type || 'b2b').slice(0, 30),
+          String(name || '').trim().slice(0, 120),
+          String(email || '').trim().toLowerCase().slice(0, 200),
+          String(phone || '').trim().slice(0, 40),
+          String(orgName || '').trim().slice(0, 120),
+          String(volume || '').trim().slice(0, 60),
+          String(message || '').trim().slice(0, 1000)
+        ]
+      );
+      const r = rows[0];
+      return {
+        id: r.id,
+        type: r.inquiry_type,
+        name: r.name,
+        email: r.email,
+        phone: r.phone,
+        orgName: r.org_name,
+        volume: r.volume,
+        message: r.message,
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+      };
+    },
+    async listPartnerInquiries(limit = 60) {
+      const safeLimit = Math.max(1, Math.min(200, Number(limit) || 60));
+      const { rows } = await pool.query(`SELECT * FROM partner_inquiries ORDER BY created_at DESC LIMIT $1`, [safeLimit]);
+      return rows.map((r) => ({
+        id: r.id,
+        type: r.inquiry_type,
+        name: r.name,
+        email: r.email,
+        phone: r.phone,
+        orgName: r.org_name,
+        volume: r.volume,
+        message: r.message,
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+      }));
     }
   };
 }

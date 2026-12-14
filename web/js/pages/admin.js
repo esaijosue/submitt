@@ -3,6 +3,7 @@ import { WEB_COPY } from '../copy.es.js';
 import { ApiError, apiFetch, clearToken, getToken } from '../api.js';
 import { escapeHtml, formatDatePe, setNotice, withButtonBusy } from '../dom.js';
 import { createAdminMarketingController } from './admin-marketing.js';
+import { createAdminGrowthController } from './admin-growth.js';
 
 function renderStatsHtml(metrics) {
   return `
@@ -387,5 +388,18 @@ export function initAdminPage() {
   mktNavBtn?.addEventListener('click', openMarketingOnce);
   if (new URLSearchParams(window.location.search).get('tab') === 'marketing') {
     openMarketingOnce();
+  }
+
+  const growthController = createAdminGrowthController({ onChanged: refreshAdminOverview });
+  const growthNavBtn = document.querySelector('.nav-item[data-tab="growth"]');
+  let growthLoaded = false;
+  const openGrowthOnce = () => {
+    if (growthLoaded) return;
+    growthLoaded = true;
+    growthController.open();
+  };
+  growthNavBtn?.addEventListener('click', openGrowthOnce);
+  if (new URLSearchParams(window.location.search).get('tab') === 'growth') {
+    openGrowthOnce();
   }
 }

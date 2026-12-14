@@ -2,16 +2,25 @@
 
 > Extensión de Chrome y plataforma web para postular en Computrabajo y Bumeran usando tu CV en PDF, con filtro salarial previo, lectura fiel de experiencia y revisión antes de enviar.
 
-## Páginas principales
+## Páginas principales y herramientas
 - [Inicio](https://submittcv.com/): Cómo funciona, planes en soles (PEN) y preguntas frecuentes sobre la extensión Chrome.
+- [Evaluador gratuito de CV ATS](https://submittcv.com/evaluar-cv): Revisa gratis desde celular o PC la legibilidad ATS, palabras clave y fallos comunes en tu CV en PDF.
+- [Alianzas B2B y Creadores](https://submittcv.com/alianzas): Lotes de códigos para universidades, institutos y bootcamps, más programa de afiliados con 30% de comisión.
+- [Submitt México](https://submittcv.com/mexico): Guía y extensión para postular en Computrabajo México y Bumeran México.
+- [Submitt Colombia](https://submittcv.com/colombia): Guía y extensión para postular en Computrabajo Colombia y Bumeran Colombia.
 - [Blog de estrategia laboral](https://submittcv.com/blog): Guías prácticas para pasar filtros automáticos en Computrabajo y Bumeran.
 - [Contacto](https://submittcv.com/contacto): Soporte directo por correo (`hola@submittcv.com`).
 
-## Planes (PEN)
+## Planes (PEN / USD)
 - **Prueba inicial**: Bono único de 10 postulaciones gratis al registrarte con tu CV (sin renovación mensual gratis).
-- **Starter**: S/ 15 al mes (60 postulaciones, hasta 15 por día).
-- **Plus**: S/ 25 al mes (120 postulaciones, hasta 20 por día).
-- **Pro**: S/ 35 al mes (180 postulaciones, hasta 30 por día).
+- **Starter**: S/ 15 (~USD $4) por 30 días (60 postulaciones, hasta 15 por día).
+- **Plus**: S/ 25 (~USD $6.7) por 30 días (120 postulaciones, hasta 20 por día).
+- **Pro**: S/ 35 (~USD $9.3) por 30 días (180 postulaciones, hasta 30 por día).
+- **Pack Acelerador Empleo**: S/ 79 (~USD $21) pago único válido por 60 días (250 postulaciones, hasta 25 por día, más generador descargable de CV en PDF formato ATS).
+
+## Programas de crecimiento
+- **Referidos de usuarios**: Quien invita gana +15 postulaciones válidas por 30 días cuando su amigo se registra y envía su primera postulación aplicada (tope 3 recompensas cada 30 días).
+- **Afiliados y creadores**: 30% de comisión sobre ventas aprobadas y +10 envíos extra para el comprador con código personalizado (`?ref=CODIGO`).
 
 ## Guías publicadas en /blog
 - [CV formato ATS para Computrabajo y Bumeran](https://submittcv.com/blog/cv-formato-ats-computrabajo-bumeran): Estructura en una columna, palabras clave del aviso y prueba rápida para evitar que el lector automático rompa tu PDF.

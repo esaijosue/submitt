@@ -73,6 +73,7 @@ function getPlanLabel(planId) {
   if (key === 'pack_30') return 'Starter';
   if (key === 'plus_90') return 'Plus';
   if (key === 'pro_150') return 'Pro';
+  if (key === 'accelerator_250') return 'Pack Acelerador';
   return 'Free';
 }
 
@@ -245,7 +246,7 @@ const TEMPLATES = {
       `¡Excelente ritmo, ${safeName}! Aprovechaste todos tus envíos gratuitos en Submitt.`,
       'Para seguir postulando a vacantes recién publicadas sin llenar formularios a mano, activa al instante **Starter (60 envíos · S/ 15)** o **Plus (120 envíos · S/ 25)** con Yape o tarjeta desde Mi Cuenta.'
     ],
-    highlightBox: 'Starter: S/ 15 (60 envíos) · Plus Recomendado: S/ 25 (120 envíos) · Pro: S/ 35 (180 envíos).',
+    highlightBox: 'Starter: S/ 15 (60 envíos) · Plus Recomendado: S/ 25 (120 envíos) · Pro: S/ 35 (180 envíos) · Pack Acelerador: S/ 79 (250 envíos / 60 días + CV ATS).',
     ctaLabel: 'Recargar créditos ahora',
     ctaPath: '/cuenta?tab=billing'
   }),
@@ -267,7 +268,7 @@ const TEMPLATES = {
     preheader: 'Starter 60, Plus 120 o Pro 180 envíos — sin renovación automática oculta.',
     headline: 'Planes claros en soles, pago con Yape o tarjeta',
     paragraphs: [
-      `Hola ${safeName}, aquí tienes el resumen rápido para elegir según cuántas vacantes postules por semana:\n- **Starter (S/ 15 / 30 días):** 60 envíos · máx. 15 por día.\n- **Plus Recomendado (S/ 25 / 30 días):** 120 envíos · máx. 20 por día.\n- **Pro (S/ 35 / 30 días):** 180 envíos · máx. 30 por día.`
+      `Hola ${safeName}, aquí tienes el resumen rápido para elegir según cuántas vacantes postules por semana:\n- **Starter (S/ 15 / 30 días):** 60 envíos · máx. 15 por día.\n- **Plus Recomendado (S/ 25 / 30 días):** 120 envíos · máx. 20 por día.\n- **Pro (S/ 35 / 30 días):** 180 envíos · máx. 30 por día.\n- **Pack Acelerador (S/ 79 / 60 días):** 250 envíos · incluye descarga de tu CV formato ATS en PDF.`
     ],
     ctaLabel: 'Elegir mi plan en Mi Cuenta',
     ctaPath: '/cuenta?tab=billing'

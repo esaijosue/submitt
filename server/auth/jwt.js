@@ -68,6 +68,8 @@ export function sanitizeUser(user) {
     creditsExpiresAt: user.creditsExpiresAt || null,
     marketingOptIn: user.marketingOptIn !== false,
     marketingBounced: Boolean(user.marketingBounced),
+    referralCode: user.referralCode || '',
+    referredBy: user.referredBy || '',
     status: user.status,
     createdAt: user.createdAt
   };

@@ -44,7 +44,12 @@ export const WEB_COPY = {
     readError: 'No se pudo leer el archivo PDF local.',
     uploadingNotice: (fileName) => `Subiendo y analizando ${fileName}...`,
     uploadedNotice: (fileName) => `✓ Listo — ${fileName} cargado correctamente.`,
-    loadPdfError: 'No se pudo cargar la vista previa del PDF.'
+    loadPdfError: 'No se pudo cargar la vista previa del PDF.',
+    atsDownloadBtn: 'Descargar CV ATS (PDF)',
+    atsLockedBtn: 'Generar CV ATS (Pack S/ 79)',
+    atsDownloading: 'Generando PDF ATS...',
+    atsDownloadOk: 'CV en formato ATS descargado.',
+    atsDownloadError: 'No se pudo generar tu CV formato ATS.'
   },
   apps: {
     emptyTable: 'Sin postulaciones todavía.',
@@ -229,70 +234,63 @@ export const WEB_COPY = {
   landing: {
     navAccount: 'Mi cuenta',
     ctaAccount: 'Mi cuenta',
-    previewModes: {
-      single: {
-        heading: 'Frena si falta algún dato',
-        summary: 'Abre una vacante y lanza el panel lateral. Completa los campos con tu CV y se detiene a preguntarte si aparece un requisito nuevo.',
-        browserUrl: 'bumeran.com.pe/empleos/analista-operaciones.html',
-        portalTag: 'Bumeran',
-        portalTitle: 'Analista de Operaciones',
-        portalMeta: 'Lince · Presencial',
-        matchBadge: '88% afinidad',
-        stepState: 'Listo para revisar',
-        row1Label: 'Conocimiento en SAP',
-        row1Value: 'Nivel intermedio (extraído del CV)',
-        row2Label: 'Disponibilidad',
-        row2Value: 'Inmediata',
-        footerNote: 'Puedes editar cualquier campo en la pestaña antes de enviar.',
-        ctaLabel: 'Postular'
+    benchScenarios: {
+      cv_fill: {
+        portalLabel: 'Bumeran · Aviso abierto',
+        jobTitle: 'Supervisor HSE / Zona Sur',
+        jobMeta: 'Arequipa · Presencial · S/ 4,500',
+        fields: [
+          { label: '¿Se encuentra titulado y colegiado?', value: 'Sí, Ingeniero Industrial colegiado (CIP 297979)', state: 'ok', tag: 'Del CV' },
+          { label: 'Departamento de residencia', value: 'Arequipa', state: 'ok', tag: 'Del CV' },
+          { label: 'Pretensión salarial bruta', value: '4500', state: 'ok', tag: 'Tu mínimo' }
+        ],
+        panelBadge: '10 créd.',
+        matchText: '88% afinidad',
+        matchTone: 'ok',
+        panelState: '3 campos listos para enviar',
+        panelNote: 'Revisa en tu pestaña si quieres ajustar alguna respuesta antes del clic final.',
+        actionLabel: 'Postular a este aviso',
+        actionTone: 'primary',
+        interactivePrompt: null
       },
-      batch: {
-        heading: 'Recorre una página de resultados',
-        summary: 'Desde cualquier búsqueda en el portal, evalúa las ofertas visibles, salta las que pagan menos o tienen términos excluidos y postula en orden.',
-        browserUrl: 'bumeran.com/empleos-administracion.html',
-        portalTag: 'Bumeran · Resultados',
-        portalTitle: '14 ofertas en esta página',
-        portalMeta: '9 aptas · 5 omitidas por filtros',
-        matchBadge: '3 de 9',
-        stepState: 'Lote en curso',
-        row1Label: 'Siguiente oferta',
-        row1Value: 'Coordinador Administrativo · 91%',
-        row2Label: 'Omitidas automáticamente',
-        row2Value: '5 por salario menor o palabra excluida',
-        footerNote: 'Solo descuenta crédito cuando confirma el envío.',
-        ctaLabel: 'Detener'
+      salary_skip: {
+        portalLabel: 'Computrabajo · Lista de búsqueda',
+        jobTitle: 'Asistente Administrativo Junior',
+        jobMeta: 'Lima · Presencial · S/ 1,350',
+        fields: [
+          { label: 'Sueldo publicado', value: 'S/ 1,350 / mes', state: 'warn', tag: 'Debajo de S/ 2,500' },
+          { label: 'Estado en lote', value: 'Saltado automáticamente antes de abrir', state: 'ok', tag: '0 créd.' }
+        ],
+        panelBadge: '10 créd.',
+        matchText: 'Omitido',
+        matchTone: 'warn',
+        panelState: 'No coincide con tu mínimo',
+        panelNote: 'Descartado por tu filtro de salario mínimo. Tu saldo queda intacto.',
+        actionLabel: 'Pasar al siguiente aviso',
+        actionTone: 'secondary',
+        interactivePrompt: null
       },
-      autopilot: {
-        heading: 'Programa rondas automáticas en Chrome',
-        summary: 'Guarda hasta 10 búsquedas ya filtradas y define cada cuántas horas correr dentro de tu tope diario.',
-        browserUrl: 'submitt · piloto programado',
-        portalTag: 'Piloto · Cada 6 h',
-        portalTitle: '2 búsquedas activas',
-        portalMeta: 'Tope diario: 10 postulaciones',
-        matchBadge: 'Activo',
-        stepState: 'Última ronda: 7 enviadas',
-        row1Label: 'Computrabajo · Ventas',
-        row1Value: '4 enviadas hoy',
-        row2Label: 'Bumeran · Operaciones',
-        row2Value: '3 enviadas hoy',
-        footerNote: 'Si sale un CAPTCHA, pausa la ronda.',
-        ctaLabel: 'Ejecutar ahora'
-      },
-      account: {
-        heading: 'Todo lo enviado queda en Mi Cuenta',
-        summary: 'Consulta puesto, portal, fecha y tus respuestas exactas para tenerlas a mano cuando te llamen a entrevista.',
-        browserUrl: 'submittcv.com/cuenta',
-        portalTag: 'Mi Cuenta',
-        portalTitle: 'Historial de postulaciones',
-        portalMeta: 'Sincronizado al instante',
-        matchBadge: 'Al día',
-        stepState: 'Últimos envíos',
-        row1Label: 'Analista Comercial · Computrabajo',
-        row1Value: 'Entrevista · Pretensión: S/ 3,500',
-        row2Label: 'Coordinador de Operaciones · Bumeran',
-        row2Value: 'Enviada · Pretensión: S/ 4,200',
-        footerNote: 'También puedes subir o actualizar tu CV aquí.',
-        ctaLabel: 'Mi cuenta'
+      missing_pause: {
+        portalLabel: 'Bumeran · Preguntas filtro',
+        jobTitle: 'Coordinador de Operaciones Mina',
+        jobMeta: 'Moquegua · Presencial · S/ 5,200',
+        fields: [
+          { label: 'Años en operaciones mineras', value: '5 años comprobados en tu PDF', state: 'ok', tag: 'Del CV' },
+          { label: '¿Cuentas con licencia de conducir A-IIB vigente?', value: 'No figura en el PDF', state: 'warn', tag: 'Consulta' }
+        ],
+        resolvedValue: 'Sí, licencia A-IIB vigente (guardado en perfil)',
+        resolvedTag: 'Recordado',
+        panelBadge: '10 créd.',
+        matchText: 'En pausa',
+        matchTone: 'warn',
+        resolvedMatchText: '91% afinidad',
+        panelState: 'Falta un dato para responder',
+        resolvedPanelState: 'Listo y guardado para futuros avisos',
+        panelNote: 'Submitt no inventa requisitos. Confirma tu respuesta una vez y la recordará.',
+        resolvedPanelNote: 'Respuesta aplicada en el formulario y guardada en tu cuenta.',
+        actionLabel: 'Simular: Sí, tengo A-IIB',
+        resolvedActionLabel: 'Postular a este aviso',
+        actionTone: 'primary'
       }
     },
     pricing: {
@@ -314,16 +312,70 @@ export const WEB_COPY = {
       pricePen: (n) => `S/ ${n}`,
       billingMonthlyCycle: '/ mes',
       billingOnceCycle: '/ única vez',
-      accountPlanPrice: (pricePen) => `S/ ${pricePen} / mes`,
-      accountPlanMeta: (credits, dailyLimit) =>
-        `${credits} postulaciones · máx. ${dailyLimit}/día · 30 días (no acumulables)`,
+      accountPlanPrice: (pricePen, billingType = 'monthly') =>
+        billingType === 'once' ? `S/ ${pricePen} · pago único` : `S/ ${pricePen} / mes`,
+      accountPlanMeta: (credits, dailyLimit, _billingType = 'monthly', durationDays = 30) =>
+        `${credits} postulaciones · máx. ${dailyLimit}/día · ${durationDays} días (no acumulables)`,
       creditsExpiresOn: (dateStr) => `Vence el ${dateStr} · No acumulables`
+    },
+    growth: {
+      affiliateBonusHint: (code, partnerName, bonusCredits) =>
+        `Código ${code} aplicado (${partnerName}): +${bonusCredits} postulaciones extra al aprobarse tu compra.`,
+      affiliateInvalid: 'Código no válido o inactivo.',
+      affiliateChecking: 'Verificando código...',
+      referralTitle: 'Invita y suma postulaciones',
+      referralDesc:
+        'Comparte tu enlace. Cuando un amigo se registre y envíe su primera postulación, recibes +15 envíos válidos por 30 días (máximo 3 amigos al mes).',
+      referralStats: (invited, rewarded, earned) =>
+        `Invitados: ${invited} · Premiados: ${rewarded} · Créditos ganados: +${earned}`,
+      referralCopied: 'Enlace de referido copiado.',
+      referralCopyFallback: 'Copia tu enlace directamente desde la casilla.',
+      voucherTitle: '¿Tienes código de universidad o empresa?',
+      voucherDesc: 'Ingresa el código entregado por tu centro de empleabilidad o convenio.',
+      voucherMissing: 'Escribe un código válido para canjear.',
+      voucherRedeemed: (credits, org) =>
+        `Código canjeado (${org}). Se activaron ${credits} postulaciones en tu cuenta.`,
+      alliances: {
+        missingFields: 'Completa tu nombre, correo, organización y tipo de alianza.',
+        sentOk: 'Solicitud registrada. Te responderemos al correo indicado en menos de 24 horas.'
+      },
+      admin: {
+        loadError: 'No se pudo cargar Alianzas y Códigos.',
+        affiliateSaved: (code) => `Afiliado ${code} guardado.`,
+        affiliatePaid: (code, count) => `Comisiones pagadas marcadas para ${code} (${count} órdenes).`,
+        affiliateMissing: 'Ingresa un código y nombre de creador.',
+        voucherCreated: (batch, count) => `Lote ${batch} generado con ${count} códigos.`,
+        voucherMissing: 'Completa el nombre del lote, organización y cantidad.',
+        codesCopied: (count) => `${count} códigos copiados al portapapeles.`,
+        batchLoaded: (batch, count) => `Lote ${batch} abierto (${count} códigos).`,
+        noAffiliates: 'Aún no hay creadores registrados.',
+        noBatches: 'Aún no hay lotes B2B generados.',
+        noInquiries: 'No hay solicitudes recibidas todavía.',
+        statusActive: 'Activo',
+        statusInactive: 'Inactivo',
+        statusUsed: 'Usado',
+        statusAvailable: 'Disponible'
+      }
     },
     contact: {
       missingFields: 'Completa tu correo, asunto y mensaje antes de enviar.',
       mailSubject: (subject) => `[Submitt] ${subject}`,
       mailBody: (email, body) => `De: ${email}\n\n${body}`,
       sentFallback: (mailHref) => `Se abrirá tu correo para enviar el mensaje, o escríbenos directo a ${mailHref}.`
+    },
+    evaluateCv: {
+      missingPdf: 'Selecciona tu CV en PDF antes de analizar.',
+      analyzing: 'Revisando formato ATS y palabras clave...',
+      doneNotice: 'Diagnóstico listo. Revisa los puntos concretos abajo.',
+      scoreLabels: {
+        high: 'Competitivo',
+        mid: 'Mejorable',
+        low: 'Crítico'
+      },
+      pcLinkCopied: 'Enlace copiado. Ábrelo luego en Google Chrome desde tu PC.',
+      pcEmailSubject: 'Mi enlace para instalar Submitt en Chrome (PC)',
+      pcEmailBody: (url, score, role) =>
+        `Diagnóstico de CV en Submitt${role ? ` (${role})` : ''}: ${score}/100.\n\nAbre este enlace desde Chrome en tu computadora para postular en Computrabajo y Bumeran:\n${url}\n`
     }
   }
 };

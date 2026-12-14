@@ -214,9 +214,10 @@
             <div class="small muted" id="cvUpdatedLabel">Máx. 5 MB</div>
           </div>
         </div>
-        <div class="row gap-sm">
+        <div class="row gap-sm wrap">
           <button type="button" id="togglePdfPreviewBtn" class="btn btn-ghost btn-sm hidden">Ver CV</button>
           <a id="pdfDownloadLink" href="#" download="cv.pdf" class="btn btn-ghost btn-sm hidden">Descargar</a>
+          <button type="button" id="downloadAtsCvBtn" class="btn btn-ghost btn-sm hidden">Descargar CV ATS</button>
           <label id="webCvLabel" class="btn btn-secondary btn-sm">
             <input type="file" id="webCvInput" accept=".pdf,application/pdf" class="sr-only" />
             <span id="webCvBtnText">Cargar CV</span>
@@ -305,7 +306,7 @@
         <span id="billingCycleNote" class="small muted"></span>
       </div>
 
-      <div id="plansContainer" class="grid-3"></div>
+      <div id="plansContainer" class="plans-grid"></div>
 
       <p id="billingMsg" class="notice hidden mt-sm"></p>
 
@@ -316,6 +317,15 @@
             <strong id="checkoutPlanTitle"></strong>
           </div>
           <button type="button" id="closeCheckoutBtn" class="btn btn-ghost btn-sm">Cambiar</button>
+        </div>
+
+        <div class="field mb-sm">
+          <span>Código de creador (opcional, +10 postulaciones extra)</span>
+          <div class="growth-inline-row">
+            <input type="text" id="checkoutAffiliateInput" placeholder="Ej. CARLOS" maxlength="32" autocomplete="off" />
+            <button type="button" id="checkoutAffiliateApplyBtn" class="btn btn-secondary btn-sm">Aplicar</button>
+          </div>
+          <p id="checkoutAffiliateMsg" class="notice hidden mt-xs"></p>
         </div>
 
         <div class="segmented" role="tablist">
@@ -399,6 +409,45 @@
           <button type="submit" id="cardPaySubmitBtn" class="btn btn-primary btn-full">Pagar</button>
         </form>
       </section>
+
+      <div class="grid-2 mt-md">
+        <section class="panel stack">
+          <div class="stack gap-sm">
+            <h3 class="panel-title m-0">Invita y suma postulaciones</h3>
+            <p class="small muted m-0">
+              Comparte tu enlace. Cuando un amigo se registre y envíe su primera postulación, recibes +15 envíos válidos por 30 días (máximo 3 amigos al mes).
+            </p>
+          </div>
+          <label class="field">
+            <span>Tu enlace personal</span>
+            <div class="growth-inline-row">
+              <input type="text" id="referralShareUrlInput" readonly placeholder="Cargando tu enlace..." />
+              <button type="button" id="copyReferralLinkBtn" class="btn btn-secondary btn-sm">Copiar</button>
+            </div>
+          </label>
+          <p id="referralStatsLine" class="growth-stats-line m-0"></p>
+          <p id="referralNotice" class="notice hidden m-0"></p>
+        </section>
+
+        <section class="panel stack">
+          <div class="stack gap-sm">
+            <h3 class="panel-title m-0">¿Tienes código de universidad o empresa?</h3>
+            <p class="small muted m-0">
+              Ingresa el código entregado por tu centro de empleabilidad o convenio para activar tus envíos.
+            </p>
+          </div>
+          <form id="voucherRedeemForm" class="stack">
+            <label class="field">
+              <span>Código de convenio</span>
+              <div class="growth-inline-row">
+                <input type="text" id="voucherCodeInput" placeholder="Ej. UPN-2026-ABCD" maxlength="40" autocomplete="off" />
+                <button type="submit" id="voucherRedeemBtn" class="btn btn-primary btn-sm">Canjear</button>
+              </div>
+            </label>
+          </form>
+          <p id="voucherMsg" class="notice hidden m-0"></p>
+        </section>
+      </div>
     </section>
   </main>
 

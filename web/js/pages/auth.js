@@ -1,7 +1,7 @@
 import { ENDPOINTS, ROUTES } from '../config.js';
 import { WEB_COPY } from '../copy.es.js';
 import { apiFetch, consumeHashToken, getToken, setToken } from '../api.js';
-import { trackEvent } from '../analytics.js';
+import { getStoredRefCode, trackEvent } from '../analytics.js';
 import { setNotice, withButtonBusy } from '../dom.js';
 
 const GOOGLE_ERROR_COPY = {
@@ -15,13 +15,26 @@ export function initAuthPage() {
   if (!loginForm) return;
 
   const params = new URLSearchParams(window.location.search);
+  const targetPlanParam = String(params.get('plan') || '').replace(/[^a-z0-9_]/gi, '');
+  const resolvePostLoginUrl = (user) => {
+    if (user?.role === 'admin') return ROUTES.admin;
+    if (targetPlanParam) return `${ROUTES.account}?tab=billing&plan=${encodeURIComponent(targetPlanParam)}`;
+    return ROUTES.account;
+  };
   const isExtAuth = params.get('ext_auth') === '1';
   const extNotice = document.getElementById('extNotice');
   if (isExtAuth) extNotice?.classList.remove('hidden');
 
   const googleBtn = document.getElementById('googleLoginBtn');
-  if (googleBtn && isExtAuth) {
-    googleBtn.href = `${ENDPOINTS.googleStart}?ext_auth=1`;
+  if (googleBtn) {
+    const googleParams = new URLSearchParams();
+    if (isExtAuth) googleParams.set('ext_auth', '1');
+    const storedRef = getStoredRefCode();
+    if (storedRef) googleParams.set('ref', storedRef);
+    const qs = googleParams.toString();
+    if (qs) {
+      googleBtn.href = `${ENDPOINTS.googleStart}?${qs}`;
+    }
   }
 
   let authMode = 'login';
@@ -152,7 +165,7 @@ export function initAuthPage() {
       } else {
         apiFetch(ENDPOINTS.me)
           .then((me) => {
-            window.location.href = me?.user?.role === 'admin' ? ROUTES.admin : ROUTES.account;
+            window.location.href = resolvePostLoginUrl(me?.user);
           })
           .catch(() => {
             window.location.href = ROUTES.account;
@@ -164,7 +177,7 @@ export function initAuthPage() {
     apiFetch(ENDPOINTS.me)
       .then((me) => {
         if (me?.user) {
-          window.location.href = me.user.role === 'admin' ? ROUTES.admin : ROUTES.account;
+          window.location.href = resolvePostLoginUrl(me.user);
         }
       })
       .catch(() => {});
@@ -179,9 +192,14 @@ export function initAuthPage() {
     withButtonBusy(submitBtn, async () => {
       setNotice(msgEl, '');
       try {
+        const storedRef = authMode === 'register' ? getStoredRefCode() : '';
         const data = await apiFetch(endpoint, {
           method: 'POST',
-          body: JSON.stringify({ email, password })
+          body: JSON.stringify({
+            email,
+            password,
+            ...(storedRef ? { referralCode: storedRef } : {})
+          })
         });
         setToken(data.token);
         trackEvent(authMode === 'login' ? 'login' : 'sign_up', {
@@ -189,7 +207,7 @@ export function initAuthPage() {
           ext_auth: isExtAuth
         });
         if (!isExtAuth) {
-          window.location.href = data.user.role === 'admin' ? ROUTES.admin : ROUTES.account;
+          window.location.href = resolvePostLoginUrl(data.user);
           return;
         }
         setNotice(extNotice, WEB_COPY.auth.extConnectedNotice, 'ok');

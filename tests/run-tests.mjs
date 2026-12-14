@@ -32,6 +32,8 @@ const { estimateCostUsd } = await import('../server/llm/providers.js');
 const { safeJsonParse, sanitizeNumericFieldValue, buildSalaryTip, mapFallbackTarget, stripJobBoilerplate, normalizeVisionResult, normalizeAgentStepResult } = await import('../server/llm-gateway.js');
 const { parseCvHeuristic, parseIntegerDigitsPreservingDecimals } = await import('../server/llm/heuristics.js');
 const { DEFAULT_PORTAL_VERSION, mergePortalConfigDefaults, resolveExpiredCycle } = await import('../server/db/defaults.js');
+const { buildCleanAtsCvPdfBuffer } = await import('../server/cv-ats.js');
+const { extractTextFromPdfBase64 } = await import('../server/pdf-parser.js');
 const { getClientIp } = await import('../server/http/rate-limit.js');
 const { escapeHtml, extractMaxOfferedSalaryPen, evaluateJobLocalFilters, normalizePortalSearchUrl } = await import('../extension/shared/dom-utils.js');
 const { computeStepCooldownMs, evaluateSafetyGate, pruneSkippedMap } = await import('../extension/shared/anti-ban.js');
@@ -650,8 +652,8 @@ try {
   // Pago + actualización de créditos Y dailyLimit al aprobar
   const plansRes = await req('/api/billing/plans');
   assert.equal(plansRes.status, 200);
-  assert.equal(plansRes.data.plans.length, 4);
-  assert.deepEqual(plansRes.data.plans.map((p) => p.name), ['Free', 'Starter', 'Plus', 'Pro']);
+  assert.equal(plansRes.data.plans.length, 5);
+  assert.deepEqual(plansRes.data.plans.map((p) => p.name), ['Free', 'Starter', 'Plus', 'Pro', 'Pack Acelerador']);
   assert.equal(plansRes.data.directCheckoutEnabled, false);
   assert.equal(plansRes.data.mpPublicKey, '');
 
@@ -1882,7 +1884,7 @@ try {
     headers: { Authorization: `Bearer ${adminToken}` }
   });
   assert.equal(adminOverviewNow.status, 200);
-  assert.ok(Array.isArray(adminOverviewNow.data.plans) && adminOverviewNow.data.plans.length === 4);
+  assert.ok(Array.isArray(adminOverviewNow.data.plans) && adminOverviewNow.data.plans.length === 5);
   const adminSelfUser = adminOverviewNow.data.users.find((u) => u.role === 'admin');
   assert.ok(adminSelfUser?.id);
 
@@ -1989,7 +1991,319 @@ try {
   });
   assert.equal(overviewAfterDelete.data.users.some((u) => u.id === 'usr_cap_test'), false);
 
-  console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Caché) verificado');
+  // Sprint 2 Growth: página /alianzas, consultas B2B, afiliados (30% + bono comprador), vouchers B2B y referidos (+15 envíos)
+  const alianzasHtmlRes = await fetch(`${BASE}/alianzas`);
+  assert.equal(alianzasHtmlRes.status, 200);
+  const alianzasHtml = await alianzasHtmlRes.text();
+  assert.ok(alianzasHtml.includes('data-page="alliances"'));
+
+  const inquiryRes = await req('/api/growth/inquiry', {
+    method: 'POST',
+    body: JSON.stringify({
+      type: 'school',
+      name: 'Coord. Empleabilidad',
+      email: 'empleabilidad@uni-ejemplo.pe',
+      phone: '999111222',
+      orgName: 'Universidad Ejemplo',
+      volume: '80 egresados',
+      message: 'Queremos piloto para promoción 2026.'
+    })
+  });
+  assert.equal(inquiryRes.status, 201);
+  assert.equal(inquiryRes.data.ok, true);
+
+  const nonAdminGrowth = await req('/api/admin/growth/overview', {
+    headers: { Authorization: `Bearer ${userToken}` }
+  });
+  assert.equal(nonAdminGrowth.status, 403);
+
+  const createAffRes = await req('/api/admin/growth/affiliates', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({
+      code: 'carlos',
+      partnerName: 'Carlos Creador',
+      partnerEmail: 'carlos_creador@gmail.com',
+      partnerPhone: '988777666',
+      commissionPct: 30,
+      buyerBonusCredits: 10,
+      active: true
+    })
+  });
+  assert.equal(createAffRes.status, 200);
+  assert.equal(createAffRes.data.partner.code, 'CARLOS');
+
+  const checkAffPublic = await req('/api/growth/code?code=carlos');
+  assert.equal(checkAffPublic.status, 200);
+  assert.equal(checkAffPublic.data.valid, true);
+  assert.equal(checkAffPublic.data.buyerBonusCredits, 10);
+
+  // Registro referido por usuario + checkout con código creador + comisión + mark-paid
+  const growthPassHash = await makePasswordHash('password123');
+  await server.repo.createUserWithBootstrap({
+    id: 'usr_inviter_growth',
+    email: 'inviter_growth@gmail.com',
+    canonicalEmail: 'inviter_growth@gmail.com',
+    fullName: 'Inviter Growth',
+    passwordHash: growthPassHash,
+    freePlan: { credits: 10, dailyLimit: 5 }
+  });
+  const inviterLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'inviter_growth@gmail.com', password: 'password123' })
+  });
+  assert.equal(inviterLogin.status, 200);
+  const inviterToken = inviterLogin.data.token;
+  const inviterSummary0 = await req('/api/growth/referral-summary', {
+    headers: { Authorization: `Bearer ${inviterToken}` }
+  });
+  assert.equal(inviterSummary0.status, 200);
+  assert.ok(inviterSummary0.data.referralCode);
+
+  await server.repo.createUserWithBootstrap({
+    id: 'usr_invitee_growth',
+    email: 'invitee_growth@gmail.com',
+    canonicalEmail: 'invitee_growth@gmail.com',
+    fullName: 'Invitee Growth',
+    passwordHash: growthPassHash,
+    freePlan: { credits: 10, dailyLimit: 5 },
+    referredBy: inviterSummary0.data.referralCode
+  });
+  const inviteeLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'invitee_growth@gmail.com', password: 'password123' })
+  });
+  assert.equal(inviteeLogin.status, 200);
+  const inviteeToken = inviteeLogin.data.token;
+
+  // Subimos perfil + registramos 1era postulación aplicada -> inviter gana +15
+  await req('/api/profile', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${inviteeToken}` },
+    body: JSON.stringify({
+      profile: { fullName: 'Invitado Test', yearsExperience: 2, skills: ['Excel'] },
+      preferences: { district: 'Lima' }
+    })
+  });
+  const firstApplyRes = await req('/api/apply/log', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${inviteeToken}` },
+    body: JSON.stringify({
+      portal: 'bumeran',
+      jobTitle: 'Analista Jr',
+      companyName: 'Empresa Test',
+      jobUrl: 'https://www.bumeran.com.pe/empleos/analista-jr-999111.html',
+      status: 'applied'
+    })
+  });
+  assert.equal(firstApplyRes.status, 201);
+
+  const inviterSummary1 = await req('/api/growth/referral-summary', {
+    headers: { Authorization: `Bearer ${inviterToken}` }
+  });
+  assert.equal(inviterSummary1.data.rewardedCount, 1);
+  assert.equal(inviterSummary1.data.creditsEarnedTotal, 15);
+  const inviterMe = await req('/api/auth/me', {
+    headers: { Authorization: `Bearer ${inviterToken}` }
+  });
+  assert.equal(inviterMe.data.user.creditsBalance, 25);
+
+  // Checkout manual pendiente con código CARLOS -> al aprobar, comprador recibe plan + 10 bono y afiliado suma comisión 30%
+  const affCheckout = await req('/api/billing/checkout', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${inviteeToken}` },
+    body: JSON.stringify({ planId: 'plus_90', method: 'mercadopago', affiliateCode: 'CARLOS' })
+  });
+  assert.equal(affCheckout.status, 200);
+  assert.equal(affCheckout.data.payment.affiliateCode, 'CARLOS');
+  assert.equal(affCheckout.data.payment.creditsGranted, 130);
+  assert.equal(affCheckout.data.payment.commissionPen, 7.5);
+
+  const affApprove = await req(`/api/admin/payments/${encodeURIComponent(affCheckout.data.payment.id)}/review`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ action: 'approve' })
+  });
+  assert.equal(affApprove.status, 200);
+  const inviteeMe = await req('/api/auth/me', {
+    headers: { Authorization: `Bearer ${inviteeToken}` }
+  });
+  assert.equal(inviteeMe.data.user.creditsBalance, 130);
+
+  // Bloqueo de auto-referido por email igual al de partnerEmail
+  await server.repo.createUserWithBootstrap({
+    id: 'usr_creator_self',
+    email: 'carlos_creador@gmail.com',
+    canonicalEmail: 'carlos_creador@gmail.com',
+    fullName: 'Carlos Creador',
+    passwordHash: growthPassHash,
+    freePlan: { credits: 10, dailyLimit: 5 }
+  });
+  const selfAffLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'carlos_creador@gmail.com', password: 'password123' })
+  });
+  assert.equal(selfAffLogin.status, 200);
+  const selfAffCheckout = await req('/api/billing/checkout', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${selfAffLogin.data.token}` },
+    body: JSON.stringify({ planId: 'pack_30', method: 'mercadopago', affiliateCode: 'CARLOS' })
+  });
+  assert.equal(selfAffCheckout.status, 200);
+  assert.equal(selfAffCheckout.data.payment.affiliateCode, '');
+  assert.equal(selfAffCheckout.data.payment.commissionPen, 0);
+
+  const growthOv1 = await req('/api/admin/growth/overview', {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(growthOv1.status, 200);
+  const carlosStats = growthOv1.data.affiliatePartners.find((p) => p.code === 'CARLOS');
+  assert.equal(carlosStats.salesCount, 1);
+  assert.equal(carlosStats.unpaidCommissionPen, 7.5);
+  assert.ok(growthOv1.data.partnerInquiries.some((i) => i.orgName === 'Universidad Ejemplo'));
+
+  const markPaidRes = await req('/api/admin/growth/affiliates/CARLOS/mark-paid', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(markPaidRes.status, 200);
+  assert.equal(markPaidRes.data.updatedCount, 1);
+
+  // Lote B2B: crear, canjear, bloquear re-uso del código y bloquear segundo código del mismo lote por mismo usuario
+  const batchRes = await req('/api/admin/growth/vouchers', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({
+      batchName: 'UPN-2026-COHORTE1',
+      partnerOrg: 'UPN',
+      planId: 'pack_30',
+      count: 2,
+      durationDays: 30,
+      codePrefix: 'UPN'
+    })
+  });
+  assert.equal(batchRes.status, 201);
+  assert.equal(batchRes.data.count, 2);
+  const [voucher1, voucher2] = batchRes.data.vouchers;
+
+  const redeem1 = await req('/api/billing/redeem-voucher', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${inviterToken}` },
+    body: JSON.stringify({ code: voucher1.code })
+  });
+  assert.equal(redeem1.status, 200);
+  assert.equal(redeem1.data.voucher.creditsAmount, 60);
+  assert.equal(redeem1.data.user.creditsBalance, 85);
+
+  const redeemSameBatch = await req('/api/billing/redeem-voucher', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${inviterToken}` },
+    body: JSON.stringify({ code: voucher2.code })
+  });
+  assert.equal(redeemSameBatch.status, 409);
+
+  const redeemUsedCode = await req('/api/billing/redeem-voucher', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${inviteeToken}` },
+    body: JSON.stringify({ code: voucher1.code })
+  });
+  assert.equal(redeemUsedCode.status, 409);
+
+  // Sprint 3: /evaluar-cv (público) + Pack Acelerador S/ 79 (60 días) + Generador CV ATS en PDF
+  const evalHtmlRes = await fetch(`${BASE}/evaluar-cv`);
+  assert.equal(evalHtmlRes.status, 200);
+  const evalHtml = await evalHtmlRes.text();
+  assert.ok(evalHtml.includes('data-page="evaluate-cv"'));
+
+  const [mxHtmlRes, coHtmlRes] = await Promise.all([fetch(`${BASE}/mexico`), fetch(`${BASE}/colombia`)]);
+  assert.equal(mxHtmlRes.status, 200);
+  assert.equal(coHtmlRes.status, 200);
+  const [mxHtml, coHtml] = await Promise.all([mxHtmlRes.text(), coHtmlRes.text()]);
+  assert.ok(mxHtml.includes('hreflang="es-MX"') && mxHtml.includes('hreflang="es-PE"'));
+  assert.ok(coHtml.includes('hreflang="es-CO"') && coHtml.includes('hreflang="es-MX"'));
+
+  const atsSeedPdf = buildCleanAtsCvPdfBuffer({
+    profile: {
+      fullName: 'Lucía Fernández Quispe',
+      headline: 'Analista Contable Senior',
+      phone: '999555444',
+      email: 'lucia.fernandez@ejemplo.pe',
+      district: 'Lima',
+      yearsExperience: 5,
+      recentExperience: 'Contadora en Estudios Perú SAC (2021 - 2025). Redujo tiempos de cierre mensual en 22%.',
+      skills: ['SAP', 'Excel', 'CONCAR', 'SUNAT'],
+      education: 'Universidad Nacional Mayor de San Marcos - Contabilidad (2018)'
+    },
+    prefs: { district: 'Lima', availability: 'Inmediata' }
+  });
+  const evalApiRes = await req('/api/public/evaluate-cv', {
+    method: 'POST',
+    body: JSON.stringify({
+      fileName: 'cv-lucia.pdf',
+      pdfBase64: `data:application/pdf;base64,${atsSeedPdf.toString('base64')}`,
+      targetRole: 'Analista Contable Tributario',
+      targetCountry: 'PE'
+    })
+  });
+  assert.equal(evalApiRes.status, 200);
+  assert.equal(evalApiRes.data.ok, true);
+  assert.ok(evalApiRes.data.evaluation.score >= 50 && evalApiRes.data.evaluation.score <= 100);
+  assert.ok(Array.isArray(evalApiRes.data.evaluation.missingKeywords));
+  assert.ok(evalApiRes.data.evaluation.missingKeywords.includes('tributario'));
+
+  // Bloqueo de CV ATS si no tiene accelerator_250 ni admin
+  const lockedAtsRes = await fetch(`${BASE}/api/profile/ats-cv`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${inviterToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({})
+  });
+  assert.equal(lockedAtsRes.status, 402);
+
+  // Activar Pack Acelerador (S/ 79, 250 créditos, 60 días) y descargar PDF ATS real
+  const accelCheckout = await req('/api/billing/checkout', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${inviterToken}` },
+    body: JSON.stringify({ planId: 'accelerator_250', method: 'mercadopago' })
+  });
+  assert.equal(accelCheckout.status, 200);
+  assert.equal(accelCheckout.data.payment.durationDays, 60);
+  const accelApprove = await req(`/api/admin/payments/${encodeURIComponent(accelCheckout.data.payment.id)}/review`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ action: 'approve' })
+  });
+  assert.equal(accelApprove.status, 200);
+
+  const inviterAccelMe = await req('/api/auth/me', {
+    headers: { Authorization: `Bearer ${inviterToken}` }
+  });
+  assert.equal(inviterAccelMe.data.user.planId, 'accelerator_250');
+  assert.equal(inviterAccelMe.data.user.creditsBalance, 250);
+  const expiresDeltaDays = (Date.parse(inviterAccelMe.data.user.creditsExpiresAt) - Date.now()) / (24 * 60 * 60 * 1000);
+  assert.ok(expiresDeltaDays > 55 && expiresDeltaDays < 62, `Pack Acelerador debe durar ~60 días (fue ${expiresDeltaDays})`);
+
+  await req('/api/profile', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${inviterToken}` },
+    body: JSON.stringify({
+      profile: { fullName: 'Mateo Quispe Ñaupa', yearsExperience: 4, skills: ['SAP', 'Excel', 'Logística'] },
+      preferences: { district: 'Arequipa', availability: 'Inmediata' }
+    })
+  });
+  const downloadAtsRes = await fetch(`${BASE}/api/profile/ats-cv`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${inviterToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ targetRole: 'Jefe de Almacén' })
+  });
+  assert.equal(downloadAtsRes.status, 200);
+  assert.equal(downloadAtsRes.headers.get('content-type'), 'application/pdf');
+  const downloadedPdfBuf = Buffer.from(await downloadAtsRes.arrayBuffer());
+  assert.ok(downloadedPdfBuf.subarray(0, 8).toString('ascii').startsWith('%PDF-1.4'));
+  const roundtripText = await extractTextFromPdfBase64(downloadedPdfBuf.toString('base64'));
+  assert.ok(roundtripText.text.includes('Mateo Quispe'));
+  assert.ok(roundtripText.text.includes('Jefe de Almac'));
+
+  console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Growth, Evaluador ATS, Caché) verificado');
 } finally {
   server.close();
   fs.rmSync(tmpDataDir, { recursive: true, force: true });
