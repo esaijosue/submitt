@@ -49,7 +49,10 @@ function readRawBodyLimited(req, maxBytes = 16_384) {
 
 async function requireAdmin(req, repo, config) {
   const user = await getAuthUser(req, repo, config.jwtSecret);
-  if (!user || user.role !== 'admin') {
+  if (!user) {
+    throw httpError.unauthorized();
+  }
+  if (user.role !== 'admin') {
     throw httpError.forbidden();
   }
   return user;

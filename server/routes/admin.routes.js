@@ -72,7 +72,10 @@ export async function handleAdminRoutes({ req, res, pathname, repo, config, real
   if (!pathname.startsWith('/api/admin/')) return false;
 
   const admin = await getAuthUser(req, repo, config.jwtSecret);
-  if (!admin || admin.role !== 'admin') {
+  if (!admin) {
+    throw httpError.unauthorized();
+  }
+  if (admin.role !== 'admin') {
     throw httpError.forbidden();
   }
 

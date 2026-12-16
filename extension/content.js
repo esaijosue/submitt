@@ -153,9 +153,27 @@
         }
       });
 
+      const parseJwtPayload = (rawToken) => {
+        try {
+          const part = String(rawToken || '').split('.')[1];
+          if (!part) return null;
+          const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+          const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+          return JSON.parse(atob(b64 + pad));
+        } catch {
+          return null;
+        }
+      };
+
+      const isJwtExpired = (rawToken) => {
+        const payload = parseJwtPayload(rawToken);
+        if (!payload?.userId || !payload?.exp) return true;
+        return Date.now() >= Number(payload.exp) - 5000;
+      };
+
       const syncWebToExt = () => {
         const token = window.localStorage.getItem(WEB_STORAGE_KEYS.token);
-        if (token) {
+        if (token && !isJwtExpired(token)) {
           chrome.runtime.sendMessage({
             type: MSG_TYPES.syncAuth,
             token,
@@ -167,11 +185,25 @@
       chrome.storage.local.get([STORAGE_KEYS.authToken], (res) => {
         const webToken = window.localStorage.getItem(WEB_STORAGE_KEYS.token);
         const extToken = res[STORAGE_KEYS.authToken];
+        if (extToken && isJwtExpired(extToken)) {
+          chrome.runtime.sendMessage({ type: MSG_TYPES.clearAuth }).catch(() => {});
+          if (webToken && isJwtExpired(webToken)) {
+            window.localStorage.removeItem(WEB_STORAGE_KEYS.token);
+          }
+          return;
+        }
+
+        const { pathname, search } = window.location;
+        const isLoginPath = pathname === WEB_ROUTES.login || pathname === WEB_ROUTES.loginAlt;
+        if (isLoginPath && (search.includes('session_expired=1') || search.includes('auth_error='))) {
+          return;
+        }
+
         if (extToken && !webToken) {
           window.localStorage.setItem(WEB_STORAGE_KEYS.token, extToken);
-          const { pathname } = window.location;
-          if (pathname === WEB_ROUTES.login || pathname === WEB_ROUTES.loginAlt) {
-            window.location.href = WEB_ROUTES.account;
+          if (isLoginPath) {
+            const payload = parseJwtPayload(extToken);
+            window.location.href = payload?.role === 'admin' ? WEB_ROUTES.admin : WEB_ROUTES.account;
           } else if (
             pathname === WEB_ROUTES.account ||
             pathname === WEB_ROUTES.accountAlt ||

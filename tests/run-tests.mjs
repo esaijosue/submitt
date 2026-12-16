@@ -432,7 +432,16 @@ try {
   assert.equal(reg.data.user.dailyLimit, 10);
   const userToken = reg.data.token;
 
-  // Usuario normal no puede acceder a /api/admin/*
+  // Sin token o con sesión vencida debe devolver 401; usuario normal recibe 403
+  const [unauthAdminOv, unauthAdminGrowth, unauthAdminMkt] = await Promise.all([
+    req('/api/admin/overview'),
+    req('/api/admin/growth/overview'),
+    req('/api/admin/marketing/overview')
+  ]);
+  assert.equal(unauthAdminOv.status, 401);
+  assert.equal(unauthAdminGrowth.status, 401);
+  assert.equal(unauthAdminMkt.status, 401);
+
   const forbiddenAdmin = await req('/api/admin/overview', {
     headers: { Authorization: `Bearer ${userToken}` }
   });
@@ -2372,4 +2381,57 @@ try {
 } finally {
   server.close();
   fs.rmSync(tmpDataDir, { recursive: true, force: true });
+}
+
+// 5. Prueba unitaria del circuito anti-bucle cliente ante sesiones expiradas y extensión v1.0.2
+{
+  const makeStorage = () => {
+    const map = new Map();
+    return {
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => map.set(k, String(v)),
+      removeItem: (k) => map.delete(k)
+    };
+  };
+  const postedMessages = [];
+  const listeners = new Map();
+  globalThis.localStorage = makeStorage();
+  globalThis.sessionStorage = makeStorage();
+  globalThis.document = { documentElement: { dataset: { submittExtInstalled: '1' } } };
+  globalThis.window = {
+    location: { origin: 'https://submittcv.com', href: 'https://submittcv.com/admin', hash: '', pathname: '/admin', search: '' },
+    postMessage: (msg) => postedMessages.push(msg),
+    addEventListener: (ev, fn) => {
+      if (!listeners.has(ev)) listeners.set(ev, []);
+      listeners.get(ev).push(fn);
+    },
+    removeEventListener: (ev, fn) => {
+      if (!listeners.has(ev)) return;
+      listeners.set(ev, listeners.get(ev).filter((f) => f !== fn));
+    }
+  };
+
+  const { clearAuthLoopState, handleInvalidSession } = await import('../web/js/api.js');
+  localStorage.setItem('submitt_token', 'expired.dead.jwt.123');
+
+  const firstBounce = await handleInvalidSession('expired.dead.jwt.123', '/login');
+  assert.equal(firstBounce.loopDetected, false);
+  assert.equal(localStorage.getItem('submitt_token'), null);
+  assert.equal(window.location.href, '/login?session_expired=1');
+  assert.ok(postedMessages.some((m) => m?.type === 'SUBMITT_AUTH_LOGOUT'));
+
+  // Simular extensión antigua re-inyectando exactamente el mismo token muerto
+  window.location.href = 'https://submittcv.com/cuenta';
+  localStorage.setItem('submitt_token', 'expired.dead.jwt.123');
+  const secondBounce = await handleInvalidSession('expired.dead.jwt.123', '/login');
+  assert.equal(secondBounce.loopDetected, true);
+  assert.equal(localStorage.getItem('submitt_token'), null);
+  assert.equal(window.location.href, 'https://submittcv.com/cuenta');
+
+  clearAuthLoopState();
+  localStorage.setItem('submitt_token', 'another.dead.jwt.456');
+  const freshAfterReset = await handleInvalidSession('another.dead.jwt.456', '/login');
+  assert.equal(freshAfterReset.loopDetected, false);
+  assert.equal(window.location.href, '/login?session_expired=1');
+  console.log('✓ Circuito anti-bucle de sesión (/admin <-> /cuenta <-> /login) verificado');
 }

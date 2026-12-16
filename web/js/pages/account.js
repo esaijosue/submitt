@@ -8,7 +8,7 @@ import {
   ROUTES
 } from '../config.js';
 import { WEB_COPY } from '../copy.es.js';
-import { ApiError, apiFetch, clearToken, getToken } from '../api.js';
+import { ApiError, apiFetch, clearAuthLoopState, getToken, handleInvalidSession } from '../api.js';
 import { trackEvent } from '../analytics.js';
 import {
   escapeHtml,
@@ -352,6 +352,7 @@ export function initAccountPage() {
   });
 
   async function refreshAccountData() {
+    const activeToken = getToken();
     try {
       const [me, appsRes, plansRes, refRes] = await Promise.all([
         apiFetch(ENDPOINTS.me),
@@ -359,6 +360,7 @@ export function initAccountPage() {
         apiFetch(ENDPOINTS.billingPlans),
         apiFetch(ENDPOINTS.growthReferralSummary).catch(() => null)
       ]);
+      clearAuthLoopState();
       lastAccountData = me;
 
       if (refRes) {
@@ -449,8 +451,16 @@ export function initAccountPage() {
       syncOnboardingCard(me, lastApplications);
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        clearToken();
-        window.location.href = ROUTES.login;
+        const out = await handleInvalidSession(activeToken, ROUTES.login);
+        if (out?.loopDetected) {
+          document.querySelector('.nav-item[data-tab="apps"]')?.click();
+          if (appsMsg) {
+            appsMsg.innerHTML = `${escapeHtml(WEB_COPY.auth.sessionExpiredNotice)} <a href="${ROUTES.login}?session_expired=1" class="btn btn-primary btn-sm ml-sm">${escapeHtml(WEB_COPY.auth.sessionExpiredAction)}</a>`;
+            appsMsg.className = 'notice err';
+            appsMsg.classList.remove('hidden');
+          }
+          tbody.innerHTML = `<tr><td colspan="6" class="small muted">${escapeHtml(WEB_COPY.auth.sessionExpiredNotice)}</td></tr>`;
+        }
         return;
       }
       tbody.innerHTML = `<tr><td colspan="6" class="small muted">${escapeHtml(err.message || WEB_COPY.common.unexpectedError)}</td></tr>`;

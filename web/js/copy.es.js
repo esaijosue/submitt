@@ -26,7 +26,9 @@ export const WEB_COPY = {
     googleSuspended: 'Cuenta suspendida.',
     forgotSentNotice: 'Si tu correo está registrado, recibirás un enlace para restablecer tu contraseña.',
     passwordMismatch: 'Las contraseñas no coinciden.',
-    resetSuccessNotice: 'Contraseña actualizada. Ya puedes iniciar sesión con tu nueva clave.'
+    resetSuccessNotice: 'Contraseña actualizada. Ya puedes iniciar sesión con tu nueva clave.',
+    sessionExpiredNotice: 'Tu sesión anterior expiró. Inicia sesión nuevamente para continuar.',
+    sessionExpiredAction: 'Ir a iniciar sesión'
   },
   cv: {
     viewPdf: 'Ver CV',

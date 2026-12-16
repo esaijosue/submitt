@@ -1,6 +1,6 @@
 import { ROUTES } from './js/config.js';
 import { WEB_COPY } from './js/copy.es.js';
-import { clearToken, getToken } from './js/api.js';
+import { clearAuthLoopState, clearSessionAndNotifyExtension, getToken } from './js/api.js';
 import { bindGlobalCtaTracking, captureRefFromUrl, initAnalytics } from './js/analytics.js';
 import { initThemeSwitcher } from './js/theme.js';
 import { initSidebarCollapse, initTabs } from './js/sidebar.js';
@@ -39,8 +39,9 @@ if (getToken()) {
 
 const logoutBtn = document.getElementById('logoutBtn');
 if (logoutBtn) {
-  logoutBtn.addEventListener('click', () => {
-    clearToken({ notifyExtension: true });
+  logoutBtn.addEventListener('click', async () => {
+    clearAuthLoopState();
+    await clearSessionAndNotifyExtension({ waitForExtensionMs: 120, postSendWaitMs: 160 });
     window.location.href = ROUTES.login;
   });
 }

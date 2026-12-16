@@ -1,6 +1,6 @@
 import { ADMIN_CREDIT_DELTAS, ENDPOINTS, ROUTES } from '../config.js';
 import { WEB_COPY } from '../copy.es.js';
-import { ApiError, apiFetch, clearToken, getToken } from '../api.js';
+import { ApiError, apiFetch, clearAuthLoopState, getToken, handleInvalidSession } from '../api.js';
 import { escapeHtml, formatDatePe, setNotice, withButtonBusy } from '../dom.js';
 import { createAdminMarketingController } from './admin-marketing.js';
 import { createAdminGrowthController } from './admin-growth.js';
@@ -305,8 +305,10 @@ export function initAdminPage() {
   });
 
   async function refreshAdminOverview() {
+    const activeToken = getToken();
     try {
       const data = await apiFetch(ENDPOINTS.adminOverview);
+      clearAuthLoopState();
       document.getElementById('adminStats').innerHTML = renderStatsHtml(data.metrics);
 
       document.getElementById('llmProvider').value = data.settings.llm.provider;
@@ -323,8 +325,15 @@ export function initAdminPage() {
       if (telemetryEl) telemetryEl.innerHTML = renderTelemetryHtml(data.telemetryAlerts || []);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        clearToken();
-        window.location.href = ROUTES.login;
+        const out = await handleInvalidSession(activeToken, ROUTES.login);
+        if (out?.loopDetected) {
+          document.getElementById('adminStats').innerHTML = `
+            <p class="notice err">
+              ${escapeHtml(WEB_COPY.auth.sessionExpiredNotice)}
+              <a href="${ROUTES.login}?session_expired=1" class="btn btn-primary btn-sm ml-sm">${escapeHtml(WEB_COPY.auth.sessionExpiredAction)}</a>
+            </p>
+          `;
+        }
         return;
       }
       if (err instanceof ApiError && err.status === 403) {

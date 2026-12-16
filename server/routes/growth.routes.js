@@ -112,7 +112,10 @@ export async function handleGrowthRoutes({ req, res, pathname, repo, config, rea
   }
 
   const admin = await getAuthUser(req, repo, config.jwtSecret);
-  if (!admin || admin.role !== 'admin') {
+  if (!admin) {
+    throw httpError.unauthorized();
+  }
+  if (admin.role !== 'admin') {
     throw httpError.forbidden();
   }
 

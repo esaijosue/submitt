@@ -1,6 +1,6 @@
-import { ENDPOINTS, ROUTES } from '../config.js';
+import { ENDPOINTS, MSG_TYPES, ROUTES } from '../config.js';
 import { WEB_COPY } from '../copy.es.js';
-import { apiFetch, consumeHashToken, getToken, setToken } from '../api.js';
+import { ApiError, apiFetch, clearAuthLoopState, clearSessionAndNotifyExtension, consumeHashToken, getToken, setToken } from '../api.js';
 import { getStoredRefCode, trackEvent } from '../analytics.js';
 import { setNotice, withButtonBusy } from '../dom.js';
 
@@ -148,6 +148,17 @@ export function initAuthPage() {
   });
 
   const authErrorCode = params.get('auth_error');
+  const sessionExpired = params.get('session_expired') === '1';
+  if (sessionExpired) {
+    setNotice(msgEl, WEB_COPY.auth.sessionExpiredNotice, 'err');
+    window.postMessage({ type: MSG_TYPES.authLogout }, window.location.origin);
+    window.addEventListener('message', (event) => {
+      if (event.source !== window || event.origin !== window.location.origin) return;
+      if (event.data?.type === 'SUBMITT_EXT_READY') {
+        window.postMessage({ type: MSG_TYPES.authLogout }, window.location.origin);
+      }
+    });
+  }
   if (authErrorCode && GOOGLE_ERROR_COPY[authErrorCode]) {
     setNotice(msgEl, GOOGLE_ERROR_COPY[authErrorCode](), 'err');
     params.delete('auth_error');
@@ -158,6 +169,7 @@ export function initAuthPage() {
   if (window.location.hash.startsWith('#oauth_token=')) {
     const oauthToken = consumeHashToken('#oauth_token=');
     if (oauthToken) {
+      clearAuthLoopState();
       setToken(oauthToken);
       trackEvent('login', { method: 'google', ext_auth: isExtAuth });
       if (isExtAuth) {
@@ -177,10 +189,16 @@ export function initAuthPage() {
     apiFetch(ENDPOINTS.me)
       .then((me) => {
         if (me?.user) {
+          clearAuthLoopState();
           window.location.href = resolvePostLoginUrl(me.user);
         }
       })
-      .catch(() => {});
+      .catch(async (err) => {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          await clearSessionAndNotifyExtension({ waitForExtensionMs: 350, postSendWaitMs: 160 });
+          setNotice(msgEl, WEB_COPY.auth.sessionExpiredNotice, 'err');
+        }
+      });
   }
 
   loginForm.addEventListener('submit', (e) => {
@@ -201,6 +219,7 @@ export function initAuthPage() {
             ...(storedRef ? { referralCode: storedRef } : {})
           })
         });
+        clearAuthLoopState();
         setToken(data.token);
         trackEvent(authMode === 'login' ? 'login' : 'sign_up', {
           method: 'email',
