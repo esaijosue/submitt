@@ -298,9 +298,20 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
       extractionMethod: 'portal_sync',
       rawText: '',
       pdfBase64: '',
+      cvFingerprint: '',
       structured: {},
       preferences: buildDefaultPreferences(config)
     };
+
+    const portalFingerprint = buildCvFingerprint(portalText);
+    const canAuditTrial = user.planId === 'free' && user.creditsBalance > 0 && user.role !== 'admin';
+    if (canAuditTrial && !existing.structured?.fullName && portalFingerprint) {
+      const isDupPortal = await repo.hasDuplicateTrialProfile({ excludeUserId: user.id, cvFingerprint: portalFingerprint, phoneTail: '' });
+      if (isDupPortal) {
+        await repo.adjustUserCredits(user.id, -user.creditsBalance, { planId: 'free' });
+        throw httpError.paymentRequired(MESSAGES.profile.duplicateFreeTrialBlocked);
+      }
+    }
 
     const settings = await repo.getSettings();
     const { profilePatch, preferencesPatch, usage } = await mergeProfileWithPortalGateway({
@@ -337,9 +348,19 @@ export async function handleProfileRoutes({ req, res, pathname, repo, config, re
       extractionMethod: existing.extractionMethod || 'portal_sync',
       rawText: existing.rawText || portalText.slice(0, 8000),
       pdfBase64: existing.pdfBase64 || '',
+      cvFingerprint: existing.cvFingerprint || portalFingerprint,
       structured: nextStructured,
       preferences: nextPrefs
     });
+
+    const mergedPhoneTail = normalizePhoneTail(nextStructured.phone);
+    if (canAuditTrial && !existing.structured?.phone && mergedPhoneTail) {
+      const isDupPhone = await repo.hasDuplicateTrialProfile({ excludeUserId: user.id, cvFingerprint: '', phoneTail: mergedPhoneTail });
+      if (isDupPhone) {
+        await repo.adjustUserCredits(user.id, -user.creditsBalance, { planId: 'free' });
+        throw httpError.paymentRequired(MESSAGES.profile.duplicateFreeTrialBlocked);
+      }
+    }
 
     realtime?.emitSync(user.id, 'profile');
     sendJson(req, res, 200, {

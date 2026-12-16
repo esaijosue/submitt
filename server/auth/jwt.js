@@ -75,6 +75,28 @@ export function sanitizeUser(user) {
   };
 }
 
+export function sanitizeAdminUser(user) {
+  return {
+    ...sanitizeUser(user),
+    authMethod: user.googleSub ? 'google' : 'email',
+    signupSource: user.signupSource || '',
+    signupLandingPath: user.signupLandingPath || '',
+    signupReferrer: user.signupReferrer || '',
+    signupNetwork: user.signupNetwork || '',
+    hasProfile: Boolean(user.hasProfile),
+    cvFileName: user.cvFileName || '',
+    profilePhone: user.profilePhone || '',
+    appsCount: Number(user.appsCount || 0),
+    lastAppliedAt: user.lastAppliedAt || null
+  };
+}
+
+export function hashNetworkTag(rawIp, secret) {
+  const cleanIp = String(rawIp || '').trim();
+  if (!cleanIp || cleanIp === 'unknown') return '';
+  return crypto.createHmac('sha256', String(secret || 'submitt-net')).update(cleanIp).digest('hex').slice(0, 8);
+}
+
 export async function getAuthUser(req, repo, jwtSecret) {
   const authHeader = req.headers.authorization || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';

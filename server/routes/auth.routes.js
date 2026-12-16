@@ -10,6 +10,7 @@ import {
   verifyToken,
   sanitizeUser,
   getAuthUser,
+  hashNetworkTag,
   timingSafeEqualHex,
   signPasswordResetToken,
   verifyPasswordResetToken
@@ -32,6 +33,14 @@ function redirectLocation(res, location, extraHeaders = {}) {
   res.end();
 }
 
+function normalizeAttributionPayload(raw = {}) {
+  return {
+    signupSource: String(raw?.source || raw?.utmSource || '').trim().toLowerCase().replace(/[^a-z0-9._:-]/g, '').slice(0, 60),
+    signupLandingPath: String(raw?.landingPath || '').trim().slice(0, 120),
+    signupReferrer: String(raw?.referrer || '').trim().slice(0, 200)
+  };
+}
+
 export async function handleAuthRoutes({ req, res, pathname, repo, config, authLimiter, registerDailyLimiter }) {
   if (req.method === 'GET' && pathname === '/api/auth/providers') {
     sendJson(req, res, 200, {
@@ -46,6 +55,11 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
     const reqUrl = new URL(req.url || '/', 'http://localhost');
     const extAuth = reqUrl.searchParams.get('ext_auth') === '1';
     const refCode = normalizeGrowthCode(reqUrl.searchParams.get('ref') || '');
+    const attr = normalizeAttributionPayload({
+      source: reqUrl.searchParams.get('src') || '',
+      landingPath: reqUrl.searchParams.get('land') || '',
+      referrer: reqUrl.searchParams.get('ref_host') || ''
+    });
 
     if (!config.google?.clientId || !config.google?.clientSecret) {
       redirectLocation(res, `/login?auth_error=google_not_configured${extAuth ? '&ext_auth=1' : ''}`);
@@ -53,7 +67,14 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
     }
 
     const nonce = crypto.randomBytes(16).toString('hex');
-    const state = signOAuthState({ nonce, extAuth, ref: refCode }, config.jwtSecret);
+    const state = signOAuthState({
+      nonce,
+      extAuth,
+      ref: refCode,
+      src: attr.signupSource,
+      land: attr.signupLandingPath,
+      refHost: attr.signupReferrer
+    }, config.jwtSecret);
     const redirectUri = `${config.appUrl}/api/auth/google/callback`;
     const isSecure = config.appUrl.startsWith('https://');
     const cookie = `submitt_oauth_nonce=${encodeURIComponent(nonce)}; HttpOnly; SameSite=Lax; Path=/api/auth/google/callback; Max-Age=600${isSecure ? '; Secure' : ''}`;
@@ -113,6 +134,19 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
         timeoutMs: config.externalTimeoutMs
       });
 
+      const clientIp = getClientIp(req, config);
+      const alreadyExists = typeof repo.findExistingAuthUser === 'function'
+        ? await repo.findExistingAuthUser({ email: googleUser.email, googleSub: googleUser.googleSub })
+        : false;
+      if (!alreadyExists && registerDailyLimiter) {
+        try {
+          registerDailyLimiter.consume(`auth:reg24h:${clientIp}`);
+        } catch {
+          redirectLocation(res, `/login?auth_error=register_daily_limit${extQuery}`, { 'Set-Cookie': clearCookie });
+          return true;
+        }
+      }
+
       const plans = await repo.getPlans();
       const freePlan = plans.find((p) => p.id === 'free') || { credits: 10, dailyLimit: 10 };
       const randomPasswordHash = await makePasswordHash(crypto.randomBytes(32).toString('hex'));
@@ -125,7 +159,11 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
         passwordHash: randomPasswordHash,
         freePlan,
         googleSub: googleUser.googleSub,
-        referredBy: parsedState?.ref || ''
+        referredBy: parsedState?.ref || '',
+        signupSource: parsedState?.src || '',
+        signupLandingPath: parsedState?.land || '',
+        signupReferrer: parsedState?.refHost || '',
+        signupNetwork: hashNetworkTag(clientIp, config.jwtSecret)
       });
 
       if (user.status !== 'active') {
@@ -181,6 +219,7 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
     const plans = await repo.getPlans();
     const freePlan = plans.find((p) => p.id === 'free') || { credits: 10, dailyLimit: 10 };
     const passwordHash = await makePasswordHash(password);
+    const attr = normalizeAttributionPayload(body.attribution || {});
 
     const user = await repo.createUserWithBootstrap({
       id: newId('usr'),
@@ -189,7 +228,9 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
       fullName: fullName || email.split('@')[0],
       passwordHash,
       freePlan,
-      referredBy: body.referralCode || ''
+      referredBy: body.referralCode || '',
+      ...attr,
+      signupNetwork: hashNetworkTag(clientIp, config.jwtSecret)
     });
 
     void sendTransactionalEmail({ repo, config, kind: 'welcome', user });

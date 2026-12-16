@@ -29,6 +29,12 @@
             <span class="nav-label">Resumen</span>
           </span>
         </button>
+        <button type="button" class="nav-item" data-tab="activity" title="Actividad y Leads">
+          <span class="nav-item-left">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span class="nav-label">Actividad y Leads</span>
+          </span>
+        </button>
         <button type="button" class="nav-item" data-tab="payments" title="Pagos">
           <span class="nav-item-left">
             <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
@@ -97,43 +103,125 @@
 
   <main class="main-pane">
     <section id="tab-overview">
-      <div class="pane-head">
+      <div class="pane-head wrap">
         <h1 class="pane-title">Resumen</h1>
+        <div class="row gap-sm wrap">
+          <button type="button" id="adminRefreshBtn" class="btn btn-secondary btn-sm">Actualizar</button>
+          <button type="button" id="adminExportCsvBtn" class="btn btn-secondary btn-sm">Exportar CSV</button>
+        </div>
       </div>
 
-      <section class="stats-row" id="adminStats"></section>
+      <section class="stats-row admin-stats-5" id="adminStats"></section>
       <p id="adminActionMsg" class="notice hidden mb-md"></p>
 
+      <div id="adminSourcesStrip" class="admin-sources-strip hidden" aria-label="Canales de registro"></div>
+
       <div class="panel panel-table">
-        <div class="row between wrap admin-table-toolbar">
-          <div class="row gap-sm">
-            <h2 class="panel-title">Usuarios</h2>
-            <span id="adminUsersCount" class="pill">0</span>
+        <div class="admin-table-toolbar stack-sm">
+          <div class="row between wrap gap-sm">
+            <div class="row gap-sm wrap">
+              <h2 class="panel-title">Usuarios</h2>
+              <span id="adminUsersCount" class="pill">0</span>
+            </div>
+            <input type="text" id="adminUsersSearch" class="admin-search-input" placeholder="Buscar por correo, nombre, plan o origen..." />
           </div>
-          <input type="text" id="adminUsersSearch" class="admin-search-input" placeholder="Buscar por correo, nombre o plan..." />
+          <div id="adminUsersFilterGroup" class="admin-filter-pills" role="group" aria-label="Filtrar usuarios"></div>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Usuario</th>
-              <th>Plan</th>
-              <th>Saldo</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody id="adminUsersBody"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Origen y red</th>
+                <th>CV y envios</th>
+                <th>Plan y saldo</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="adminUsersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-activity" class="hidden">
+      <div class="pane-head wrap">
+        <h1 class="pane-title">Actividad y Leads</h1>
+      </div>
+
+      <p id="adminActivityMsg" class="notice hidden mb-md"></p>
+
+      <div class="panel panel-table mb-md">
+        <div class="row between wrap gap-sm admin-table-toolbar">
+          <div class="row gap-sm wrap">
+            <h2 class="panel-title">Postulaciones recientes</h2>
+            <span id="adminAppsCount" class="pill">0</span>
+          </div>
+          <input type="text" id="adminAppsSearch" class="admin-search-input" placeholder="Buscar por correo, cargo, empresa o portal..." />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Oferta</th>
+                <th>Portal</th>
+                <th>Estado</th>
+                <th>Consumo</th>
+                <th>Fecha</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="adminRecentAppsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+          <div class="panel panel-table">
+        <div class="row between wrap gap-sm admin-table-toolbar">
+          <div class="row gap-sm wrap">
+            <h2 class="panel-title">Leads de /evaluar-cv</h2>
+            <span id="adminLeadsCount" class="pill">0</span>
+          </div>
+          <input type="text" id="adminLeadsSearch" class="admin-search-input" placeholder="Buscar por correo, puesto o pais..." />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Correo y resumen</th>
+                <th>Puesto objetivo</th>
+                <th>Puntaje</th>
+                <th>Fecha</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="adminLeadsBody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
     <section id="tab-payments" class="hidden">
-      <div class="pane-head">
+      <div class="pane-head wrap">
         <h1 class="pane-title">Pagos</h1>
       </div>
 
-      <div class="panel">
-        <div id="adminPaymentsList" class="stack"></div>
+      <p id="adminPaymentsMsg" class="notice hidden mb-md"></p>
+
+      <div class="panel panel-table">
+        <div class="admin-table-toolbar stack-sm">
+          <div class="row between wrap gap-sm">
+            <div class="row gap-sm wrap">
+              <h2 class="panel-title">Comprobantes y ordenes</h2>
+              <span id="adminPaymentsCount" class="pill">0</span>
+            </div>
+            <input type="text" id="adminPaymentsSearch" class="admin-search-input" placeholder="Buscar por correo, plan o referencia..." />
+          </div>
+          <div id="adminPaymentsFilterGroup" class="admin-filter-pills" role="group" aria-label="Filtrar pagos"></div>
+        </div>
+        <div id="adminPaymentsList" class="stack admin-list-pad"></div>
       </div>
     </section>
 
@@ -143,7 +231,7 @@
       </div>
 
       <div class="panel stack">
-        <div class="panel-head"><h2 class="panel-title">Proveedor LLM</h2></div>
+        <div class="panel-head"><h2 class="panel-title">Proveedor LLM y costos</h2></div>
         <div class="grid-2">
           <label class="field">
             <span>Proveedor</span>
@@ -161,12 +249,22 @@
             <input type="text" id="llmModel" />
           </label>
         </div>
-        <label class="field">
-          <span>Base URL</span>
-          <input type="text" id="llmBaseUrl" placeholder="Opcional" />
-        </label>
-        <div class="row">
-          <button id="saveLlmBtn" class="btn btn-primary">Guardar modelo</button>
+        <div class="grid-3">
+          <label class="field">
+            <span>Base URL</span>
+            <input type="text" id="llmBaseUrl" placeholder="Opcional" />
+          </label>
+          <label class="field">
+            <span>Caracteres maximos por aviso</span>
+            <input type="number" id="llmMaxChars" min="500" max="16000" step="100" />
+          </label>
+          <label class="field">
+            <span>Tipo de cambio USD a PEN</span>
+            <input type="number" id="llmUsdToPen" min="1" max="10" step="0.01" />
+          </label>
+        </div>
+        <div class="row wrap">
+          <button type="button" id="saveLlmBtn" class="btn btn-primary">Guardar configuracion</button>
           <p id="llmMsg" class="notice ok hidden m-0"></p>
         </div>
       </div>
@@ -175,25 +273,42 @@
         <div class="panel-head"><h2 class="panel-title">Selectores remotos</h2></div>
         <div class="grid-2">
           <div class="stack">
+            <div class="row between wrap">
+              <span class="semibold small">Computrabajo</span>
+              <label class="check-row small">
+                <input type="checkbox" id="portalComputrabajoEnabled" checked />
+                <span>Portal activo</span>
+              </label>
+            </div>
             <label class="field">
-              <span>Computrabajo</span>
+              <span>JSON de selectores</span>
               <textarea id="selComputrabajo" rows="9" class="mono"></textarea>
             </label>
-            <button class="btn btn-secondary save-portal-btn" data-portal="computrabajo">Actualizar</button>
+            <button type="button" class="btn btn-secondary save-portal-btn" data-portal="computrabajo">Actualizar</button>
           </div>
           <div class="stack">
+            <div class="row between wrap">
+              <span class="semibold small">Bumeran</span>
+              <label class="check-row small">
+                <input type="checkbox" id="portalBumeranEnabled" checked />
+                <span>Portal activo</span>
+              </label>
+            </div>
             <label class="field">
-              <span>Bumeran</span>
+              <span>JSON de selectores</span>
               <textarea id="selBumeran" rows="9" class="mono"></textarea>
             </label>
-            <button class="btn btn-secondary save-portal-btn" data-portal="bumeran">Actualizar</button>
+            <button type="button" class="btn btn-secondary save-portal-btn" data-portal="bumeran">Actualizar</button>
           </div>
         </div>
         <p id="portalSaveMsg" class="notice ok hidden"></p>
       </div>
 
       <div class="panel stack">
-        <div class="panel-head"><h2 class="panel-title">Alertas de selectores</h2></div>
+        <div class="row between wrap gap-sm">
+          <h2 class="panel-title">Alertas de selectores</h2>
+          <button type="button" id="clearTelemetryBtn" class="btn btn-ghost btn-sm">Limpiar alertas</button>
+        </div>
         <div id="adminTelemetryList" class="stack"></div>
       </div>
     </section>
@@ -673,6 +788,17 @@
         </div>
       </section>
     </section>
+
+    <div id="adminUserModal" class="mkt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="adminUserModalTitle">
+      <div class="mkt-modal-card admin-modal-card stack">
+        <div class="row between gap-sm">
+          <h2 id="adminUserModalTitle" class="panel-title">Ficha de usuario</h2>
+          <button type="button" id="adminUserModalClose" class="btn btn-ghost btn-sm" aria-label="Cerrar">✕</button>
+        </div>
+        <p id="adminUserModalMsg" class="notice hidden m-0"></p>
+        <div id="adminUserModalBody" class="stack"></div>
+      </div>
+    </div>
 
     <div id="adminConfirmModal" class="mkt-modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="mkt-modal-card stack">

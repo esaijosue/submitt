@@ -53,6 +53,10 @@ const mapUser = (r) => r && ({
   referralCode: r.referral_code || '',
   referredBy: r.referred_by || '',
   userReferralRewarded: Boolean(r.user_referral_rewarded),
+  signupSource: r.signup_source || '',
+  signupLandingPath: r.signup_landing_path || '',
+  signupReferrer: r.signup_referrer || '',
+  signupNetwork: r.signup_network || '',
   createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
 });
 
@@ -255,26 +259,35 @@ export async function createPostgresRepo(config) {
       const { rows } = await pool.query(`SELECT value FROM settings WHERE key = 'app'`);
       return rows[0]?.value || defaultSettings(config);
     },
-    async updateLlmSettings(llmPatch) {
+    async updateSettingsConfig({ llmPatch, usdToPen } = {}) {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
         const { rows } = await client.query(`SELECT value FROM settings WHERE key = 'app' FOR UPDATE`);
         const current = rows[0]?.value || defaultSettings(config);
-        current.llm = { ...current.llm, ...llmPatch };
+        if (llmPatch) {
+          current.llm = { ...current.llm, ...llmPatch };
+        }
+        if (Number.isFinite(Number(usdToPen)) && Number(usdToPen) > 0) {
+          current.usdToPen = Number(Number(usdToPen).toFixed(3));
+        }
         await client.query(
           `INSERT INTO settings (key, value, updated_at) VALUES ('app', $1::jsonb, NOW())
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
           [JSON.stringify(current)]
         );
         await client.query('COMMIT');
-        return current.llm;
+        return current;
       } catch (err) {
         await client.query('ROLLBACK');
         throw err;
       } finally {
         client.release();
       }
+    },
+    async updateLlmSettings(llmPatch) {
+      const updated = await this.updateSettingsConfig({ llmPatch });
+      return updated.llm;
     },
     async getPlans() {
       const { rows } = await pool.query(`SELECT * FROM plans ORDER BY price_pen ASC`);
@@ -364,11 +377,37 @@ export async function createPostgresRepo(config) {
       );
       return mapUser(upd[0]);
     },
+    async findExistingAuthUser({ email = '', googleSub = '' }) {
+      const canon = canonicalizeEmail(email);
+      if (googleSub) {
+        const bySub = await pool.query(`SELECT id FROM users WHERE google_sub = $1 AND google_sub <> '' LIMIT 1`, [googleSub]);
+        if (bySub.rows[0]) return true;
+      }
+      if (email || canon) {
+        const byEmail = await pool.query(
+          `SELECT id FROM users WHERE email = $1 OR ($2 <> '' AND canonical_email = $2) LIMIT 1`,
+          [email, canon]
+        );
+        if (byEmail.rows[0]) return true;
+      }
+      return false;
+    },
     async countUsers() {
       const { rows } = await pool.query(`SELECT COUNT(*)::int AS c FROM users`);
       return rows[0].c;
     },
-    async createUserWithBootstrap({ id, email, fullName, passwordHash, freePlan, referredBy = '' }) {
+    async createUserWithBootstrap({
+      id,
+      email,
+      fullName,
+      passwordHash,
+      freePlan,
+      referredBy = '',
+      signupSource = '',
+      signupLandingPath = '',
+      signupReferrer = '',
+      signupNetwork = ''
+    }) {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
@@ -388,8 +427,8 @@ export async function createPostgresRepo(config) {
         const referralCode = generateShortCode('SUB', 6);
         const cleanRefBy = normalizeGrowthCode(referredBy);
         const { rows } = await client.query(
-          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, marketing_opt_in, unsubscribe_token, referral_code, referred_by, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE, $12, $13, $14, 'active') RETURNING *`,
+          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, marketing_opt_in, unsubscribe_token, referral_code, referred_by, signup_source, signup_landing_path, signup_referrer, signup_network, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE, $12, $13, $14, $15, $16, $17, $18, 'active') RETURNING *`,
           [
             id,
             email,
@@ -404,7 +443,11 @@ export async function createPostgresRepo(config) {
             isFirstUser ? null : computeCycleExpiryIso(),
             unsubToken,
             referralCode,
-            cleanRefBy
+            cleanRefBy,
+            String(signupSource || '').slice(0, 60),
+            String(signupLandingPath || '').slice(0, 120),
+            String(signupReferrer || '').slice(0, 200),
+            String(signupNetwork || '').slice(0, 32)
           ]
         );
         await client.query('COMMIT');
@@ -419,7 +462,19 @@ export async function createPostgresRepo(config) {
         client.release();
       }
     },
-    async findOrCreateGoogleUser({ id, email, fullName, passwordHash, freePlan, googleSub, referredBy = '' }) {
+    async findOrCreateGoogleUser({
+      id,
+      email,
+      fullName,
+      passwordHash,
+      freePlan,
+      googleSub,
+      referredBy = '',
+      signupSource = '',
+      signupLandingPath = '',
+      signupReferrer = '',
+      signupNetwork = ''
+    }) {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
@@ -451,8 +506,8 @@ export async function createPostgresRepo(config) {
         const referralCode = generateShortCode('SUB', 6);
         const cleanRefBy = normalizeGrowthCode(referredBy);
         const { rows } = await client.query(
-          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, marketing_opt_in, unsubscribe_token, referral_code, referred_by, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE, $12, $13, $14, 'active') RETURNING *`,
+          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, marketing_opt_in, unsubscribe_token, referral_code, referred_by, signup_source, signup_landing_path, signup_referrer, signup_network, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE, $12, $13, $14, $15, $16, $17, $18, 'active') RETURNING *`,
           [
             id,
             email,
@@ -467,7 +522,11 @@ export async function createPostgresRepo(config) {
             isFirstUser ? null : computeCycleExpiryIso(),
             unsubToken,
             referralCode,
-            cleanRefBy
+            cleanRefBy,
+            String(signupSource || '').slice(0, 60),
+            String(signupLandingPath || '').slice(0, 120),
+            String(signupReferrer || '').slice(0, 200),
+            String(signupNetwork || '').slice(0, 32)
           ]
         );
         await client.query('COMMIT');
@@ -523,9 +582,66 @@ export async function createPostgresRepo(config) {
       );
       return rows[0] ? mapUser(rows[0]) : null;
     },
+    async setUserStatus(userId, status) {
+      const { rows } = await pool.query(
+        `UPDATE users SET status = $1 WHERE id = $2 RETURNING *`,
+        [status, userId]
+      );
+      return rows[0] ? mapUser(rows[0]) : null;
+    },
     async deleteUser(userId) {
       const { rows } = await pool.query(`DELETE FROM users WHERE id = $1 RETURNING id`, [userId]);
       return Boolean(rows[0]);
+    },
+    async deleteApplicationById(appId) {
+      const { rows } = await pool.query(`DELETE FROM applications WHERE id = $1 RETURNING id`, [appId]);
+      return Boolean(rows[0]);
+    },
+    async deletePaymentById(paymentId) {
+      const cur = await this.findPaymentById(paymentId);
+      if (!cur) return { error: 'not_found' };
+      if (cur.status === 'approved') return { error: 'already_approved' };
+      await pool.query(`DELETE FROM payments WHERE id = $1`, [paymentId]);
+      return { ok: true };
+    },
+    async deleteCvEvalLead(leadId) {
+      const { rows } = await pool.query(`DELETE FROM cv_eval_leads WHERE id = $1 RETURNING id`, [leadId]);
+      return Boolean(rows[0]);
+    },
+    async deleteTelemetryAlert(alertId) {
+      if (!alertId) {
+        const { rowCount } = await pool.query(`DELETE FROM telemetry_alerts`);
+        return rowCount;
+      }
+      const { rows } = await pool.query(`DELETE FROM telemetry_alerts WHERE id = $1 RETURNING id`, [alertId]);
+      return rows.length;
+    },
+    async getAdminUserDetail(userId) {
+      const user = await this.findUserById(userId);
+      if (!user) return null;
+      const [profileRes, appsRes, paysRes] = await Promise.all([
+        pool.query(
+          `SELECT file_name, extraction_method, structured, preferences, updated_at FROM candidate_profiles WHERE user_id = $1`,
+          [userId]
+        ),
+        pool.query(`SELECT * FROM applications WHERE user_id = $1 ORDER BY applied_at DESC LIMIT 40`, [userId]),
+        pool.query(`SELECT * FROM payments WHERE user_id = $1 ORDER BY created_at DESC LIMIT 30`, [userId])
+      ]);
+      const p = profileRes.rows[0];
+      return {
+        user,
+        profile: p
+          ? {
+              fileName: p.file_name,
+              extractionMethod: p.extraction_method,
+              structured: p.structured,
+              preferences: p.preferences,
+              updatedAt: p.updated_at instanceof Date ? p.updated_at.toISOString() : p.updated_at
+            }
+          : null,
+        applications: appsRes.rows.map(mapApp),
+        payments: paysRes.rows.map(mapPayment)
+      };
     },
     async getProfile(userId) {
       const { rows } = await pool.query(`SELECT * FROM candidate_profiles WHERE user_id = $1`, [userId]);
@@ -890,11 +1006,46 @@ export async function createPostgresRepo(config) {
       );
     },
     async getAdminOverview() {
-      const [settings, plans, usersRes, userCountRes, appAggRes, payAggRes, paysRes, portalConfigs, alertsRes] = await Promise.all([
+      const [
+        settings,
+        plans,
+        usersRes,
+        userCountRes,
+        appAggRes,
+        payAggRes,
+        paysRes,
+        portalConfigs,
+        alertsRes,
+        recentAppsRes,
+        leadsRes
+      ] = await Promise.all([
         this.getSettings(),
         this.getPlans(),
-        pool.query(`SELECT * FROM users ORDER BY created_at DESC LIMIT 200`),
-        pool.query(`SELECT COUNT(*)::int AS total_users FROM users`),
+        pool.query(`
+          SELECT
+            u.*,
+            (cp.user_id IS NOT NULL) AS has_profile,
+            COALESCE(cp.file_name, '') AS cv_file_name,
+            COALESCE(cp.structured->>'phone', '') AS profile_phone,
+            COALESCE(app_counts.apps_count, 0)::int AS apps_count,
+            app_counts.last_applied_at AS last_applied_at
+          FROM users u
+          LEFT JOIN candidate_profiles cp ON cp.user_id = u.id
+          LEFT JOIN (
+            SELECT user_id, COUNT(*)::int AS apps_count, MAX(applied_at) AS last_applied_at
+            FROM applications
+            GROUP BY user_id
+          ) app_counts ON app_counts.user_id = u.id
+          ORDER BY u.created_at DESC
+          LIMIT 250
+        `),
+        pool.query(`
+          SELECT
+            COUNT(*)::int AS total_users,
+            COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '24 hours')::int AS users_24h,
+            COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM candidate_profiles cp WHERE cp.user_id = users.id))::int AS users_with_cv
+          FROM users
+        `),
         pool.query(`
           SELECT
             COUNT(*)::int AS total_applications,
@@ -903,33 +1054,78 @@ export async function createPostgresRepo(config) {
             COALESCE(SUM(CASE WHEN (usage->>'costUsd') ~ '^[0-9]+(\\.[0-9]+)?$' THEN (usage->>'costUsd')::double precision ELSE 0 END), 0)::double precision AS total_cost_usd
           FROM applications
         `),
-        pool.query(`SELECT COALESCE(SUM(amount) FILTER (WHERE status = 'approved'), 0)::double precision AS revenue_pen FROM payments`),
+        pool.query(`
+          SELECT
+            COALESCE(SUM(amount) FILTER (WHERE status = 'approved'), 0)::double precision AS revenue_pen,
+            COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_payments_count
+          FROM payments
+        `),
         pool.query(`SELECT * FROM payments ORDER BY created_at DESC LIMIT 200`),
         this.getPortalConfigs(),
-        pool.query(`SELECT * FROM telemetry_alerts ORDER BY created_at DESC LIMIT $1`, [MAX_TELEMETRY_ALERTS])
+        pool.query(`SELECT * FROM telemetry_alerts ORDER BY created_at DESC LIMIT $1`, [MAX_TELEMETRY_ALERTS]),
+        pool.query(`
+          SELECT a.*, u.email AS user_email
+          FROM applications a
+          JOIN users u ON u.id = a.user_id
+          ORDER BY a.applied_at DESC
+          LIMIT 60
+        `),
+        this.listCvEvalLeads(100)
       ]);
 
       const agg = appAggRes.rows[0] || {};
-      const metrics = computeMetricsSummary(
+      const uStats = userCountRes.rows[0] || {};
+      const pStats = payAggRes.rows[0] || {};
+      const baseMetrics = computeMetricsSummary(
         {
           totalApplications: agg.total_applications,
           totalInputTokens: agg.total_input_tokens,
           totalOutputTokens: agg.total_output_tokens,
           totalCostUsd: agg.total_cost_usd
         },
-        payAggRes.rows[0]?.revenue_pen || 0,
-        userCountRes.rows[0]?.total_users || 0,
+        pStats.revenue_pen || 0,
+        uStats.total_users || 0,
         settings.usdToPen
       );
 
+      const mappedUsers = usersRes.rows.map((r) => ({
+        ...mapUser(r),
+        hasProfile: Boolean(r.has_profile),
+        cvFileName: r.cv_file_name || '',
+        profilePhone: r.profile_phone || '',
+        appsCount: Number(r.apps_count || 0),
+        lastAppliedAt: r.last_applied_at instanceof Date ? r.last_applied_at.toISOString() : (r.last_applied_at || null)
+      }));
+
+      const sourceMap = new Map();
+      for (const u of mappedUsers) {
+        const key = u.signupSource || (u.referredBy ? `ref:${u.referredBy}` : 'directo');
+        sourceMap.set(key, (sourceMap.get(key) || 0) + 1);
+      }
+      const sourceBreakdown = Array.from(sourceMap.entries())
+        .map(([source, count]) => ({ source, count }))
+        .sort((a, b) => b.count - a.count);
+
       return {
-        metrics,
+        metrics: {
+          ...baseMetrics,
+          users24h: Number(uStats.users_24h || 0),
+          usersWithCv: Number(uStats.users_with_cv || 0),
+          pendingPaymentsCount: Number(pStats.pending_payments_count || 0),
+          cvEvalLeadsCount: leadsRes.length
+        },
         settings,
         plans,
-        users: usersRes.rows.map(mapUser),
+        users: mappedUsers,
         payments: paysRes.rows.map(mapPayment),
         portalConfigs,
-        telemetryAlerts: alertsRes.rows.map(mapAlert)
+        telemetryAlerts: alertsRes.rows.map(mapAlert),
+        recentApplications: recentAppsRes.rows.map((r) => ({
+          ...mapApp(r),
+          userEmail: r.user_email || ''
+        })),
+        cvEvalLeads: leadsRes,
+        sourceBreakdown
       };
     },
     async getMarketingConfig() {

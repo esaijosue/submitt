@@ -123,11 +123,20 @@ export async function createLocalJsonRepo(config) {
     async getSettings() {
       return (await load()).settings;
     },
-    async updateLlmSettings(llmPatch) {
+    async updateSettingsConfig({ llmPatch, usdToPen } = {}) {
       const s = await load();
-      s.settings.llm = { ...s.settings.llm, ...llmPatch };
+      if (llmPatch) {
+        s.settings.llm = { ...s.settings.llm, ...llmPatch };
+      }
+      if (Number.isFinite(Number(usdToPen)) && Number(usdToPen) > 0) {
+        s.settings.usdToPen = Number(Number(usdToPen).toFixed(3));
+      }
       await persist();
-      return s.settings.llm;
+      return s.settings;
+    },
+    async updateLlmSettings(llmPatch) {
+      const updated = await this.updateSettingsConfig({ llmPatch });
+      return updated.llm;
     },
     async getPlans() {
       const s = await load();
@@ -182,10 +191,29 @@ export async function createLocalJsonRepo(config) {
       }
       return user;
     },
+    async findExistingAuthUser({ email = '', googleSub = '' }) {
+      const s = await load();
+      const canon = canonicalizeEmail(email);
+      return s.users.some(
+        (u) => (googleSub && u.googleSub === googleSub) || u.email === email || (canon && (u.canonicalEmail || canonicalizeEmail(u.email)) === canon)
+      );
+    },
     async countUsers() {
       return (await load()).users.length;
     },
-    async createUserWithBootstrap({ id, email, canonicalEmail, fullName, passwordHash, freePlan, referredBy = '' }) {
+    async createUserWithBootstrap({
+      id,
+      email,
+      canonicalEmail,
+      fullName,
+      passwordHash,
+      freePlan,
+      referredBy = '',
+      signupSource = '',
+      signupLandingPath = '',
+      signupReferrer = '',
+      signupNetwork = ''
+    }) {
       const s = await load();
       const canon = canonicalEmail || canonicalizeEmail(email);
       if (s.users.some((u) => u.email === email || (u.canonicalEmail || canonicalizeEmail(u.email)) === canon)) {
@@ -211,6 +239,10 @@ export async function createLocalJsonRepo(config) {
         referralCode: nextUniqueReferralCode(s.users),
         referredBy: normalizeGrowthCode(referredBy),
         userReferralRewarded: false,
+        signupSource: String(signupSource || '').slice(0, 60),
+        signupLandingPath: String(signupLandingPath || '').slice(0, 120),
+        signupReferrer: String(signupReferrer || '').slice(0, 200),
+        signupNetwork: String(signupNetwork || '').slice(0, 32),
         status: 'active',
         createdAt: new Date().toISOString()
       };
@@ -218,7 +250,20 @@ export async function createLocalJsonRepo(config) {
       await persist();
       return user;
     },
-    async findOrCreateGoogleUser({ id, email, canonicalEmail, fullName, passwordHash, freePlan, googleSub, referredBy = '' }) {
+    async findOrCreateGoogleUser({
+      id,
+      email,
+      canonicalEmail,
+      fullName,
+      passwordHash,
+      freePlan,
+      googleSub,
+      referredBy = '',
+      signupSource = '',
+      signupLandingPath = '',
+      signupReferrer = '',
+      signupNetwork = ''
+    }) {
       const s = await load();
       const canon = canonicalEmail || canonicalizeEmail(email);
       let existing = s.users.find((u) => googleSub && u.googleSub === googleSub);
@@ -266,6 +311,10 @@ export async function createLocalJsonRepo(config) {
         referralCode: nextUniqueReferralCode(s.users),
         referredBy: normalizeGrowthCode(referredBy),
         userReferralRewarded: false,
+        signupSource: String(signupSource || '').slice(0, 60),
+        signupLandingPath: String(signupLandingPath || '').slice(0, 120),
+        signupReferrer: String(signupReferrer || '').slice(0, 200),
+        signupNetwork: String(signupNetwork || '').slice(0, 32),
         status: 'active',
         createdAt: new Date().toISOString()
       };
@@ -316,6 +365,14 @@ export async function createLocalJsonRepo(config) {
       await persist();
       return { ...u };
     },
+    async setUserStatus(userId, status) {
+      const s = await load();
+      const u = s.users.find((x) => x.id === userId);
+      if (!u) return null;
+      u.status = status;
+      await persist();
+      return { ...u };
+    },
     async deleteUser(userId) {
       const s = await load();
       const idx = s.users.findIndex((x) => x.id === userId);
@@ -329,6 +386,65 @@ export async function createLocalJsonRepo(config) {
       }
       await persist();
       return true;
+    },
+    async deleteApplicationById(appId) {
+      const s = await load();
+      const before = s.applications.length;
+      s.applications = s.applications.filter((a) => a.id !== appId);
+      if (s.applications.length === before) return false;
+      await persist();
+      return true;
+    },
+    async deletePaymentById(paymentId) {
+      const s = await load();
+      const idx = s.payments.findIndex((p) => p.id === paymentId);
+      if (idx < 0) return { error: 'not_found' };
+      if (s.payments[idx].status === 'approved') return { error: 'already_approved' };
+      s.payments.splice(idx, 1);
+      await persist();
+      return { ok: true };
+    },
+    async deleteCvEvalLead(leadId) {
+      const s = await load();
+      const list = s.cvEvalLeads || [];
+      const before = list.length;
+      s.cvEvalLeads = list.filter((l) => l.id !== leadId);
+      if (s.cvEvalLeads.length === before) return false;
+      await persist();
+      return true;
+    },
+    async deleteTelemetryAlert(alertId) {
+      const s = await load();
+      const before = s.telemetryAlerts.length;
+      if (!alertId) {
+        s.telemetryAlerts = [];
+        await persist();
+        return before;
+      }
+      s.telemetryAlerts = s.telemetryAlerts.filter((a) => a.id !== alertId);
+      const removed = before - s.telemetryAlerts.length;
+      if (removed > 0) await persist();
+      return removed;
+    },
+    async getAdminUserDetail(userId) {
+      const s = await load();
+      const u = s.users.find((x) => x.id === userId);
+      if (!u) return null;
+      const prof = s.profiles[userId] || null;
+      return {
+        user: { ...u },
+        profile: prof
+          ? {
+              fileName: prof.fileName,
+              extractionMethod: prof.extractionMethod,
+              structured: prof.structured,
+              preferences: prof.preferences,
+              updatedAt: prof.updatedAt
+            }
+          : null,
+        applications: s.applications.filter((a) => a.userId === userId).slice(0, 40),
+        payments: s.payments.filter((p) => p.userId === userId).slice(0, 30)
+      };
     },
     async getProfile(userId) {
       return (await load()).profiles[userId] || null;
@@ -583,14 +699,65 @@ export async function createLocalJsonRepo(config) {
         .filter((p) => p.status === 'approved')
         .reduce((acc, p) => acc + Number(p.amount || 0), 0);
 
+      const userEmailById = new Map(s.users.map((u) => [u.id, u.email]));
+      const dayAgoMs = Date.now() - 86_400_000;
+      const leads = (s.cvEvalLeads || []).slice(0, 100);
+      const appsByUser = new Map();
+      for (const a of s.applications) {
+        const entry = appsByUser.get(a.userId) || { count: 0, lastAt: null };
+        entry.count += 1;
+        if (!entry.lastAt || a.appliedAt > entry.lastAt) entry.lastAt = a.appliedAt;
+        appsByUser.set(a.userId, entry);
+      }
+
+      const enrichedUsers = s.users
+        .slice()
+        .sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
+        .slice(0, 250)
+        .map((u) => {
+          const prof = s.profiles?.[u.id];
+          const appInfo = appsByUser.get(u.id);
+          return {
+            ...u,
+            hasProfile: Boolean(prof),
+            cvFileName: prof?.fileName || '',
+            profilePhone: prof?.structured?.phone || '',
+            appsCount: appInfo?.count || 0,
+            lastAppliedAt: appInfo?.lastAt || null
+          };
+        });
+
+      const sourceMap = new Map();
+      for (const u of enrichedUsers) {
+        const key = u.signupSource || (u.referredBy ? `ref:${u.referredBy}` : 'directo');
+        sourceMap.set(key, (sourceMap.get(key) || 0) + 1);
+      }
+      const sourceBreakdown = Array.from(sourceMap.entries())
+        .map(([source, count]) => ({ source, count }))
+        .sort((a, b) => b.count - a.count);
+
+      const baseMetrics = computeMetricsSummary(usageStats, revenuePen, s.users.length, s.settings.usdToPen);
+
       return {
-        metrics: computeMetricsSummary(usageStats, revenuePen, s.users.length, s.settings.usdToPen),
+        metrics: {
+          ...baseMetrics,
+          users24h: s.users.filter((u) => Date.parse(u.createdAt || 0) >= dayAgoMs).length,
+          usersWithCv: Object.keys(s.profiles || {}).length,
+          pendingPaymentsCount: s.payments.filter((p) => p.status === 'pending').length,
+          cvEvalLeadsCount: leads.length
+        },
         settings: s.settings,
         plans: s.plans,
-        users: s.users,
+        users: enrichedUsers,
         payments: s.payments,
         portalConfigs: s.portalConfigs,
-        telemetryAlerts: s.telemetryAlerts
+        telemetryAlerts: s.telemetryAlerts,
+        recentApplications: s.applications.slice(0, 60).map((a) => ({
+          ...a,
+          userEmail: userEmailById.get(a.userId) || ''
+        })),
+        cvEvalLeads: leads,
+        sourceBreakdown
       };
     },
     async getMarketingConfig() {

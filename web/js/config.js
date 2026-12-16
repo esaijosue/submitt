@@ -2,7 +2,8 @@ export const STORAGE_KEYS = {
   theme: 'submitt_theme',
   sidebarCollapsed: 'submitt_sidebar_collapsed',
   token: 'submitt_token',
-  refCode: 'submitt_ref_code'
+  refCode: 'submitt_ref_code',
+  attribution: 'submitt_attribution'
 };
 
 export const THEMES = ['system', 'light', 'dark'];
@@ -52,9 +53,15 @@ export const ENDPOINTS = {
   adminGrowthVouchers: '/api/admin/growth/vouchers',
   adminGrowthVoucherBatch: (batch) => `/api/admin/growth/vouchers/${encodeURIComponent(batch)}`,
   adminUserCredits: (id) => `/api/admin/users/${encodeURIComponent(id)}/credits`,
+  adminUserDetail: (id) => `/api/admin/users/${encodeURIComponent(id)}`,
+  adminUserStatus: (id) => `/api/admin/users/${encodeURIComponent(id)}/status`,
   adminUserPlan: (id) => `/api/admin/users/${encodeURIComponent(id)}/plan`,
   adminUserPasswordReset: (id) => `/api/admin/users/${encodeURIComponent(id)}/password-reset`,
   adminUserDelete: (id) => `/api/admin/users/${encodeURIComponent(id)}`,
+  adminApplicationDelete: (id) => `/api/admin/applications/${encodeURIComponent(id)}`,
+  adminPaymentDelete: (id) => `/api/admin/payments/${encodeURIComponent(id)}`,
+  adminLeadDelete: (id) => `/api/admin/leads/${encodeURIComponent(id)}`,
+  adminTelemetryClear: (id = '') => (id ? `/api/admin/telemetry/${encodeURIComponent(id)}` : '/api/admin/telemetry'),
   adminPaymentReview: (id) => `/api/admin/payments/${encodeURIComponent(id)}/review`,
   adminLlm: '/api/admin/llm',
   adminPortal: (portal) => `/api/admin/portals/${encodeURIComponent(portal)}`,

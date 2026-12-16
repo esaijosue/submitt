@@ -1,7 +1,7 @@
 import { ROUTES } from './js/config.js';
 import { WEB_COPY } from './js/copy.es.js';
 import { clearAuthLoopState, clearSessionAndNotifyExtension, getToken } from './js/api.js';
-import { bindGlobalCtaTracking, captureRefFromUrl, initAnalytics } from './js/analytics.js';
+import { bindGlobalCtaTracking, captureAttributionFromUrl, captureRefFromUrl, initAnalytics } from './js/analytics.js';
 import { initThemeSwitcher } from './js/theme.js';
 import { initSidebarCollapse, initTabs } from './js/sidebar.js';
 import { initAuthPage } from './js/pages/auth.js';
@@ -15,6 +15,7 @@ import { initAlliancesPage } from './js/pages/alianzas.js';
 import { initEvaluateCvPage } from './js/pages/evaluate-cv.js';
 
 captureRefFromUrl();
+captureAttributionFromUrl();
 initAnalytics();
 bindGlobalCtaTracking(document.body?.dataset?.page || 'web');
 initThemeSwitcher();

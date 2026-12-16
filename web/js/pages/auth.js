@@ -1,13 +1,14 @@
 import { ENDPOINTS, MSG_TYPES, ROUTES } from '../config.js';
 import { WEB_COPY } from '../copy.es.js';
 import { ApiError, apiFetch, clearAuthLoopState, clearSessionAndNotifyExtension, consumeHashToken, getToken, setToken } from '../api.js';
-import { getStoredRefCode, trackEvent } from '../analytics.js';
+import { getStoredAttribution, getStoredRefCode, trackEvent } from '../analytics.js';
 import { setNotice, withButtonBusy } from '../dom.js';
 
 const GOOGLE_ERROR_COPY = {
   google_not_configured: () => WEB_COPY.auth.googleNotConfigured,
   google_suspended: () => WEB_COPY.auth.googleSuspended,
-  google_failed: () => WEB_COPY.auth.googleFailed
+  google_failed: () => WEB_COPY.auth.googleFailed,
+  register_daily_limit: () => WEB_COPY.auth.registerDailyLimit
 };
 
 export function initAuthPage() {
@@ -31,6 +32,10 @@ export function initAuthPage() {
     if (isExtAuth) googleParams.set('ext_auth', '1');
     const storedRef = getStoredRefCode();
     if (storedRef) googleParams.set('ref', storedRef);
+    const attr = getStoredAttribution();
+    if (attr?.source) googleParams.set('src', attr.source);
+    if (attr?.landingPath) googleParams.set('land', attr.landingPath);
+    if (attr?.referrer) googleParams.set('ref_host', attr.referrer);
     const qs = googleParams.toString();
     if (qs) {
       googleBtn.href = `${ENDPOINTS.googleStart}?${qs}`;
@@ -211,12 +216,14 @@ export function initAuthPage() {
       setNotice(msgEl, '');
       try {
         const storedRef = authMode === 'register' ? getStoredRefCode() : '';
+        const storedAttr = authMode === 'register' ? getStoredAttribution() : null;
         const data = await apiFetch(endpoint, {
           method: 'POST',
           body: JSON.stringify({
             email,
             password,
-            ...(storedRef ? { referralCode: storedRef } : {})
+            ...(storedRef ? { referralCode: storedRef } : {}),
+            ...(storedAttr ? { attribution: storedAttr } : {})
           })
         });
         clearAuthLoopState();

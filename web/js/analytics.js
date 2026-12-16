@@ -27,6 +27,62 @@ export function getStoredRefCode() {
   }
 }
 
+function classifySourceFromReferrer(rawRef) {
+  if (!rawRef) return '';
+  try {
+    const host = new URL(rawRef).hostname.toLowerCase();
+    if (!host || host === window.location.hostname.toLowerCase()) return '';
+    if (host.includes('google.')) return 'google';
+    if (host.includes('bing.com')) return 'bing';
+    if (host.includes('chatgpt.com') || host.includes('openai.com')) return 'chatgpt';
+    if (host.includes('perplexity.ai')) return 'perplexity';
+    if (host.includes('claude.ai')) return 'claude';
+    if (host.includes('chromewebstore.google.com')) return 'chromewebstore';
+    if (host.includes('linkedin.com')) return 'linkedin';
+    if (host.includes('facebook.com') || host.includes('l.facebook.com')) return 'facebook';
+    if (host.includes('instagram.com')) return 'instagram';
+    if (host.includes('tiktok.com')) return 'tiktok';
+    if (host.includes('youtube.com') || host.includes('youtu.be')) return 'youtube';
+    return host.replace(/^www\./, '').slice(0, 50);
+  } catch {
+    return '';
+  }
+}
+
+export function captureAttributionFromUrl() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const utmSource = String(params.get('utm_source') || '').trim().toLowerCase().replace(/[^a-z0-9._:-]/g, '').slice(0, 50);
+    const landingPath = String(window.location.pathname || '/').slice(0, 100);
+    const extRef = classifySourceFromReferrer(document.referrer || '');
+    const existingRaw = localStorage.getItem(STORAGE_KEYS.attribution);
+    const existing = existingRaw ? JSON.parse(existingRaw) : null;
+
+    if (utmSource || (!existing && (extRef || landingPath))) {
+      const next = {
+        source: utmSource || extRef || (existing?.source || 'directo'),
+        landingPath: existing?.landingPath || landingPath || '/',
+        referrer: extRef || (existing?.referrer || '')
+      };
+      localStorage.setItem(STORAGE_KEYS.attribution, JSON.stringify(next));
+      return next;
+    }
+    return existing;
+  } catch {
+    return null;
+  }
+}
+
+export function getStoredAttribution() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.attribution);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function bindGlobalCtaTracking(pageKind = 'web') {
   if (typeof document === 'undefined') return;
   document.addEventListener('click', (event) => {

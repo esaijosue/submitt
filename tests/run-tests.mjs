@@ -424,12 +424,22 @@ try {
 
   const reg = await req('/api/auth/register', {
     method: 'POST',
-    body: JSON.stringify({ email: 'postulante@prueba.pe', password: 'password123', fullName: 'Ana Pérez' })
+    body: JSON.stringify({
+      email: 'postulante@prueba.pe',
+      password: 'password123',
+      fullName: 'Ana Pérez',
+      attribution: {
+        source: 'seo-evaluar-cv',
+        landingPath: '/evaluar-cv',
+        referrer: 'google.com'
+      }
+    })
   });
   assert.equal(reg.status, 201);
   assert.equal(reg.data.user.role, 'user');
   assert.equal(reg.data.user.creditsBalance, 10);
   assert.equal(reg.data.user.dailyLimit, 10);
+  assert.equal(reg.data.user.signupNetwork, undefined, 'signupNetwork no debe exponerse al usuario normal');
   const userToken = reg.data.token;
 
   // Sin token o con sesión vencida debe devolver 401; usuario normal recibe 403
@@ -2377,7 +2387,172 @@ try {
   assert.ok(evalLeadRec, 'Lead de /evaluar-cv debe figurar en /admin Marketing');
   assert.equal(evalLeadRec.lifecycleState, 'CV_EVAL_LEAD');
 
-  console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Growth, Evaluador ATS, Caché) verificado');
+  // Regresión anti-multicuentas en merge-portal + atribución y panel /admin completo
+  await server.repo.createUserWithBootstrap({
+    id: 'usr_merge_orig',
+    email: 'merge_original@outlook.com',
+    canonicalEmail: 'merge_original@outlook.com',
+    fullName: 'Original Merge',
+    passwordHash: await makePasswordHash('password123'),
+    freePlan: { credits: 10, dailyLimit: 10 }
+  });
+  await server.repo.upsertProfile('usr_merge_orig', {
+    fileName: 'cv_orig_merge.pdf',
+    extractionMethod: 'text',
+    rawText: 'CV original Ingeniero HSE con experiencia minera en Peru y Arequipa ' + 'Z'.repeat(50),
+    pdfBase64: '',
+    structured: { fullName: 'Diego Original', phone: '+51 987 654 321' },
+    preferences: {}
+  });
+  await server.repo.createUserWithBootstrap({
+    id: 'usr_merge_dup',
+    email: 'merge_clon@outlook.com',
+    canonicalEmail: 'merge_clon@outlook.com',
+    fullName: 'Clon Merge',
+    passwordHash: await makePasswordHash('password123'),
+    freePlan: { credits: 10, dailyLimit: 10 }
+  });
+  const mergeDupLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'merge_clon@outlook.com', password: 'password123' })
+  });
+  assert.equal(mergeDupLogin.status, 200);
+  const mergeDupRes = await req('/api/profile/merge-portal', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${mergeDupLogin.data.token}` },
+    body: JSON.stringify({
+      portalName: 'Bumeran',
+      portalText: 'CV original Ingeniero HSE con experiencia minera en Peru y Arequipa ' + 'Z'.repeat(50)
+    })
+  });
+  assert.equal(mergeDupRes.status, 402, 'Debe bloquear bono gratis en merge-portal si el teléfono ya usó free trial');
+  const mergeDupAfter = await server.repo.findUserById('usr_merge_dup');
+  assert.equal(mergeDupAfter.creditsBalance, 0);
+
+  const meNoNetwork = await req('/api/auth/me', {
+    headers: { Authorization: `Bearer ${userToken}` }
+  });
+  assert.equal(meNoNetwork.status, 200);
+  assert.equal(meNoNetwork.data.user.signupNetwork, undefined);
+
+  const adminOverviewFull = await req('/api/admin/overview', {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(adminOverviewFull.status, 200);
+  const regOverviewRow = adminOverviewFull.data.users.find((u) => u.id === reg.data.user.id);
+  assert.equal(regOverviewRow.signupSource, 'seo-evaluar-cv');
+  assert.equal(regOverviewRow.signupLandingPath, '/evaluar-cv');
+  assert.equal(regOverviewRow.signupReferrer, 'google.com');
+  assert.ok(regOverviewRow.signupNetwork, 'Admin debe recibir huella de red');
+  assert.ok(Array.isArray(adminOverviewFull.data.sourceBreakdown) && adminOverviewFull.data.sourceBreakdown.length >= 1);
+  assert.ok(Array.isArray(adminOverviewFull.data.recentApplications));
+  assert.ok(Array.isArray(adminOverviewFull.data.cvEvalLeads));
+
+  const userDetailRes = await req(`/api/admin/users/${encodeURIComponent(reg.data.user.id)}`, {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(userDetailRes.status, 200);
+  assert.equal(userDetailRes.data.user.email, 'postulante@prueba.pe');
+  assert.ok(Array.isArray(userDetailRes.data.applications));
+  assert.ok(Array.isArray(userDetailRes.data.payments));
+
+  const suspendRes = await req(`/api/admin/users/${encodeURIComponent(mergeDupAfter.id)}/status`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ status: 'suspended' })
+  });
+  assert.equal(suspendRes.status, 200);
+  assert.equal(suspendRes.data.user.status, 'suspended');
+  const suspendedMeRes = await req('/api/auth/me', {
+    headers: { Authorization: `Bearer ${mergeDupLogin.data.token}` }
+  });
+  assert.equal(suspendedMeRes.status, 401);
+  const reactivateRes = await req(`/api/admin/users/${encodeURIComponent(mergeDupAfter.id)}/status`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ status: 'active' })
+  });
+  assert.equal(reactivateRes.status, 200);
+  assert.equal(reactivateRes.data.user.status, 'active');
+
+  const keepApprovedPay = await server.repo.createPayment({
+    id: 'pay_keep_approved',
+    userId: mergeDupAfter.id,
+    userEmail: mergeDupAfter.email,
+    planId: 'starter_50',
+    planName: 'Starter',
+    method: 'yape',
+    currency: 'PEN',
+    amount: 15,
+    creditsGranted: 60,
+    referenceCode: 'test-approved',
+    status: 'approved',
+    createdAt: new Date().toISOString()
+  });
+  const delApprovedPay = await req(`/api/admin/payments/${encodeURIComponent(keepApprovedPay.id)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(delApprovedPay.status, 400);
+
+  const tempPendingPay = await server.repo.createPayment({
+    id: 'pay_del_test',
+    userId: mergeDupAfter.id,
+    userEmail: mergeDupAfter.email,
+    planId: 'starter_50',
+    planName: 'Starter',
+    method: 'manual',
+    currency: 'PEN',
+    amount: 15,
+    creditsGranted: 60,
+    referenceCode: 'test-del',
+    status: 'rejected',
+    createdAt: new Date().toISOString()
+  });
+  const delPendingPay = await req(`/api/admin/payments/${encodeURIComponent(tempPendingPay.id)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(delPendingPay.status, 200);
+
+  if (adminOverviewFull.data.recentApplications.length) {
+    const targetAppId = adminOverviewFull.data.recentApplications[0].id;
+    const delAppRes = await req(`/api/admin/applications/${encodeURIComponent(targetAppId)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    assert.equal(delAppRes.status, 200);
+  }
+
+  const targetLead = adminOverviewFull.data.cvEvalLeads.find((l) => l.email === 'lead_ats_movil@gmail.com');
+  assert.ok(targetLead);
+  const delLeadRes = await req(`/api/admin/leads/${encodeURIComponent(targetLead.id)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(delLeadRes.status, 200);
+
+  const clearTelRes = await req('/api/admin/telemetry', {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(clearTelRes.status, 200);
+
+  const llmCfgRes = await req('/api/admin/llm', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({
+      provider: 'local_heuristic',
+      model: 'local_heuristic',
+      maxInputCharsJob: 4200,
+      usdToPen: 3.82
+    })
+  });
+  assert.equal(llmCfgRes.status, 200);
+  assert.equal(llmCfgRes.data.usdToPen, 3.82);
+  assert.equal(llmCfgRes.data.llm.maxInputCharsJob, 4200);
+
+  console.log('✓ Flujo completo API (Auth, Seguridad/IDOR, PDF, Pagos + dailyLimit, Growth, Evaluador ATS, Caché, Admin Console) verificado');
 } finally {
   server.close();
   fs.rmSync(tmpDataDir, { recursive: true, force: true });

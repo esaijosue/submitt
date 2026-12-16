@@ -1,7 +1,7 @@
 import { ALLOWED_LLM_PROVIDERS, ALLOWED_USER_STATUSES, MESSAGES } from '../constants/messages.es.js';
 import { httpError } from '../http/errors.js';
 import { readJsonBody, sendJson } from '../http/response.js';
-import { getAuthUser, sanitizeUser, signPasswordResetToken } from '../auth/jwt.js';
+import { getAuthUser, sanitizeAdminUser, sanitizeUser, signPasswordResetToken } from '../auth/jwt.js';
 import { deleteUserCvPdf } from '../storage/cv-storage.js';
 import { resolveEmailPublicOrigin } from '../marketing/origin.js';
 import { sendTransactionalEmail } from '../marketing/engine.js';
@@ -91,8 +91,37 @@ export async function handleAdminRoutes({ req, res, pathname, repo, config, real
     }
     sendJson(req, res, 200, {
       ...overview,
-      users: overview.users.map(sanitizeUser)
+      users: overview.users.map(sanitizeAdminUser)
     }, config);
+    return true;
+  }
+
+  if (req.method === 'GET' && /^\/api\/admin\/users\/[^/]+$/.test(pathname)) {
+    const userId = decodeURIComponent(pathname.split('/')[4] || '');
+    const detail = await repo.getAdminUserDetail(userId);
+    if (!detail) throw httpError.notFound(MESSAGES.admin.userNotFound);
+    sendJson(req, res, 200, {
+      ...detail,
+      user: sanitizeAdminUser(detail.user)
+    }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && /^\/api\/admin\/users\/[^/]+\/status$/.test(pathname)) {
+    const userId = decodeURIComponent(pathname.split('/')[4] || '');
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const status = String(body.status || '').trim();
+    if (!ALLOWED_USER_STATUSES.includes(status)) {
+      throw httpError.badRequest(MESSAGES.admin.invalidUserStatus);
+    }
+    const target = await repo.findUserById(userId);
+    if (!target) throw httpError.notFound(MESSAGES.admin.userNotFound);
+    if (target.role === 'admin' || target.id === admin.id) {
+      throw httpError.badRequest(MESSAGES.admin.cannotDeleteAdmin);
+    }
+    const updated = await repo.setUserStatus(userId, status);
+    invalidateAdminOverviewCache(repo);
+    sendJson(req, res, 200, { user: sanitizeAdminUser(updated) }, config);
     return true;
   }
 
@@ -195,6 +224,42 @@ export async function handleAdminRoutes({ req, res, pathname, repo, config, real
     return true;
   }
 
+  if (req.method === 'DELETE' && /^\/api\/admin\/applications\/[^/]+$/.test(pathname)) {
+    const appId = decodeURIComponent(pathname.split('/')[4] || '');
+    const ok = await repo.deleteApplicationById(appId);
+    if (!ok) throw httpError.notFound(MESSAGES.admin.applicationNotFound);
+    invalidateAdminOverviewCache(repo);
+    sendJson(req, res, 200, { ok: true, deletedApplicationId: appId }, config);
+    return true;
+  }
+
+  if (req.method === 'DELETE' && /^\/api\/admin\/payments\/[^/]+$/.test(pathname)) {
+    const payId = decodeURIComponent(pathname.split('/')[4] || '');
+    const out = await repo.deletePaymentById(payId);
+    if (out?.error === 'not_found') throw httpError.notFound(MESSAGES.billing.paymentNotFound);
+    if (out?.error === 'already_approved') throw httpError.badRequest(MESSAGES.admin.approvedPaymentDeleteBlocked);
+    invalidateAdminOverviewCache(repo);
+    sendJson(req, res, 200, { ok: true, deletedPaymentId: payId }, config);
+    return true;
+  }
+
+  if (req.method === 'DELETE' && /^\/api\/admin\/leads\/[^/]+$/.test(pathname)) {
+    const leadId = decodeURIComponent(pathname.split('/')[4] || '');
+    const ok = await repo.deleteCvEvalLead(leadId);
+    if (!ok) throw httpError.notFound(MESSAGES.admin.leadNotFound);
+    invalidateAdminOverviewCache(repo);
+    sendJson(req, res, 200, { ok: true, deletedLeadId: leadId }, config);
+    return true;
+  }
+
+  if (req.method === 'DELETE' && (pathname === '/api/admin/telemetry' || /^\/api\/admin\/telemetry\/[^/]+$/.test(pathname))) {
+    const alertId = pathname === '/api/admin/telemetry' ? '' : decodeURIComponent(pathname.split('/')[4] || '');
+    const deletedCount = await repo.deleteTelemetryAlert(alertId);
+    invalidateAdminOverviewCache(repo);
+    sendJson(req, res, 200, { ok: true, deletedCount }, config);
+    return true;
+  }
+
   if (req.method === 'POST' && /^\/api\/admin\/payments\/[^/]+\/review$/.test(pathname)) {
     const paymentId = pathname.split('/')[4];
     const body = await readJsonBody(req, config.maxJsonBodyBytes);
@@ -233,16 +298,21 @@ export async function handleAdminRoutes({ req, res, pathname, repo, config, real
 
     const maxChars = Number(body.maxInputCharsJob || cur.maxInputCharsJob || 3500);
     const clampedMaxChars = Number.isFinite(maxChars) ? Math.max(500, Math.min(16000, Math.round(maxChars))) : 3500;
+    const rawUsdToPen = body.usdToPen !== undefined ? Number(body.usdToPen) : undefined;
+    const safeUsdToPen = Number.isFinite(rawUsdToPen) && rawUsdToPen > 1 && rawUsdToPen < 20 ? rawUsdToPen : undefined;
 
-    const llm = await repo.updateLlmSettings({
-      provider: nextProvider,
-      model: String(body.model || cur.model).trim().slice(0, 120),
-      baseUrl: nextBaseUrl,
-      maxInputCharsJob: clampedMaxChars
+    const settingsOut = await repo.updateSettingsConfig({
+      llmPatch: {
+        provider: nextProvider,
+        model: String(body.model || cur.model).trim().slice(0, 120),
+        baseUrl: nextBaseUrl,
+        maxInputCharsJob: clampedMaxChars
+      },
+      usdToPen: safeUsdToPen
     });
 
     invalidateAdminOverviewCache(repo);
-    sendJson(req, res, 200, { llm }, config);
+    sendJson(req, res, 200, { llm: settingsOut.llm, usdToPen: settingsOut.usdToPen }, config);
     return true;
   }
 
