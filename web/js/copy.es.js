@@ -106,8 +106,85 @@ export const WEB_COPY = {
       usersWithCvLabel: (n) => `${n} con CV`,
       tokensTotalLabel: (n) => `${n} tokens`,
       pendingPaymentsLabel: (n) => `${n} pendientes`,
-      evalLeadsLabel: 'Diagnosticos web',
+      evalLeadsLabel: 'Diagnósticos web',
       usdCostLabel: (usd) => `USD ${Number(usd || 0).toFixed(3)}`
+    },
+    dataLabels: {
+      users: {
+        user: 'Usuario',
+        channelCv: 'Canal y CV',
+        planBalance: 'Plan y saldo',
+        status: 'Estado',
+        actions: 'Acciones'
+      },
+      apps: {
+        user: 'Usuario',
+        offer: 'Oferta y portal',
+        status: 'Estado',
+        usage: 'Consumo y fecha',
+        actions: 'Acciones'
+      },
+      leads: {
+        lead: 'Contacto y diagnóstico',
+        role: 'Puesto objetivo',
+        score: 'Puntaje',
+        date: 'Fecha',
+        actions: 'Acciones'
+      },
+      modalApps: {
+        offer: 'Oferta',
+        portal: 'Portal',
+        status: 'Estado',
+        date: 'Fecha',
+        actions: 'Acciones'
+      },
+      modalPays: {
+        plan: 'Plan y monto',
+        method: 'Método',
+        status: 'Estado',
+        date: 'Fecha',
+        actions: 'Acciones'
+      },
+      growthAffiliates: {
+        code: 'Código',
+        creator: 'Creador',
+        sales: 'Ventas',
+        commission: 'Comisión total',
+        unpaid: 'Por pagar',
+        status: 'Estado',
+        actions: 'Acciones'
+      },
+      growthBatches: {
+        batch: 'Lote',
+        org: 'Organización',
+        plan: 'Plan',
+        redeemed: 'Canjeados',
+        actions: 'Acciones'
+      },
+      growthInquiries: {
+        date: 'Fecha',
+        type: 'Tipo',
+        org: 'Organización',
+        contact: 'Contacto',
+        volume: 'Volumen',
+        message: 'Mensaje'
+      },
+      mktEligible: {
+        user: 'Usuario',
+        state: 'Estado',
+        step: 'Paso',
+        plan: 'Plan / Saldo',
+        reason: 'Motivo'
+      },
+      mktLogs: {
+        email: 'Correo',
+        state: 'Estado / Tipo',
+        step: 'Paso',
+        subject: 'Asunto',
+        result: 'Resultado',
+        engagement: 'Aperturas / Clics',
+        date: 'Fecha'
+      }
     },
     sources: {
       title: 'Canales de registro',
@@ -140,14 +217,14 @@ export const WEB_COPY = {
     csvFileName: (dateStr) => `submitt-usuarios-${dateStr}.csv`,
     csvExported: (count) => `CSV exportado con ${count} usuarios.`,
     noPayments: 'Sin pagos registrados.',
-    noFilteredPayments: 'Ningun pago coincide con el filtro.',
+    noFilteredPayments: 'Ningún pago coincide con el filtro.',
     noAlerts: 'Sin alertas recientes de selectores.',
     approve: 'Aprobar',
     reject: 'Rechazar',
     deletePaymentBtn: 'Eliminar',
     deletePayConfirmTitle: 'Eliminar registro de pago',
     deletePayConfirmBody: (email, amount) =>
-      `Se eliminara el registro de pago de ${email} (S/ ${amount}). Solo se pueden eliminar pagos no aprobados.`,
+      `Se eliminará el registro de pago de ${email} (S/ ${amount}). Solo se pueden eliminar pagos no aprobados.`,
     deletePayConfirmBtn: 'Eliminar pago',
     paymentDeleted: 'Registro de pago eliminado.',
     paymentUpdated: (action) => (action === 'approve' ? 'Pago aprobado y plan activado.' : 'Pago actualizado.'),
@@ -164,11 +241,11 @@ export const WEB_COPY = {
       refunded: 'Reembolsado'
     },
     portalUpdated: (portal) => `${portal} actualizado.`,
-    settingsSaved: 'Configuracion IA y tipo de cambio guardados.',
+    settingsSaved: 'Configuración IA y tipo de cambio guardados.',
     alertsCleared: 'Alertas limpiadas.',
     alertDeleted: 'Alerta eliminada.',
     clearAlertsConfirmTitle: 'Limpiar alertas de selectores',
-    clearAlertsConfirmBody: 'Se eliminaran todas las alertas de selectores registradas en el sistema.',
+    clearAlertsConfirmBody: 'Se eliminarán todas las alertas de selectores registradas en el sistema.',
     clearAlertsConfirmBtn: 'Limpiar todo',
     deleteAlertBtn: 'Quitar',
     noData: '-',
@@ -207,12 +284,19 @@ export const WEB_COPY = {
       cvReady: 'CV listo',
       noCv: 'Sin CV',
       appsUnit: 'env.',
-      dailyLimitLabel: (n) => `${n}/dia`,
-      sameNetworkHint: (n) => `${n} cuentas en esta red`,
+      dailyLimitLabel: (n) => `${n}/día`,
+      sameNetworkHint: (n) => `${n} cuentas en red`,
+      networkTag: (net, count) => (count > 1 ? `Red ${net} (${count})` : `Red ${net}`),
+      planSummary: (name, credits, limit) => `${name} · ${credits} cr. (${limit}/día)`,
       statusLabels: {
         active: 'Activo',
         suspended: 'Suspendido'
       },
+      quickDeltas: [
+        { delta: 10, label: '+10' },
+        { delta: 30, label: '+30' },
+        { delta: -5, label: '-5' }
+      ],
       manageBtn: 'Gestionar',
       suspendBtn: 'Suspender',
       activateBtn: 'Activar',
@@ -223,11 +307,11 @@ export const WEB_COPY = {
       detailLoading: 'Cargando detalle del usuario...',
       detailIdentityTitle: 'Identidad y acceso',
       detailAttributionTitle: 'Origen y red',
-      detailCreditsTitle: 'Creditos y plan',
+      detailCreditsTitle: 'Créditos y plan',
       detailProfileTitle: 'Perfil y CV',
       detailAppsTitle: (n) => `Postulaciones recientes (${n})`,
       detailPaymentsTitle: (n) => `Historial de pagos (${n})`,
-      noProfileText: 'El usuario aun no ha subido un CV.',
+      noProfileText: 'El usuario aún no ha subido un CV.',
       noUserApps: 'Sin postulaciones registradas.',
       noUserPayments: 'Sin pagos registrados.',
       roleLabel: 'Rol',
@@ -238,33 +322,33 @@ export const WEB_COPY = {
       referrerLabel: 'Referrer',
       networkLabel: 'Huella de red',
       cvFileLabel: 'Archivo CV',
-      cvMethodLabel: 'Extraccion',
-      minSalaryLabel: 'Sueldo min.',
+      cvMethodLabel: 'Extracción',
+      minSalaryLabel: 'Sueldo mín.',
       locationsLabel: 'Zonas',
       keywordsLabel: 'Puestos',
-      phoneLabel: 'Telefono',
-      creditsDeltaLabel: 'Ajuste manual de creditos',
+      phoneLabel: 'Teléfono',
+      creditsDeltaLabel: 'Cantidad (+ o -)',
       creditsDeltaBtn: 'Aplicar saldo',
-      creditsInvalidError: 'Ingresa un numero entero distinto de 0.',
+      creditsInvalidError: 'Ingresa un número entero distinto de 0.',
       statusConfirmSuspendTitle: 'Suspender cuenta',
       statusConfirmSuspendBody: (email) =>
-        `${email} no podra iniciar sesion ni usar la extension hasta reactivarlo.`,
+        `${email} no podrá iniciar sesión ni usar la extensión hasta reactivarlo.`,
       statusConfirmActivateTitle: 'Reactivar cuenta',
       statusConfirmActivateBody: (email) =>
-        `${email} podra volver a iniciar sesion y usar sus creditos.`
+        `${email} podrá volver a iniciar sesión y usar sus créditos.`
     },
     activity: {
-      appsCountLabel: (shown, total) => (shown === total ? `${total} envios` : `${shown} de ${total}`),
+      appsCountLabel: (shown, total) => (shown === total ? `${total} envíos` : `${shown} de ${total}`),
       leadsCountLabel: (shown, total) => (shown === total ? `${total} leads` : `${shown} de ${total}`),
       appsEmpty: 'No hay postulaciones registradas que coincidan.',
-      leadsEmpty: 'No hay diagnosticos de /evaluar-cv registrados.',
+      leadsEmpty: 'No hay diagnósticos de /evaluar-cv registrados.',
       deleteBtn: 'Eliminar',
-      deleteAppConfirmTitle: 'Eliminar postulacion',
-      deleteAppConfirmBody: (title, email) => `Se eliminara la postulacion "${title}" de ${email}.`,
-      deleteAppConfirmBtn: 'Eliminar postulacion',
-      appDeleted: 'Postulacion eliminada.',
+      deleteAppConfirmTitle: 'Eliminar postulación',
+      deleteAppConfirmBody: (title, email) => `Se eliminará la postulación "${title}" de ${email}.`,
+      deleteAppConfirmBtn: 'Eliminar postulación',
+      appDeleted: 'Postulación eliminada.',
       deleteLeadConfirmTitle: 'Eliminar lead de /evaluar-cv',
-      deleteLeadConfirmBody: (email) => `Se eliminara el diagnostico guardado de ${email || 'este visitante'}.`,
+      deleteLeadConfirmBody: (email) => `Se eliminará el diagnóstico guardado de ${email || 'este visitante'}.`,
       deleteLeadConfirmBtn: 'Eliminar lead',
       leadDeleted: 'Lead eliminado.',
       scoreLabel: (n) => `${n}/100`,

@@ -169,16 +169,17 @@ export function createAdminMarketingController() {
       tbody.innerHTML = `<tr><td colspan="5" class="muted">${copy.noEligible}</td></tr>`;
       return;
     }
+    const dl = WEB_COPY.admin.dataLabels.mktEligible;
     tbody.innerHTML = eligibleCandidates
       .map((c) => {
         const seqLabel = sequencesByState[c.state]?.label || c.state;
         return `
           <tr>
-            <td><strong>${escapeHtml(c.fullName || c.email)}</strong><div class="small muted">${escapeHtml(c.email)}</div></td>
-            <td><span class="pill">${escapeHtml(seqLabel)}</span></td>
-            <td>#${c.nextStep}/${c.totalSteps}</td>
-            <td><span class="pill">${escapeHtml(c.planId)}</span> · ${c.creditsBalance}</td>
-            <td class="small muted">${escapeHtml(c.reason)}</td>
+            <td data-label="${escapeHtml(dl.user)}"><strong>${escapeHtml(c.fullName || c.email)}</strong><div class="small muted">${escapeHtml(c.email)}</div></td>
+            <td data-label="${escapeHtml(dl.state)}"><span class="pill">${escapeHtml(seqLabel)}</span></td>
+            <td class="tabular" data-label="${escapeHtml(dl.step)}">#${c.nextStep}/${c.totalSteps}</td>
+            <td class="tabular" data-label="${escapeHtml(dl.plan)}"><span class="pill">${escapeHtml(c.planId)}</span> · ${c.creditsBalance}</td>
+            <td class="small muted" data-label="${escapeHtml(dl.reason)}">${escapeHtml(c.reason)}</td>
           </tr>
         `;
       })
@@ -212,19 +213,20 @@ export function createAdminMarketingController() {
       tbody.innerHTML = `<tr><td colspan="7" class="muted">${copy.noLogs}</td></tr>`;
       return;
     }
+    const dlLogs = WEB_COPY.admin.dataLabels.mktLogs;
     tbody.innerHTML = logs
       .map((l) => {
         const statusCls = l.status === 'SENT' ? 'pill-ok' : (l.status === 'BOUNCED' ? 'pill-warn' : 'pill-err');
         const stepTxt = l.sequenceStep > 0 ? `#${l.sequenceStep}` : '-';
         return `
           <tr>
-            <td><strong>${escapeHtml(l.recipientEmail)}</strong></td>
-            <td class="small muted">${escapeHtml(l.lifecycleState)}</td>
-            <td>${stepTxt}</td>
-            <td class="small">${escapeHtml(l.subject)}${l.errorMessage ? `<div class="small" style="color:var(--err)">${escapeHtml(l.errorMessage)}</div>` : ''}</td>
-            <td><span class="pill ${statusCls}">${escapeHtml(l.status)}</span></td>
-            <td class="small muted">${l.openCount || 0} / ${l.clickCount || 0}</td>
-            <td class="small muted">${formatDatePe(l.sentAt)}</td>
+            <td data-label="${escapeHtml(dlLogs.email)}"><strong class="admin-email-text">${escapeHtml(l.recipientEmail)}</strong></td>
+            <td class="small muted" data-label="${escapeHtml(dlLogs.state)}">${escapeHtml(l.lifecycleState)}</td>
+            <td class="tabular" data-label="${escapeHtml(dlLogs.step)}">${stepTxt}</td>
+            <td class="small" data-label="${escapeHtml(dlLogs.subject)}">${escapeHtml(l.subject)}${l.errorMessage ? `<div class="small" style="color:var(--err)">${escapeHtml(l.errorMessage)}</div>` : ''}</td>
+            <td data-label="${escapeHtml(dlLogs.result)}"><span class="pill ${statusCls}">${escapeHtml(l.status)}</span></td>
+            <td class="small muted tabular" data-label="${escapeHtml(dlLogs.engagement)}">${l.openCount || 0} / ${l.clickCount || 0}</td>
+            <td class="small muted tabular" data-label="${escapeHtml(dlLogs.date)}">${formatDatePe(l.sentAt)}</td>
           </tr>
         `;
       })

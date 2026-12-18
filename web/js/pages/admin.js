@@ -1,4 +1,4 @@
-import { ADMIN_CREDIT_DELTAS, ENDPOINTS, ROUTES } from '../config.js';
+import { ENDPOINTS, ROUTES } from '../config.js';
 import { WEB_COPY } from '../copy.es.js';
 import { ApiError, apiFetch, clearAuthLoopState, getToken, handleInvalidSession } from '../api.js';
 import { escapeHtml, formatDatePe, setNotice, withButtonBusy } from '../dom.js';
@@ -93,93 +93,64 @@ function renderFilterPillsHtml(items, activeId, btnClass, dataAttr) {
 function renderUsersRowsHtml(users, plans, networkCounts) {
   const copy = WEB_COPY.admin.users;
   const adminCopy = WEB_COPY.admin;
+  const dl = adminCopy.dataLabels.users;
   if (!users.length) {
-    return `<tr><td colspan="6" class="muted small">${escapeHtml(copy.emptyMatch)}</td></tr>`;
+    return `<tr><td colspan="5" class="muted small">${escapeHtml(copy.emptyMatch)}</td></tr>`;
   }
+  const planNameById = new Map((plans || []).map((p) => [p.id, p.name]));
+
   return users
     .map((u) => {
-      const creditButtons = ADMIN_CREDIT_DELTAS
-        .map((cfg) => `<button type="button" class="btn ${cfg.variant} btn-sm grant-btn" data-id="${escapeHtml(u.id)}" data-delta="${cfg.delta}">${escapeHtml(cfg.label)}</button>`)
-        .join('');
-      const planOptions = renderPlanOptionsHtml(plans, u.planId);
-      const expiryHtml = u.creditsExpiresAt
-        ? ` · ${escapeHtml(copy.expiresPrefix(formatDatePe(u.creditsExpiresAt)))}`
-        : '';
-      const nameHtml = u.fullName && u.fullName !== u.email ? ` · ${escapeHtml(u.fullName)}` : '';
+      const nameHtml = u.fullName && u.fullName !== u.email ? `${escapeHtml(u.fullName)} · ` : '';
       const authBadge = u.authMethod === 'google' ? copy.googleBadge : copy.emailBadge;
+      const roleTag = u.role === 'admin' ? `<span class="pill pill-accent">${escapeHtml(copy.adminProtected)}</span>` : '';
       const sourceLabel = formatSourceLabel(u);
-      const landingHtml = u.signupLandingPath
-        ? `<div class="small muted">${escapeHtml(u.signupLandingPath)}</div>`
-        : '';
       const netCount = u.signupNetwork ? (networkCounts.get(u.signupNetwork) || 1) : 0;
-      const netClass = netCount > 1 ? 'pill-warn' : '';
       const netHint = u.signupNetwork
-        ? `<span class="pill ${netClass} mono">${escapeHtml(u.signupNetwork)}${netCount > 1 ? ` (${netCount})` : ''}</span>`
-        : `<span class="small muted">${escapeHtml(adminCopy.noData)}</span>`;
+        ? `<span class="pill ${netCount > 1 ? 'pill-warn' : ''} mono">${escapeHtml(copy.networkTag(u.signupNetwork, netCount))}</span>`
+        : '';
 
-      const cvBadge = u.hasProfile
-        ? `<span class="pill pill-ok">${escapeHtml(copy.cvReady)}</span>`
-        : `<span class="pill">${escapeHtml(copy.noCv)}</span>`;
-      const cvSub = u.cvFileName
-        ? `<div class="small muted">${escapeHtml(u.cvFileName)}</div>`
-        : (u.profilePhone ? `<div class="small muted">${escapeHtml(u.profilePhone)}</div>` : '');
-      const appsLine = `<div class="small muted tabular">${Number(u.appsCount || 0)} ${escapeHtml(copy.appsUnit)}${u.lastAppliedAt ? ` · ${escapeHtml(formatDatePe(u.lastAppliedAt))}` : ''}</div>`;
+      const cvText = u.hasProfile
+        ? `${copy.cvReady}${u.cvFileName ? ` (${u.cvFileName})` : ''}`
+        : copy.noCv;
+      const appsLine = `${Number(u.appsCount || 0)} ${copy.appsUnit}${u.lastAppliedAt ? ` · ${formatDatePe(u.lastAppliedAt)}` : ''}`;
 
-      const isAdmin = u.role === 'admin';
+      const planLabel = planNameById.get(u.planId) || u.planId || 'Free';
+      const expiryHtml = u.creditsExpiresAt
+        ? `<div class="small muted">${escapeHtml(copy.expiresPrefix(formatDatePe(u.creditsExpiresAt)))}</div>`
+        : '';
+
       const statusPillClass = u.status === 'active' ? 'pill-ok' : 'pill-err';
       const statusLabel = copy.statusLabels[u.status] || u.status;
-      const toggleStatusAction = u.status === 'active' ? 'suspended' : 'active';
-      const toggleStatusLabel = u.status === 'active' ? copy.suspendBtn : copy.activateBtn;
-
-      const statusToggleHtml = !isAdmin
-        ? `<button type="button" class="btn btn-secondary btn-sm toggle-status-btn" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}" data-next-status="${toggleStatusAction}">${escapeHtml(toggleStatusLabel)}</button>`
-        : '';
-      const deleteBtnHtml = !isAdmin
-        ? `<button type="button" class="btn btn-danger btn-sm delete-user-btn" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}">${escapeHtml(copy.deleteBtn)}</button>`
-        : `<span class="pill pill-accent">${escapeHtml(copy.adminProtected)}</span>`;
 
       return `
         <tr>
-          <td>
+          <td class="admin-card-full" data-label="${escapeHtml(dl.user)}">
             <div class="row wrap gap-xs">
-              <strong>${escapeHtml(u.email)}</strong>
+              <strong class="admin-email-text">${escapeHtml(u.email)}</strong>
               <span class="pill">${escapeHtml(authBadge)}</span>
+              ${roleTag}
             </div>
-            <div class="small muted">${escapeHtml(u.role)}${nameHtml}${expiryHtml}</div>
-            <div class="small muted tabular">${escapeHtml(formatDatePe(u.createdAt))}</div>
+            <div class="small muted tabular">${nameHtml}${escapeHtml(formatDatePe(u.createdAt))}</div>
           </td>
-          <td>
-            <div class="row wrap gap-xs">
+          <td data-label="${escapeHtml(dl.channelCv)}">
+            <div class="row wrap gap-xs mb-xs">
               <span class="pill">${escapeHtml(sourceLabel)}</span>
               ${netHint}
             </div>
-            ${landingHtml}
+            <div class="small ${u.hasProfile ? '' : 'muted'}">${escapeHtml(cvText)}</div>
+            <div class="small muted tabular">${escapeHtml(appsLine)}</div>
           </td>
-          <td>
-            <div class="row wrap gap-xs">${cvBadge}</div>
-            ${cvSub}
-            ${appsLine}
+          <td data-label="${escapeHtml(dl.planBalance)}">
+            <div class="tabular"><strong>${escapeHtml(planLabel)}</strong> · ${u.creditsBalance} cr.</div>
+            <div class="small muted tabular">${escapeHtml(copy.dailyLimitLabel(u.dailyLimit))}</div>
+            ${expiryHtml}
           </td>
-          <td>
-            <div class="row gap-xs mb-xs">
-              <select class="admin-plan-select" data-id="${escapeHtml(u.id)}" aria-label="${escapeHtml(u.email)}">
-                ${planOptions}
-              </select>
-              <button type="button" class="btn btn-secondary btn-sm assign-plan-btn" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}">${escapeHtml(copy.assignBtn)}</button>
-            </div>
-            <div class="small tabular">
-              <strong>${u.creditsBalance}</strong> · <span class="muted">${escapeHtml(copy.dailyLimitLabel(u.dailyLimit))}</span>
-            </div>
+          <td data-label="${escapeHtml(dl.status)}">
+            <span class="pill ${statusPillClass}">${escapeHtml(statusLabel)}</span>
           </td>
-          <td><span class="pill ${statusPillClass}">${escapeHtml(statusLabel)}</span></td>
-          <td class="admin-actions-cell">
-            <div class="row wrap gap-xs">
-              <button type="button" class="btn btn-primary btn-sm manage-user-btn" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}">${escapeHtml(copy.manageBtn)}</button>
-              ${creditButtons}
-              ${statusToggleHtml}
-              <button type="button" class="btn btn-ghost btn-sm reset-pass-btn" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}">${escapeHtml(copy.resetBtn)}</button>
-              ${deleteBtnHtml}
-            </div>
+          <td class="admin-action-col" data-label="${escapeHtml(dl.actions)}">
+            <button type="button" class="btn btn-primary btn-sm manage-user-btn" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}">${escapeHtml(copy.manageBtn)}</button>
           </td>
         </tr>
       `;
@@ -210,7 +181,7 @@ function renderPaymentsHtml(payments, hasFilter) {
         <div class="admin-payment-card">
           <div class="stack-sm">
             <div class="row wrap gap-xs">
-              <strong>${escapeHtml(p.userEmail)}</strong>
+              <strong class="admin-email-text">${escapeHtml(p.userEmail)}</strong>
               <span class="pill ${pillClass}">${escapeHtml(statusLabel)}</span>
             </div>
             <div class="small muted tabular">
@@ -229,8 +200,9 @@ function renderPaymentsHtml(payments, hasFilter) {
 
 function renderRecentAppsHtml(apps) {
   const copy = WEB_COPY.admin.activity;
+  const dl = WEB_COPY.admin.dataLabels.apps;
   if (!apps.length) {
-    return `<tr><td colspan="7" class="muted small">${escapeHtml(copy.appsEmpty)}</td></tr>`;
+    return `<tr><td colspan="5" class="muted small">${escapeHtml(copy.appsEmpty)}</td></tr>`;
   }
   return apps
     .map((a) => {
@@ -245,19 +217,20 @@ function renderRecentAppsHtml(apps) {
 
       return `
         <tr>
-          <td><strong>${escapeHtml(a.userEmail || WEB_COPY.admin.noData)}</strong></td>
-          <td>
-            <div>${escapeHtml(a.jobTitle || WEB_COPY.admin.noData)}</div>
-            <div class="small muted">${escapeHtml(a.companyName || WEB_COPY.admin.noData)}${linkHtml}</div>
+          <td data-label="${escapeHtml(dl.user)}"><strong class="admin-email-text">${escapeHtml(a.userEmail || WEB_COPY.admin.noData)}</strong></td>
+          <td class="admin-card-full" data-label="${escapeHtml(dl.offer)}">
+            <div class="admin-offer-title">${escapeHtml(a.jobTitle || WEB_COPY.admin.noData)}</div>
+            <div class="small muted row wrap gap-xs">
+              <span class="pill">${escapeHtml(a.portal || WEB_COPY.admin.noData)}</span>
+              <span>${escapeHtml(a.companyName || WEB_COPY.admin.noData)}${linkHtml}</span>
+            </div>
           </td>
-          <td><span class="pill">${escapeHtml(a.portal || WEB_COPY.admin.noData)}</span></td>
-          <td><span class="pill ${pillClass}">${escapeHtml(a.status || WEB_COPY.admin.noData)}</span></td>
-          <td class="small muted tabular">
-            <div>${escapeHtml(copy.tokensShort(inTok, outTok))}</div>
-            <div>USD ${costUsd.toFixed(4)}</div>
+          <td data-label="${escapeHtml(dl.status)}"><span class="pill ${pillClass}">${escapeHtml(a.status || WEB_COPY.admin.noData)}</span></td>
+          <td class="small muted tabular" data-label="${escapeHtml(dl.usage)}">
+            <div>${escapeHtml(copy.tokensShort(inTok, outTok))} · USD ${costUsd.toFixed(4)}</div>
+            <div>${escapeHtml(formatDatePe(a.appliedAt))}</div>
           </td>
-          <td class="small muted tabular">${escapeHtml(formatDatePe(a.appliedAt))}</td>
-          <td>
+          <td class="admin-action-col" data-label="${escapeHtml(dl.actions)}">
             <button type="button" class="btn btn-danger btn-sm delete-app-btn" data-id="${escapeHtml(a.id)}" data-title="${escapeHtml(a.jobTitle || '')}" data-email="${escapeHtml(a.userEmail || '')}">${escapeHtml(copy.deleteBtn)}</button>
           </td>
         </tr>
@@ -268,23 +241,24 @@ function renderRecentAppsHtml(apps) {
 
 function renderLeadsHtml(leads) {
   const copy = WEB_COPY.admin.activity;
+  const dl = WEB_COPY.admin.dataLabels.leads;
   if (!leads.length) {
     return `<tr><td colspan="5" class="muted small">${escapeHtml(copy.leadsEmpty)}</td></tr>`;
   }
   return leads
     .map((l) => `
       <tr>
-        <td>
-          <strong>${escapeHtml(l.email || WEB_COPY.admin.noData)}</strong>
+        <td class="admin-card-full" data-label="${escapeHtml(dl.lead)}">
+          <strong class="admin-email-text">${escapeHtml(l.email || WEB_COPY.admin.noData)}</strong>
           <div class="small muted">${escapeHtml(l.summary || '')}</div>
         </td>
-        <td class="small">
+        <td class="small" data-label="${escapeHtml(dl.role)}">
           <div>${escapeHtml(l.targetRole || WEB_COPY.admin.noData)}</div>
           <div class="muted">${escapeHtml(l.targetCountry || '')}</div>
         </td>
-        <td><span class="pill ${Number(l.score || 0) >= 70 ? 'pill-ok' : 'pill-warn'} tabular">${escapeHtml(copy.scoreLabel(Number(l.score || 0)))}</span></td>
-        <td class="small muted tabular">${escapeHtml(formatDatePe(l.updatedAt || l.createdAt))}</td>
-        <td>
+        <td data-label="${escapeHtml(dl.score)}"><span class="pill ${Number(l.score || 0) >= 70 ? 'pill-ok' : 'pill-warn'} tabular">${escapeHtml(copy.scoreLabel(Number(l.score || 0)))}</span></td>
+        <td class="small muted tabular" data-label="${escapeHtml(dl.date)}">${escapeHtml(formatDatePe(l.updatedAt || l.createdAt))}</td>
+        <td class="admin-action-col" data-label="${escapeHtml(dl.actions)}">
           <button type="button" class="btn btn-danger btn-sm delete-lead-btn" data-id="${escapeHtml(l.id)}" data-email="${escapeHtml(l.email || '')}">${escapeHtml(copy.deleteBtn)}</button>
         </td>
       </tr>
@@ -330,15 +304,22 @@ function renderUserDetailBodyHtml(detail, plans, sameNetworkCount) {
   const locationsLabel = Array.isArray(prefs.locations) && prefs.locations.length ? prefs.locations.join(', ') : adminCopy.noData;
   const keywordsLabel = Array.isArray(prefs.keywords) && prefs.keywords.length ? prefs.keywords.join(', ') : adminCopy.noData;
 
+  const dlApps = adminCopy.dataLabels.modalApps;
+  const dlPays = adminCopy.dataLabels.modalPays;
+
+  const quickCreditsHtml = uCopy.quickDeltas
+    .map((cfg) => `<button type="button" class="btn ${cfg.delta < 0 ? 'btn-ghost' : 'btn-secondary'} btn-sm modal-quick-credit-btn" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}" data-delta="${cfg.delta}">${escapeHtml(cfg.label)}</button>`)
+    .join('');
+
   const appsRows = apps.length
     ? apps
         .map((a) => `
           <tr>
-            <td>${escapeHtml(a.jobTitle || adminCopy.noData)} <div class="small muted">${escapeHtml(a.companyName || '')}</div></td>
-            <td><span class="pill">${escapeHtml(a.portal || adminCopy.noData)}</span></td>
-            <td><span class="pill ${a.status === 'applied' ? 'pill-ok' : 'pill-warn'}">${escapeHtml(a.status || '')}</span></td>
-            <td class="small muted tabular">${escapeHtml(formatDatePe(a.appliedAt))}</td>
-            <td><button type="button" class="btn btn-danger btn-sm modal-del-app-btn" data-id="${escapeHtml(a.id)}">${escapeHtml(uCopy.deleteBtn)}</button></td>
+            <td class="admin-card-full" data-label="${escapeHtml(dlApps.offer)}">${escapeHtml(a.jobTitle || adminCopy.noData)} <div class="small muted">${escapeHtml(a.companyName || '')}</div></td>
+            <td data-label="${escapeHtml(dlApps.portal)}"><span class="pill">${escapeHtml(a.portal || adminCopy.noData)}</span></td>
+            <td data-label="${escapeHtml(dlApps.status)}"><span class="pill ${a.status === 'applied' ? 'pill-ok' : 'pill-warn'}">${escapeHtml(a.status || '')}</span></td>
+            <td class="small muted tabular" data-label="${escapeHtml(dlApps.date)}">${escapeHtml(formatDatePe(a.appliedAt))}</td>
+            <td class="admin-action-col" data-label="${escapeHtml(dlApps.actions)}"><button type="button" class="btn btn-danger btn-sm modal-del-app-btn" data-id="${escapeHtml(a.id)}">${escapeHtml(uCopy.deleteBtn)}</button></td>
           </tr>
         `)
         .join('')
@@ -348,11 +329,11 @@ function renderUserDetailBodyHtml(detail, plans, sameNetworkCount) {
     ? pays
         .map((p) => `
           <tr>
-            <td>${escapeHtml(p.planName || adminCopy.noData)} · ${WEB_COPY.common.currencyPrefix}${Number(p.amount || 0).toFixed(2)}</td>
-            <td class="small muted">${escapeHtml(p.method || 'manual')}${p.referenceCode ? ` · ${escapeHtml(p.referenceCode)}` : ''}</td>
-            <td><span class="pill">${escapeHtml(adminCopy.paymentStatusLabels[p.status] || p.status)}</span></td>
-            <td class="small muted tabular">${escapeHtml(formatDatePe(p.createdAt))}</td>
-            <td>${p.status !== 'approved' ? `<button type="button" class="btn btn-danger btn-sm modal-del-pay-btn" data-id="${escapeHtml(p.id)}">${escapeHtml(uCopy.deleteBtn)}</button>` : ''}</td>
+            <td class="admin-card-full" data-label="${escapeHtml(dlPays.plan)}">${escapeHtml(p.planName || adminCopy.noData)} · ${WEB_COPY.common.currencyPrefix}${Number(p.amount || 0).toFixed(2)}</td>
+            <td class="small muted" data-label="${escapeHtml(dlPays.method)}">${escapeHtml(p.method || 'manual')}${p.referenceCode ? ` · ${escapeHtml(p.referenceCode)}` : ''}</td>
+            <td data-label="${escapeHtml(dlPays.status)}"><span class="pill">${escapeHtml(adminCopy.paymentStatusLabels[p.status] || p.status)}</span></td>
+            <td class="small muted tabular" data-label="${escapeHtml(dlPays.date)}">${escapeHtml(formatDatePe(p.createdAt))}</td>
+            <td class="admin-action-col" data-label="${escapeHtml(dlPays.actions)}">${p.status !== 'approved' ? `<button type="button" class="btn btn-danger btn-sm modal-del-pay-btn" data-id="${escapeHtml(p.id)}">${escapeHtml(uCopy.deleteBtn)}</button>` : ''}</td>
           </tr>
         `)
         .join('')
@@ -391,6 +372,7 @@ function renderUserDetailBodyHtml(detail, plans, sameNetworkCount) {
           </select>
           <button type="button" class="btn btn-secondary btn-sm modal-assign-plan-btn" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}">${escapeHtml(uCopy.assignBtn)}</button>
         </div>
+        <div class="row wrap gap-xs">${quickCreditsHtml}</div>
         <form id="modalUserCreditsForm" class="growth-inline-row" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}">
           <input type="number" id="modalUserCreditsDelta" step="1" placeholder="${escapeHtml(uCopy.creditsDeltaLabel)}" required />
           <button type="submit" class="btn btn-primary btn-sm">${escapeHtml(uCopy.creditsDeltaBtn)}</button>
@@ -416,7 +398,7 @@ function renderUserDetailBodyHtml(detail, plans, sameNetworkCount) {
         <h3 class="panel-title">${escapeHtml(uCopy.detailAppsTitle(apps.length))}</h3>
       </div>
       <div class="table-wrap">
-        <table>
+        <table class="admin-rtable">
           <tbody>${appsRows}</tbody>
         </table>
       </div>
@@ -427,7 +409,7 @@ function renderUserDetailBodyHtml(detail, plans, sameNetworkCount) {
         <h3 class="panel-title">${escapeHtml(uCopy.detailPaymentsTitle(pays.length))}</h3>
       </div>
       <div class="table-wrap">
-        <table>
+        <table class="admin-rtable">
           <tbody>${payRows}</tbody>
         </table>
       </div>
@@ -789,75 +771,32 @@ export function initAdminPage() {
     const manageBtn = e.target.closest('.manage-user-btn');
     if (manageBtn) {
       openUserDetailModal(manageBtn.dataset.id, manageBtn.dataset.email || '');
-      return;
-    }
-
-    const grantBtn = e.target.closest('.grant-btn');
-    if (grantBtn) {
-      withButtonBusy(grantBtn, async () => {
-        setNotice(adminActionMsg, '');
-        try {
-          await apiFetch(ENDPOINTS.adminUserCredits(grantBtn.dataset.id), {
-            method: 'POST',
-            body: JSON.stringify({ delta: Number(grantBtn.dataset.delta) })
-          });
-          await refreshAdminOverview();
-        } catch (err) {
-          setNotice(adminActionMsg, err.message, 'err');
-        }
-      });
-      return;
-    }
-
-    const assignPlanBtn = e.target.closest('.assign-plan-btn');
-    if (assignPlanBtn) {
-      const userId = assignPlanBtn.dataset.id;
-      const userEmail = assignPlanBtn.dataset.email || '';
-      const row = assignPlanBtn.closest('tr');
-      const selectEl = row?.querySelector('.admin-plan-select');
-      const planId = selectEl?.value || '';
-      if (!planId) return;
-
-      withButtonBusy(assignPlanBtn, async () => {
-        setNotice(adminActionMsg, '');
-        try {
-          const out = await apiFetch(ENDPOINTS.adminUserPlan(userId), {
-            method: 'POST',
-            body: JSON.stringify({ planId })
-          });
-          const planMeta = cachedPlans.find((p) => p.id === planId);
-          await refreshAdminOverview();
-          setNotice(
-            adminActionMsg,
-            WEB_COPY.admin.users.planAssigned(userEmail, planMeta?.name || planId, out.user?.creditsBalance ?? 0),
-            'ok'
-          );
-        } catch (err) {
-          setNotice(adminActionMsg, err.message, 'err');
-        }
-      });
-      return;
-    }
-
-    const statusBtn = e.target.closest('.toggle-status-btn');
-    if (statusBtn) {
-      promptStatusToggle(statusBtn.dataset.id, statusBtn.dataset.email || '', statusBtn.dataset.nextStatus, adminActionMsg);
-      return;
-    }
-
-    const resetBtn = e.target.closest('.reset-pass-btn');
-    if (resetBtn) {
-      promptPasswordReset(resetBtn.dataset.id, resetBtn.dataset.email || '', adminActionMsg);
-      return;
-    }
-
-    const deleteBtn = e.target.closest('.delete-user-btn');
-    if (deleteBtn) {
-      promptDeleteUser(deleteBtn.dataset.id, deleteBtn.dataset.email || '', adminActionMsg);
     }
   });
 
   userModalBody?.addEventListener('click', (e) => {
+    const quickBtn = e.target.closest('.modal-quick-credit-btn');
+    if (quickBtn) {
+      const userId = quickBtn.dataset.id;
+      const userEmail = quickBtn.dataset.email || '';
+      const delta = Number(quickBtn.dataset.delta || 0);
+      withButtonBusy(quickBtn, async () => {
+        setNotice(userModalMsg, '');
+        try {
+          await apiFetch(ENDPOINTS.adminUserCredits(userId), {
+            method: 'POST',
+            body: JSON.stringify({ delta })
+          });
+          await refreshAdminOverview();
+          await openUserDetailModal(userId, userEmail);
+          setNotice(userModalMsg, WEB_COPY.admin.users.creditsAdjusted(userEmail, delta), 'ok');
+        } catch (err) {
+          setNotice(userModalMsg, err.message, 'err');
+        }
+      });
+      return;
+    }
+
     const statusBtn = e.target.closest('.modal-status-btn');
     if (statusBtn) {
       promptStatusToggle(statusBtn.dataset.id, statusBtn.dataset.email || '', statusBtn.dataset.nextStatus, userModalMsg);

@@ -128,15 +128,14 @@
           <div id="adminUsersFilterGroup" class="admin-filter-pills" role="group" aria-label="Filtrar usuarios"></div>
         </div>
         <div class="table-wrap">
-          <table>
+          <table class="admin-rtable">
             <thead>
               <tr>
                 <th>Usuario</th>
-                <th>Origen y red</th>
-                <th>CV y envios</th>
+                <th>Canal y CV</th>
                 <th>Plan y saldo</th>
                 <th>Estado</th>
-                <th>Acciones</th>
+                <th class="admin-th-right">Acciones</th>
               </tr>
             </thead>
             <tbody id="adminUsersBody"></tbody>
@@ -161,16 +160,14 @@
           <input type="text" id="adminAppsSearch" class="admin-search-input" placeholder="Buscar por correo, cargo, empresa o portal..." />
         </div>
         <div class="table-wrap">
-          <table>
+          <table class="admin-rtable">
             <thead>
               <tr>
                 <th>Usuario</th>
-                <th>Oferta</th>
-                <th>Portal</th>
+                <th>Oferta y portal</th>
                 <th>Estado</th>
-                <th>Consumo</th>
-                <th>Fecha</th>
-                <th>Acciones</th>
+                <th>Consumo y fecha</th>
+                <th class="admin-th-right">Acciones</th>
               </tr>
             </thead>
             <tbody id="adminRecentAppsBody"></tbody>
@@ -178,23 +175,23 @@
         </div>
       </div>
 
-          <div class="panel panel-table">
+      <div class="panel panel-table">
         <div class="row between wrap gap-sm admin-table-toolbar">
           <div class="row gap-sm wrap">
             <h2 class="panel-title">Leads de /evaluar-cv</h2>
             <span id="adminLeadsCount" class="pill">0</span>
           </div>
-          <input type="text" id="adminLeadsSearch" class="admin-search-input" placeholder="Buscar por correo, puesto o pais..." />
+          <input type="text" id="adminLeadsSearch" class="admin-search-input" placeholder="Buscar por correo, puesto o país..." />
         </div>
         <div class="table-wrap">
-          <table>
+          <table class="admin-rtable">
             <thead>
               <tr>
-                <th>Correo y resumen</th>
+                <th>Contacto y diagnóstico</th>
                 <th>Puesto objetivo</th>
                 <th>Puntaje</th>
                 <th>Fecha</th>
-                <th>Acciones</th>
+                <th class="admin-th-right">Acciones</th>
               </tr>
             </thead>
             <tbody id="adminLeadsBody"></tbody>
@@ -214,7 +211,7 @@
         <div class="admin-table-toolbar stack-sm">
           <div class="row between wrap gap-sm">
             <div class="row gap-sm wrap">
-              <h2 class="panel-title">Comprobantes y ordenes</h2>
+              <h2 class="panel-title">Comprobantes y órdenes</h2>
               <span id="adminPaymentsCount" class="pill">0</span>
             </div>
             <input type="text" id="adminPaymentsSearch" class="admin-search-input" placeholder="Buscar por correo, plan o referencia..." />
@@ -255,7 +252,7 @@
             <input type="text" id="llmBaseUrl" placeholder="Opcional" />
           </label>
           <label class="field">
-            <span>Caracteres maximos por aviso</span>
+            <span>Caracteres máximos por aviso</span>
             <input type="number" id="llmMaxChars" min="500" max="16000" step="100" />
           </label>
           <label class="field">
@@ -264,7 +261,7 @@
           </label>
         </div>
         <div class="row wrap">
-          <button type="button" id="saveLlmBtn" class="btn btn-primary">Guardar configuracion</button>
+          <button type="button" id="saveLlmBtn" class="btn btn-primary">Guardar configuración</button>
           <p id="llmMsg" class="notice ok hidden m-0"></p>
         </div>
       </div>
@@ -440,18 +437,20 @@
           <div class="panel-head" style="padding:16px 18px 0">
             <h2 class="panel-title">Destinatarios elegibles ahora (<span id="mktEligibleCountLabel">0</span>)</h2>
           </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Usuario</th>
-                <th>Estado</th>
-                <th>Paso</th>
-                <th>Plan / Saldo</th>
-                <th>Motivo</th>
-              </tr>
-            </thead>
-            <tbody id="mktEligibleBody"></tbody>
-          </table>
+          <div class="table-wrap">
+            <table class="admin-rtable">
+              <thead>
+                <tr>
+                  <th>Usuario</th>
+                  <th>Estado</th>
+                  <th>Paso</th>
+                  <th>Plan / Saldo</th>
+                  <th>Motivo</th>
+                </tr>
+              </thead>
+              <tbody id="mktEligibleBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -585,20 +584,22 @@
               <button type="button" id="mktLogsRefreshBtn" class="btn btn-secondary btn-sm">Filtrar</button>
             </div>
           </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Correo</th>
-                <th>Estado / Tipo</th>
-                <th>Paso</th>
-                <th>Asunto</th>
-                <th>Resultado</th>
-                <th>Aperturas / Clics</th>
-                <th>Fecha</th>
-              </tr>
-            </thead>
-            <tbody id="mktLogsBody"></tbody>
-          </table>
+          <div class="table-wrap">
+            <table class="admin-rtable">
+              <thead>
+                <tr>
+                  <th>Correo</th>
+                  <th>Estado / Tipo</th>
+                  <th>Paso</th>
+                  <th>Asunto</th>
+                  <th>Resultado</th>
+                  <th>Aperturas / Clics</th>
+                  <th>Fecha</th>
+                </tr>
+              </thead>
+              <tbody id="mktLogsBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -717,7 +718,7 @@
           <h3 class="panel-title m-0">Creadores registrados</h3>
         </div>
         <div class="table-wrap">
-          <table>
+          <table class="admin-rtable">
             <thead>
               <tr>
                 <th>Código</th>
@@ -740,7 +741,7 @@
             <h3 class="panel-title m-0">Lotes B2B emitidos</h3>
           </div>
           <div class="table-wrap">
-            <table>
+            <table class="admin-rtable">
               <thead>
                 <tr>
                   <th>Lote</th>
@@ -772,7 +773,7 @@
           <h3 class="panel-title m-0">Solicitudes desde /alianzas</h3>
         </div>
         <div class="table-wrap">
-          <table>
+          <table class="admin-rtable">
             <thead>
               <tr>
                 <th>Fecha</th>

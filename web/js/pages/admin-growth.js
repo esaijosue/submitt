@@ -45,18 +45,19 @@ export function createAdminGrowthController({ onChanged } = {}) {
       tbody.innerHTML = `<tr><td colspan="7" class="small muted">${escapeHtml(copy.noAffiliates)}</td></tr>`;
       return;
     }
+    const dl = WEB_COPY.admin.dataLabels.growthAffiliates;
     tbody.innerHTML = partners.map((p) => `
       <tr>
-        <td class="mono">${escapeHtml(p.code)}</td>
-        <td>
+        <td class="mono" data-label="${escapeHtml(dl.code)}">${escapeHtml(p.code)}</td>
+        <td data-label="${escapeHtml(dl.creator)}">
           <div>${escapeHtml(p.partnerName)}</div>
           <div class="small muted">${escapeHtml(p.partnerEmail || p.partnerPhone || '-')}</div>
         </td>
-        <td>${Number(p.salesCount || 0)} (S/ ${Number(p.grossPen || 0).toFixed(2)})</td>
-        <td>S/ ${Number(p.commissionPen || 0).toFixed(2)} (${Number(p.commissionPct || 30)}%)</td>
-        <td>S/ ${Number(p.unpaidCommissionPen || 0).toFixed(2)}</td>
-        <td><span class="pill ${p.active ? 'pill-ok' : 'pill-warn'}">${p.active ? escapeHtml(copy.statusActive) : escapeHtml(copy.statusInactive)}</span></td>
-        <td>
+        <td class="tabular" data-label="${escapeHtml(dl.sales)}">${Number(p.salesCount || 0)} (S/ ${Number(p.grossPen || 0).toFixed(2)})</td>
+        <td class="tabular" data-label="${escapeHtml(dl.commission)}">S/ ${Number(p.commissionPen || 0).toFixed(2)} (${Number(p.commissionPct || 30)}%)</td>
+        <td class="tabular" data-label="${escapeHtml(dl.unpaid)}">S/ ${Number(p.unpaidCommissionPen || 0).toFixed(2)}</td>
+        <td data-label="${escapeHtml(dl.status)}"><span class="pill ${p.active ? 'pill-ok' : 'pill-warn'}">${p.active ? escapeHtml(copy.statusActive) : escapeHtml(copy.statusInactive)}</span></td>
+        <td class="admin-action-col" data-label="${escapeHtml(dl.actions)}">
           ${Number(p.unpaidCommissionPen || 0) > 0
             ? `<button type="button" class="btn btn-secondary btn-sm mark-aff-paid-btn" data-code="${escapeHtml(p.code)}">Marcar pagado</button>`
             : '<span class="small muted">Al día</span>'}
@@ -72,13 +73,14 @@ export function createAdminGrowthController({ onChanged } = {}) {
       tbody.innerHTML = `<tr><td colspan="5" class="small muted">${escapeHtml(copy.noBatches)}</td></tr>`;
       return;
     }
+    const dl = WEB_COPY.admin.dataLabels.growthBatches;
     tbody.innerHTML = batches.map((b) => `
       <tr>
-        <td class="mono">${escapeHtml(b.batchName)}</td>
-        <td>${escapeHtml(b.partnerOrg || '-')}</td>
-        <td class="small">${escapeHtml(b.planId)} (${Number(b.creditsAmount || 0)} créd.)</td>
-        <td>${Number(b.redeemedCount || 0)} / ${Number(b.totalCount || 0)}</td>
-        <td><button type="button" class="btn btn-ghost btn-sm view-batch-btn" data-batch="${escapeHtml(b.batchName)}">Ver</button></td>
+        <td class="mono" data-label="${escapeHtml(dl.batch)}">${escapeHtml(b.batchName)}</td>
+        <td data-label="${escapeHtml(dl.org)}">${escapeHtml(b.partnerOrg || '-')}</td>
+        <td class="small" data-label="${escapeHtml(dl.plan)}">${escapeHtml(b.planId)} (${Number(b.creditsAmount || 0)} créd.)</td>
+        <td class="tabular" data-label="${escapeHtml(dl.redeemed)}">${Number(b.redeemedCount || 0)} / ${Number(b.totalCount || 0)}</td>
+        <td class="admin-action-col" data-label="${escapeHtml(dl.actions)}"><button type="button" class="btn btn-ghost btn-sm view-batch-btn" data-batch="${escapeHtml(b.batchName)}">Ver</button></td>
       </tr>
     `).join('');
   }
@@ -90,17 +92,18 @@ export function createAdminGrowthController({ onChanged } = {}) {
       tbody.innerHTML = `<tr><td colspan="6" class="small muted">${escapeHtml(copy.noInquiries)}</td></tr>`;
       return;
     }
+    const dl = WEB_COPY.admin.dataLabels.growthInquiries;
     tbody.innerHTML = inquiries.map((inq) => `
       <tr>
-        <td class="small muted">${escapeHtml(formatDatePe(inq.createdAt))}</td>
-        <td><span class="pill">${escapeHtml(inq.type)}</span></td>
-        <td>${escapeHtml(inq.orgName || '-')}</td>
-        <td class="small">
+        <td class="small muted tabular" data-label="${escapeHtml(dl.date)}">${escapeHtml(formatDatePe(inq.createdAt))}</td>
+        <td data-label="${escapeHtml(dl.type)}"><span class="pill">${escapeHtml(inq.type)}</span></td>
+        <td data-label="${escapeHtml(dl.org)}">${escapeHtml(inq.orgName || '-')}</td>
+        <td class="small" data-label="${escapeHtml(dl.contact)}">
           <div>${escapeHtml(inq.name)}</div>
           <div class="muted">${escapeHtml(inq.email)}${inq.phone ? ` · ${escapeHtml(inq.phone)}` : ''}</div>
         </td>
-        <td class="small">${escapeHtml(inq.volume || '-')}</td>
-        <td class="small">${escapeHtml(inq.message || '-')}</td>
+        <td class="small" data-label="${escapeHtml(dl.volume)}">${escapeHtml(inq.volume || '-')}</td>
+        <td class="small" data-label="${escapeHtml(dl.message)}">${escapeHtml(inq.message || '-')}</td>
       </tr>
     `).join('');
   }
