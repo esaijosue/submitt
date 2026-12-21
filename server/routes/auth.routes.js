@@ -13,7 +13,9 @@ import {
   hashNetworkTag,
   timingSafeEqualHex,
   signPasswordResetToken,
-  verifyPasswordResetToken
+  verifyPasswordResetToken,
+  signEmailVerifyToken,
+  verifyEmailVerifyToken
 } from '../auth/jwt.js';
 import { isEmailConfigured } from '../email/mailer.js';
 import { resolveEmailPublicOrigin } from '../marketing/origin.js';
@@ -135,6 +137,7 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
       });
 
       const clientIp = getClientIp(req, config);
+      const signupNetwork = hashNetworkTag(clientIp, config.jwtSecret);
       const alreadyExists = typeof repo.findExistingAuthUser === 'function'
         ? await repo.findExistingAuthUser({ email: googleUser.email, googleSub: googleUser.googleSub })
         : false;
@@ -142,6 +145,14 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
         try {
           registerDailyLimiter.consume(`auth:reg24h:${clientIp}`);
         } catch {
+          redirectLocation(res, `/login?auth_error=register_daily_limit${extQuery}`, { 'Set-Cookie': clearCookie });
+          return true;
+        }
+      }
+      if (!alreadyExists && signupNetwork && typeof repo.countRecentSignupsByNetwork === 'function') {
+        const sinceIso = new Date(Date.now() - 86_400_000).toISOString();
+        const recentNetCount = await repo.countRecentSignupsByNetwork(signupNetwork, sinceIso);
+        if (recentNetCount >= config.rateLimits.registerDailyPerIp) {
           redirectLocation(res, `/login?auth_error=register_daily_limit${extQuery}`, { 'Set-Cookie': clearCookie });
           return true;
         }
@@ -215,11 +226,20 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
         throw httpError.rateLimited(MESSAGES.auth.registerDailyLimit);
       }
     }
+    const signupNetwork = hashNetworkTag(clientIp, config.jwtSecret);
+    if (signupNetwork && typeof repo.countRecentSignupsByNetwork === 'function') {
+      const sinceIso = new Date(Date.now() - 86_400_000).toISOString();
+      const recentNetCount = await repo.countRecentSignupsByNetwork(signupNetwork, sinceIso);
+      if (recentNetCount >= config.rateLimits.registerDailyPerIp) {
+        throw httpError.rateLimited(MESSAGES.auth.registerDailyLimit);
+      }
+    }
 
     const plans = await repo.getPlans();
     const freePlan = plans.find((p) => p.id === 'free') || { credits: 10, dailyLimit: 10 };
     const passwordHash = await makePasswordHash(password);
     const attr = normalizeAttributionPayload(body.attribution || {});
+    const requiresEmailVerify = isEmailConfigured(config);
 
     const user = await repo.createUserWithBootstrap({
       id: newId('usr'),
@@ -230,13 +250,68 @@ export async function handleAuthRoutes({ req, res, pathname, repo, config, authL
       freePlan,
       referredBy: body.referralCode || '',
       ...attr,
-      signupNetwork: hashNetworkTag(clientIp, config.jwtSecret)
+      signupNetwork,
+      emailVerified: !requiresEmailVerify
     });
 
-    void sendTransactionalEmail({ repo, config, kind: 'welcome', user });
+    if (user.emailVerified === false && requiresEmailVerify) {
+      const verifyToken = signEmailVerifyToken(user, config.jwtSecret);
+      const verifyUrl = `${resolveEmailPublicOrigin(config)}/cuenta?verify_token=${encodeURIComponent(verifyToken)}`;
+      void sendTransactionalEmail({ repo, config, kind: 'verify_email', user, verifyUrl });
+    } else {
+      void sendTransactionalEmail({ repo, config, kind: 'welcome', user });
+    }
 
     const token = signToken({ userId: user.id, role: user.role }, config.jwtSecret, config.tokenTtlMs);
     sendJson(req, res, 201, { token, user: sanitizeUser(user) }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/verify-email') {
+    authLimiter.consume(`auth:verify:${getClientIp(req, config)}`);
+    const body = await readJsonBody(req, config.maxJsonBodyBytes);
+    const token = String(body.token || '').trim();
+    const decoded = verifyToken(token, config.jwtSecret);
+    if (!decoded?.verifyUserId || decoded.purpose !== 'email_verify') {
+      throw httpError.badRequest(MESSAGES.auth.invalidVerifyToken);
+    }
+    const target = await repo.findUserById(decoded.verifyUserId);
+    if (!target || !verifyEmailVerifyToken(token, target, config.jwtSecret)) {
+      throw httpError.badRequest(MESSAGES.auth.invalidVerifyToken);
+    }
+    const plans = await repo.getPlans();
+    const freePlan = plans.find((p) => p.id === 'free') || { credits: 10, dailyLimit: 10 };
+    const result = await repo.verifyUserEmail(target.id, freePlan);
+    if (!result?.user) {
+      throw httpError.badRequest(MESSAGES.auth.invalidVerifyToken);
+    }
+    if (!result.alreadyVerified) {
+      void sendTransactionalEmail({ repo, config, kind: 'welcome', user: result.user });
+    }
+    sendJson(req, res, 200, {
+      ok: true,
+      alreadyVerified: result.alreadyVerified,
+      creditsGranted: result.creditsGranted,
+      user: sanitizeUser(result.user)
+    }, config);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/resend-verification') {
+    const user = await getAuthUser(req, repo, config.jwtSecret);
+    if (!user) throw httpError.unauthorized();
+    authLimiter.consume(`auth:resend-verify:${user.id}:${getClientIp(req, config)}`);
+    if (user.emailVerified !== false) {
+      sendJson(req, res, 200, { ok: true, alreadyVerified: true }, config);
+      return true;
+    }
+    if (!isEmailConfigured(config)) {
+      throw httpError.badRequest(MESSAGES.admin.resetEmailNotConfigured);
+    }
+    const verifyToken = signEmailVerifyToken(user, config.jwtSecret);
+    const verifyUrl = `${resolveEmailPublicOrigin(config)}/cuenta?verify_token=${encodeURIComponent(verifyToken)}`;
+    await sendTransactionalEmail({ repo, config, kind: 'verify_email', user, verifyUrl });
+    sendJson(req, res, 200, { ok: true, alreadyVerified: false }, config);
     return true;
   }
 

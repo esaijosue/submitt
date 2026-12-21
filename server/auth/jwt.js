@@ -56,6 +56,26 @@ export function verifyPasswordResetToken(token, user, jwtSecret) {
   return timingSafeEqualHex(payload.pwdSig, passwordFingerprint(user.passwordHash));
 }
 
+export function signEmailVerifyToken(user, jwtSecret, ttlMs = 24 * 60 * 60 * 1000) {
+  return signToken(
+    {
+      verifyUserId: user.id,
+      email: user.email,
+      purpose: 'email_verify'
+    },
+    jwtSecret,
+    ttlMs
+  );
+}
+
+export function verifyEmailVerifyToken(token, user, jwtSecret) {
+  const payload = verifyToken(token, jwtSecret);
+  if (!payload || payload.purpose !== 'email_verify' || !user || payload.verifyUserId !== user.id) {
+    return false;
+  }
+  return String(payload.email || '').toLowerCase() === String(user.email || '').toLowerCase();
+}
+
 export function sanitizeUser(user) {
   return {
     id: user.id,
@@ -70,6 +90,7 @@ export function sanitizeUser(user) {
     marketingBounced: Boolean(user.marketingBounced),
     referralCode: user.referralCode || '',
     referredBy: user.referredBy || '',
+    emailVerified: user.emailVerified !== false,
     status: user.status,
     createdAt: user.createdAt
   };

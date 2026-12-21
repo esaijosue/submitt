@@ -103,10 +103,28 @@ export function initAuthPage() {
   });
 
   const resetTokenParam = params.get('reset_token') || '';
+  const verifyTokenParam = params.get('verify_token') || '';
   if (resetTokenParam && resetForm) {
     showAuthView('reset');
   } else if (params.get('mode') === 'register') {
     setAuthMode('register');
+  }
+
+  if (verifyTokenParam) {
+    apiFetch(ENDPOINTS.verifyEmail, {
+      method: 'POST',
+      body: JSON.stringify({ token: verifyTokenParam })
+    })
+      .then(() => {
+        params.delete('verify_token');
+        const cleanQuery = params.toString();
+        history.replaceState(null, '', `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}`);
+        setAuthMode('login');
+        setNotice(msgEl, WEB_COPY.auth.verifyLoginSuccessNotice, 'ok');
+      })
+      .catch((err) => {
+        setNotice(msgEl, err.message || WEB_COPY.common.unexpectedError, 'err');
+      });
   }
 
   forgotForm?.addEventListener('submit', (e) => {

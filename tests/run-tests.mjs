@@ -22,7 +22,7 @@ process.env.CRON_SECRET = 'cron-test-secret-123456';
 delete process.env.DATABASE_URL;
 
 const { createAppServer } = await import('../server/server.js');
-const { timingSafeEqualHex } = await import('../server/auth/jwt.js');
+const { timingSafeEqualHex, signEmailVerifyToken, verifyEmailVerifyToken } = await import('../server/auth/jwt.js');
 const { signOAuthState, verifyOAuthState } = await import('../server/auth/google-oauth.js');
 const { makePasswordHash, verifyPassword } = await import('../server/auth/password.js');
 const { canonicalizeEmail, isDisposableEmail } = await import('../server/auth/email-guard.js');
@@ -179,11 +179,26 @@ const keyB = buildPrepareCacheKey({
 });
 assert.notEqual(keyA, keyB, 'cacheKey debe invalidar cuando cambian preferencias');
 
-// Cloudflare client IP header precedence & Piloto Automático URL sanitizer
+// Proxy client IP header precedence (ignores spoofable cf-connecting-ip) & Piloto Automático URL sanitizer
 assert.equal(
-  getClientIp({ headers: { 'cf-connecting-ip': '190.12.1.5', 'x-forwarded-for': '10.0.0.1' }, socket: { remoteAddress: '127.0.0.1' } }, { trustProxy: true }),
-  '190.12.1.5'
+  getClientIp({ headers: { 'cf-connecting-ip': '190.12.1.5', 'x-real-ip': '200.48.10.2', 'x-forwarded-for': '10.0.0.1' }, socket: { remoteAddress: '127.0.0.1' } }, { trustProxy: true }),
+  '200.48.10.2'
 );
+assert.equal(
+  getClientIp({ headers: { 'cf-connecting-ip': '190.12.1.5', 'x-forwarded-for': '198.51.100.9, 10.0.0.1' }, socket: { remoteAddress: '127.0.0.1' } }, { trustProxy: true }),
+  '198.51.100.9'
+);
+assert.equal(
+  getClientIp({ headers: { 'cf-connecting-ip': '190.12.1.5' }, socket: { remoteAddress: '127.0.0.1' } }, { trustProxy: true }),
+  '127.0.0.1'
+);
+
+const verifyTpl = renderLifecycleTemplate('tx_verify_email', {
+  fullName: 'Ana',
+  email: 'ana@correo.pe',
+  verifyUrl: 'https://submittcv.com/cuenta?verify_token=tok123'
+});
+assert.ok(verifyTpl.html.includes('verify_token=tok123'));
 const parsedCtSearch = normalizePortalSearchUrl('https://pe.computrabajo.com/trabajo-de-hse?sal=2#77DA1234');
 assert.equal(parsedCtSearch.portal, 'computrabajo');
 assert.equal(parsedCtSearch.url, 'https://pe.computrabajo.com/trabajo-de-hse?sal=2');
@@ -1153,12 +1168,65 @@ try {
   assert.equal(ogRes.status, 200);
   assert.equal(ogRes.headers.get('content-type'), 'image/png');
 
-  // Regresión anti-abuso: correo desechable (400), alias canónico (409) y tope diario de registros por IP (429)
+  // Regresión anti-abuso: correo desechable / reservado (400), alias canónico (409) y tope diario de registros por IP (429)
   const disposableReg = await req('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify({ email: 'trampa@mailinator.com', password: 'password123', fullName: 'Spam' })
   });
   assert.equal(disposableReg.status, 400);
+
+  const reservedReg = await req('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'probe-admin@example.com', password: 'password123', fullName: 'Probe' })
+  });
+  assert.equal(reservedReg.status, 400);
+
+  const reservedTldReg = await req('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'probe@scanner.test', password: 'password123', fullName: 'Probe TLD' })
+  });
+  assert.equal(reservedTldReg.status, 400);
+
+  // Verificación de correo: usuario sin verificar inicia con 0 créditos y activa los créditos gratis una sola vez
+  const unverifiedHash = await makePasswordHash('password123');
+  const unverifiedUser = await server.repo.createUserWithBootstrap({
+    id: 'usr_unverified_test',
+    email: 'pendiente.verificar@outlook.com',
+    canonicalEmail: 'pendiente.verificar@outlook.com',
+    fullName: 'Pendiente Verify',
+    passwordHash: unverifiedHash,
+    freePlan: { credits: 10, dailyLimit: 10 },
+    emailVerified: false
+  });
+  assert.equal(unverifiedUser.emailVerified, false);
+  assert.equal(unverifiedUser.creditsBalance, 0);
+
+  const badVerify = await req('/api/auth/verify-email', {
+    method: 'POST',
+    body: JSON.stringify({ token: 'token-invalido' })
+  });
+  assert.equal(badVerify.status, 400);
+
+  const validVerifyToken = signEmailVerifyToken(unverifiedUser, process.env.JWT_SECRET || server.config?.jwtSecret || '');
+  assert.equal(verifyEmailVerifyToken(validVerifyToken, unverifiedUser, process.env.JWT_SECRET || server.config?.jwtSecret || ''), true);
+  const okVerify = await req('/api/auth/verify-email', {
+    method: 'POST',
+    body: JSON.stringify({ token: validVerifyToken })
+  });
+  assert.equal(okVerify.status, 200);
+  assert.equal(okVerify.data.alreadyVerified, false);
+  assert.equal(okVerify.data.creditsGranted, 10);
+  assert.equal(okVerify.data.user.emailVerified, true);
+  assert.equal(okVerify.data.user.creditsBalance, 10);
+
+  const replayVerify = await req('/api/auth/verify-email', {
+    method: 'POST',
+    body: JSON.stringify({ token: validVerifyToken })
+  });
+  assert.equal(replayVerify.status, 200);
+  assert.equal(replayVerify.data.alreadyVerified, true);
+  assert.equal(replayVerify.data.creditsGranted, 0);
+  assert.equal(replayVerify.data.user.creditsBalance, 10);
 
   const aliasReg = await req('/api/auth/register', {
     method: 'POST',

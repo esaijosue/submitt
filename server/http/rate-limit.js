@@ -42,8 +42,8 @@ export function createRateLimiter({ maxRequests, windowMs, maxBuckets = 2000 }) 
 
 export function getClientIp(req, config) {
   if (config?.trustProxy) {
-    const cfIp = String(req.headers['cf-connecting-ip'] || '').trim();
-    if (cfIp) return cfIp;
+    const realIp = String(req.headers['x-real-ip'] || '').trim();
+    if (realIp) return realIp;
     const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
     if (fwd) return fwd;
   }

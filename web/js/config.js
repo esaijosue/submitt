@@ -27,6 +27,8 @@ export const ENDPOINTS = {
   register: '/api/auth/register',
   forgotPassword: '/api/auth/forgot-password',
   resetPassword: '/api/auth/reset-password',
+  verifyEmail: '/api/auth/verify-email',
+  resendVerification: '/api/auth/resend-verification',
   googleStart: '/api/auth/google/start',
   providers: '/api/auth/providers',
   me: '/api/auth/me',

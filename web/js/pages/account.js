@@ -114,6 +114,10 @@ function updateHeaderAndAvatar(me) {
   if (me.user.role === 'admin') {
     document.getElementById('adminLink')?.classList.remove('hidden');
   }
+  const verifyBanner = document.getElementById('emailVerifyBanner');
+  if (verifyBanner) {
+    verifyBanner.classList.toggle('hidden', me.user.emailVerified !== false);
+  }
 }
 
 function hydrateProfileForm(me) {
@@ -194,8 +198,13 @@ function setWebCvUploadUI(loading, text = '', tone = 'ok') {
 }
 
 export function initAccountPage() {
+  const initialUrlParams = new URLSearchParams(window.location.search);
+  const initialVerifyToken = String(initialUrlParams.get('verify_token') || '').trim();
   if (!getToken()) {
-    window.location.href = ROUTES.login;
+    const loginDest = initialVerifyToken
+      ? `${ROUTES.login}?verify_token=${encodeURIComponent(initialVerifyToken)}`
+      : ROUTES.login;
+    window.location.href = loginDest;
     return;
   }
 
@@ -203,11 +212,41 @@ export function initAccountPage() {
   let lastApplications = [];
   let availablePlans = [];
   let cvNoticeTimer = null;
-  const initialUrlParams = new URLSearchParams(window.location.search);
   let pendingInitialPdfView = initialUrlParams.get('view') === 'pdf';
   let pendingInitialPlanId = String(initialUrlParams.get('plan') || '').trim();
   const pdfViewer = createPdfViewer({ getAccountData: () => lastAccountData });
   pdfViewer.bindEvents();
+
+  const resendVerifyBtn = document.getElementById('resendVerifyBtn');
+  const emailVerifyMsg = document.getElementById('emailVerifyMsg');
+  resendVerifyBtn?.addEventListener('click', () => {
+    withButtonBusy(resendVerifyBtn, async () => {
+      setNotice(emailVerifyMsg, '');
+      try {
+        await apiFetch(ENDPOINTS.resendVerification, { method: 'POST' });
+        setNotice(emailVerifyMsg, WEB_COPY.auth.verifyResentNotice, 'ok');
+      } catch (err) {
+        setNotice(emailVerifyMsg, err.message || WEB_COPY.common.unexpectedError, 'err');
+      }
+    });
+  });
+
+  if (initialVerifyToken) {
+    apiFetch(ENDPOINTS.verifyEmail, {
+      method: 'POST',
+      body: JSON.stringify({ token: initialVerifyToken })
+    })
+      .then(() => {
+        initialUrlParams.delete('verify_token');
+        const cleanQs = initialUrlParams.toString();
+        history.replaceState(null, '', `${window.location.pathname}${cleanQs ? `?${cleanQs}` : ''}`);
+        setNotice(document.getElementById('appsMsg'), WEB_COPY.auth.verifySuccessNotice, 'ok');
+        refreshAccountData();
+      })
+      .catch((err) => {
+        setNotice(emailVerifyMsg || document.getElementById('appsMsg'), err.message || WEB_COPY.common.unexpectedError, 'err');
+      });
+  }
 
   const directCheckout = createDirectCheckoutController({
     getAccountData: () => lastAccountData,

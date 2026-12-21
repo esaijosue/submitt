@@ -130,6 +130,17 @@
   </aside>
 
   <main class="main-pane">
+    <section id="emailVerifyBanner" class="panel hidden" style="margin-bottom: 16px; border-color: var(--accent, #2563eb);">
+      <div class="row between" style="gap: 12px; flex-wrap: wrap; align-items: center;">
+        <div>
+          <strong>Confirma tu correo para activar tus 10 créditos gratis</strong>
+          <div class="small muted">Te enviamos un enlace a tu correo. Revisa tu bandeja de entrada o carpeta de spam.</div>
+          <div id="emailVerifyMsg" class="notice"></div>
+        </div>
+        <button id="resendVerifyBtn" type="button" class="btn btn-secondary btn-sm">Reenviar correo</button>
+      </div>
+    </section>
+
     <!-- TAB: POSTULACIONES -->
     <section id="tab-apps">
       <div class="pane-head">

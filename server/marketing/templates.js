@@ -473,6 +473,20 @@ const TEMPLATES = {
     ctaLabel: 'Restablecer contraseña',
     ctaPath: resetUrl || '/login',
     psNote: '¿Necesitas ayuda? Escríbenos a soporte@submittcv.com.'
+  }),
+
+  tx_verify_email: ({ safeName, verifyUrl }) => ({
+    subject: 'Confirma tu correo para activar tus 10 créditos gratis',
+    preheader: 'Haz clic en este enlace para verificar tu correo y activar tus créditos gratis en Submitt.',
+    headline: 'Confirma tu correo en Submitt',
+    paragraphs: [
+      `Hola ${safeName}, gracias por registrarte en Submitt.`,
+      'Para proteger la plataforma y activar tus **10 créditos gratis**, confirma tu correo pulsando el botón de abajo (válido por 24 horas).'
+    ],
+    highlightBox: 'Apenas confirmes tu correo, tus 10 créditos gratis aparecerán automáticamente en Mi Cuenta.',
+    ctaLabel: 'Confirmar correo y activar créditos',
+    ctaPath: verifyUrl || '/cuenta',
+    psNote: 'Si no creaste esta cuenta, puedes ignorar este mensaje.'
   })
 };
 

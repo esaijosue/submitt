@@ -20,7 +20,9 @@ export const MESSAGES = {
     unauthenticated: 'No autenticado.',
     adminRequired: 'Requiere permisos de administrador.',
     invalidResetToken: 'El enlace de restablecimiento es inválido o ya expiró.',
-    passwordUpdated: 'Contraseña actualizada correctamente.'
+    passwordUpdated: 'Contraseña actualizada correctamente.',
+    invalidVerifyToken: 'El enlace de verificación es inválido o ya expiró.',
+    emailVerifiedOk: 'Correo verificado. Tus créditos gratis ya están disponibles.'
   },
   profile: {
     pdfOnlyMissing: 'Solo se permiten archivos en formato PDF (.pdf).',

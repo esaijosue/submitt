@@ -57,6 +57,7 @@ const mapUser = (r) => r && ({
   signupLandingPath: r.signup_landing_path || '',
   signupReferrer: r.signup_referrer || '',
   signupNetwork: r.signup_network || '',
+  emailVerified: r.email_verified !== false,
   createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
 });
 
@@ -396,6 +397,15 @@ export async function createPostgresRepo(config) {
       const { rows } = await pool.query(`SELECT COUNT(*)::int AS c FROM users`);
       return rows[0].c;
     },
+    async countRecentSignupsByNetwork(signupNetwork, sinceIso) {
+      const cleanNet = String(signupNetwork || '').trim();
+      if (!cleanNet) return 0;
+      const { rows } = await pool.query(
+        `SELECT COUNT(*)::int AS c FROM users WHERE signup_network = $1 AND created_at >= $2`,
+        [cleanNet, sinceIso]
+      );
+      return Number(rows[0]?.c || 0);
+    },
     async createUserWithBootstrap({
       id,
       email,
@@ -406,7 +416,8 @@ export async function createPostgresRepo(config) {
       signupSource = '',
       signupLandingPath = '',
       signupReferrer = '',
-      signupNetwork = ''
+      signupNetwork = '',
+      emailVerified = true
     }) {
       const client = await pool.connect();
       try {
@@ -423,12 +434,16 @@ export async function createPostgresRepo(config) {
         }
         const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS c FROM users`);
         const isFirstUser = countRows[0].c === 0;
+        const verified = isFirstUser ? true : emailVerified !== false;
+        const initialCredits = isFirstUser
+          ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance
+          : (verified ? freePlan.credits : 0);
         const unsubToken = crypto.randomBytes(20).toString('hex');
         const referralCode = generateShortCode('SUB', 6);
         const cleanRefBy = normalizeGrowthCode(referredBy);
         const { rows } = await client.query(
-          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, marketing_opt_in, unsubscribe_token, referral_code, referred_by, signup_source, signup_landing_path, signup_referrer, signup_network, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE, $12, $13, $14, $15, $16, $17, $18, 'active') RETURNING *`,
+          `INSERT INTO users (id, email, canonical_email, full_name, password_hash, google_sub, role, plan_id, credits_balance, daily_limit, credits_expires_at, marketing_opt_in, unsubscribe_token, referral_code, referred_by, signup_source, signup_landing_path, signup_referrer, signup_network, email_verified, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE, $12, $13, $14, $15, $16, $17, $18, $19, 'active') RETURNING *`,
           [
             id,
             email,
@@ -438,16 +453,17 @@ export async function createPostgresRepo(config) {
             '',
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.role : 'user',
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
-            isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
+            initialCredits,
             isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
-            isFirstUser ? null : computeCycleExpiryIso(),
+            isFirstUser ? null : (verified ? computeCycleExpiryIso() : null),
             unsubToken,
             referralCode,
             cleanRefBy,
             String(signupSource || '').slice(0, 60),
             String(signupLandingPath || '').slice(0, 120),
             String(signupReferrer || '').slice(0, 200),
-            String(signupNetwork || '').slice(0, 32)
+            String(signupNetwork || '').slice(0, 32),
+            verified
           ]
         );
         await client.query('COMMIT');
@@ -461,6 +477,24 @@ export async function createPostgresRepo(config) {
       } finally {
         client.release();
       }
+    },
+    async verifyUserEmail(userId, freePlan = { credits: 10 }) {
+      const grantCredits = Math.max(0, Number(freePlan?.credits || 0));
+      const { rows } = await pool.query(
+        `UPDATE users
+            SET email_verified = TRUE,
+                credits_balance = CASE WHEN plan_id = 'free' AND role <> 'admin' THEN credits_balance + $2 ELSE credits_balance END,
+                credits_expires_at = CASE WHEN plan_id = 'free' AND role <> 'admin' AND credits_expires_at IS NULL THEN $3 ELSE credits_expires_at END
+          WHERE id = $1 AND email_verified = FALSE
+          RETURNING *`,
+        [userId, grantCredits, computeCycleExpiryIso()]
+      );
+      if (rows[0]) {
+        return { user: mapUser(rows[0]), alreadyVerified: false, creditsGranted: grantCredits };
+      }
+      const existing = await pool.query(`SELECT * FROM users WHERE id = $1`, [userId]);
+      if (!existing.rows[0]) return null;
+      return { user: mapUser(existing.rows[0]), alreadyVerified: true, creditsGranted: 0 };
     },
     async findOrCreateGoogleUser({
       id,

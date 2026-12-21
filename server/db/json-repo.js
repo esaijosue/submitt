@@ -201,6 +201,15 @@ export async function createLocalJsonRepo(config) {
     async countUsers() {
       return (await load()).users.length;
     },
+    async countRecentSignupsByNetwork(signupNetwork, sinceIso) {
+      const cleanNet = String(signupNetwork || '').trim();
+      if (!cleanNet) return 0;
+      const cutoff = Date.parse(sinceIso) || 0;
+      const s = await load();
+      return s.users.filter(
+        (u) => u.signupNetwork === cleanNet && (Date.parse(u.createdAt) || 0) >= cutoff
+      ).length;
+    },
     async createUserWithBootstrap({
       id,
       email,
@@ -212,7 +221,8 @@ export async function createLocalJsonRepo(config) {
       signupSource = '',
       signupLandingPath = '',
       signupReferrer = '',
-      signupNetwork = ''
+      signupNetwork = '',
+      emailVerified = true
     }) {
       const s = await load();
       const canon = canonicalEmail || canonicalizeEmail(email);
@@ -220,6 +230,7 @@ export async function createLocalJsonRepo(config) {
         throw httpError.conflict(MESSAGES.auth.emailAlreadyRegistered);
       }
       const isFirstUser = s.users.length === 0;
+      const verified = isFirstUser ? true : emailVerified !== false;
       const user = {
         id,
         email,
@@ -229,9 +240,9 @@ export async function createLocalJsonRepo(config) {
         googleSub: '',
         role: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.role : 'user',
         planId: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.planId : 'free',
-        creditsBalance: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : freePlan.credits,
+        creditsBalance: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.creditsBalance : (verified ? freePlan.credits : 0),
         dailyLimit: isFirstUser ? FIRST_USER_BOOTSTRAP_LIMITS.dailyLimit : freePlan.dailyLimit,
-        creditsExpiresAt: isFirstUser ? null : computeCycleExpiryIso(),
+        creditsExpiresAt: isFirstUser ? null : (verified ? computeCycleExpiryIso() : null),
         marketingOptIn: true,
         marketingUnsubscribedAt: null,
         marketingBounced: false,
@@ -243,12 +254,31 @@ export async function createLocalJsonRepo(config) {
         signupLandingPath: String(signupLandingPath || '').slice(0, 120),
         signupReferrer: String(signupReferrer || '').slice(0, 200),
         signupNetwork: String(signupNetwork || '').slice(0, 32),
+        emailVerified: verified,
         status: 'active',
         createdAt: new Date().toISOString()
       };
       s.users.push(user);
       await persist();
       return user;
+    },
+    async verifyUserEmail(userId, freePlan = { credits: 10 }) {
+      const s = await load();
+      const user = s.users.find((u) => u.id === userId);
+      if (!user) return null;
+      if (user.emailVerified !== false) {
+        return { user, alreadyVerified: true, creditsGranted: 0 };
+      }
+      const grantCredits = user.planId === 'free' && user.role !== 'admin' ? Math.max(0, Number(freePlan?.credits || 0)) : 0;
+      user.emailVerified = true;
+      if (grantCredits > 0) {
+        user.creditsBalance = Number(user.creditsBalance || 0) + grantCredits;
+        if (!user.creditsExpiresAt) {
+          user.creditsExpiresAt = computeCycleExpiryIso();
+        }
+      }
+      await persist();
+      return { user, alreadyVerified: false, creditsGranted: grantCredits };
     },
     async findOrCreateGoogleUser({
       id,

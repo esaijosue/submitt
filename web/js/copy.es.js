@@ -28,6 +28,9 @@ export const WEB_COPY = {
     forgotSentNotice: 'Si tu correo está registrado, recibirás un enlace para restablecer tu contraseña.',
     passwordMismatch: 'Las contraseñas no coinciden.',
     resetSuccessNotice: 'Contraseña actualizada. Ya puedes iniciar sesión con tu nueva clave.',
+    verifySuccessNotice: 'Correo verificado. Tus 10 créditos gratis ya están activos.',
+    verifyLoginSuccessNotice: 'Correo verificado. Inicia sesión para usar tus 10 créditos gratis.',
+    verifyResentNotice: 'Te reenviamos el correo de verificación. Revisa tu bandeja de entrada o spam.',
     sessionExpiredNotice: 'Tu sesión anterior expiró. Inicia sesión nuevamente para continuar.',
     sessionExpiredAction: 'Ir a iniciar sesión'
   },
